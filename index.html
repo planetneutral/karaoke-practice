@@ -139,6 +139,26 @@ input,select,textarea{font-size:20px}
 #voiceBox{background:var(--panel);border-radius:18px;max-width:640px;padding:24px;font-size:22px}
 @media(max-width:700px){header{grid-template-columns:minmax(0,1fr)}h1{font-size:26px}#clock{font-size:36px;min-width:0}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}html{scroll-behavior:auto}}
+
+/* guided practice */
+#guideBtn.on{background:var(--warn);border-color:var(--warn);color:#000}
+#guideBox{border:3px solid var(--acc2);border-radius:14px;padding:12px 16px}
+#guideBox p{margin:8px 0}
+#guideBox .row{margin-top:10px}
+.gSteps{margin:6px 0;padding-left:28px}.gSteps li{margin:6px 0}
+.gCheck{display:flex;gap:10px;align-items:flex-start;margin:10px 0}
+.gCheck input{width:26px;height:26px;min-height:26px;flex:none;margin-top:3px}
+.gSay{font-size:23px;font-weight:700;color:var(--acc2)}
+.gWarn{color:var(--warn);font-weight:700}.gOk{color:var(--ok);font-weight:700}
+.gList{list-style:none;padding:0;margin:6px 0;max-height:340px;overflow:auto}
+.gList li{border-top:1px solid var(--line)}
+.ladder{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.ladder span{padding:6px 14px;border-radius:999px;border:2px solid var(--line);font-weight:700}
+.ladder .past{border-color:var(--ok);color:var(--ok)}
+.ladder .cur{background:var(--acc);border-color:var(--acc);color:#fff}
+#gMeterWrap{display:flex;gap:10px;align-items:center;margin-top:6px}
+.meter{flex:1;height:14px;background:#0e0b13;border-radius:7px;overflow:hidden;border:1px solid var(--line)}
+#gMeter{height:100%;width:0;background:var(--dim)}#gMeter.loud{background:var(--ok)}
 </style>
 </head>
 <body>
@@ -174,6 +194,7 @@ input,select,textarea{font-size:20px}
         <span id="popWarn" class="pill warn" style="display:none"></span>
       </div>
       <div class="row">
+        <button id="guideBtn" class="big">Guided practice</button>
         <button id="markA">Mark start</button>
         <button id="markB">Mark end</button>
         <button id="pageBtn" title="Tap at each lyric page turn">Page turn</button>
@@ -186,6 +207,11 @@ input,select,textarea{font-size:20px}
   </div>
 
   <div id="side">
+    <div id="guideBox" style="display:none">
+      <div class="row" style="justify-content:space-between;margin:0"><h2 id="gHead" style="margin:0"></h2><button id="gQuit" class="small">Stop</button></div>
+      <div id="gMeterWrap" class="hint" style="display:none">Mic <div class="meter"><div id="gMeter"></div></div></div>
+      <div id="gBody"></div>
+    </div>
     <div id="altBox" style="display:none">
       <div class="row" style="justify-content:space-between"><strong id="altHead">Playable versions</strong><button id="altClose" class="small">Hide</button></div>
       <div class="hint" id="altNote"></div>
@@ -1297,6 +1323,7 @@ function whereFor(text, isEnd, tNow) {
 function doCommand(raw, tNow) {
   const text = ' ' + raw.toLowerCase().replace(/[.,!?]/g, '').replace(/seventy five/g, 'seventy_five').replace(/eighty five/g, 'eighty_five').replace(/\s+/g, ' ').trim() + ' ';
   const has = re => re.test(text);
+  const gc = guideCommand(text, tNow); if (gc !== undefined) return gc;
   if (has(/\b(show|open) (the )?commands\b|\bhelp\b/)) { openCmds(); return 'Showing commands'; }
   if (has(/\b(close|hide) (the )?commands\b/)) { closeCmds(); return 'Closed commands'; }
   if (has(/\bmark (the )?(start|beginning|begin)\b|\bstart (here|now)\b/)) { const w = whereFor(text, false, tNow); markA(w.t, w.how); return null; }
@@ -1341,6 +1368,7 @@ function srStart() {
         const before = $('heard').textContent;
         const out = doCommand(said, tNow);
         if (out === undefined) continue;
+        if (out === 'IGNORE') { done = true; break; }
         heard('Heard "' + said + '". ' + (out ? out + '.' : ($('heard').textContent !== before ? $('heard').textContent : '')));
         done = true; break;
       }
@@ -1374,6 +1402,7 @@ const CMDS = [
   ['Speed', [['Slower', '"slower"', '−'], ['Faster', '"faster"', '+'], ['Set a speed', '"speed 75", "half speed", "normal speed"', '']]],
   ['Original', [['Switch to the original or back', '"original", "switch"', 'O'], ['Back to karaoke', '"karaoke"', '']]],
   ['Notes', [['Start or stop a voice note', '"record note", "stop recording"', 'R'], ['Save the voice note', '"save note"', '']]],
+  ['Guided practice', [['Start or stop the guide', '"stop guide"', ''], ['Flag a rough part on a run', '"rough", "missed it"', 'G'], ['Drill try was good', '"good", "got it"', '1'], ['Drill try needs work', '"not yet", "again"', '2'], ['Go to the next spot', '"next spot"', '']]],
   ['Help and voice', [['Show this list', '"show commands", "help"', '?'], ['Close this list', '"close commands"', 'Esc'], ['Listen only while held', '', 'Hold V']]],
 ];
 $('cmdList').innerHTML = CMDS.map(([g, rows]) => `<h3>${g}</h3><table><thead><tr><th>Action</th><th>Say</th><th>Key</th></tr></thead><tbody>${rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2] ? '<kbd>' + r[2] + '</kbd>' : ''}</td></tr>`).join('')}</tbody></table>`).join('');
@@ -1497,6 +1526,9 @@ document.addEventListener('keydown', e => {
     if (e.repeat || voiceOn) return;
     holding = true; holdStart = kTime(); srStart(); renderVoice(); return;
   }
+  if (G && (k === 'g' || k === 'G')) { roughMark(); return; }
+  if (G && G.step === 'drill' && k === '1') { rateAttempt(true); return; }
+  if (G && G.step === 'drill' && k === '2') { rateAttempt(false); return; }
   if (k === ' ') { e.preventDefault(); playPause(); }
   else if (k === 'o' || k === 'O') toggleSource();
   else if (k === '[') markA();
@@ -1518,8 +1550,367 @@ document.addEventListener('keyup', e => {
   if ((e.key === 'v' || e.key === 'V') && holding) { holding = false; setTimeout(() => { if (!voiceOn) srStop(); renderVoice(); }, 400); }
 });
 
+// ---------- guided practice ----------
+// Run 1 at full speed (you flag rough parts; the mic can flag late or missed lines), then drill each spot
+// slower to faster, then a final run. Mic timing needs headphones and line timing.
+const LADDER = [0.5, 0.75, 0.85, 0.9, 1];
+const LATE = 0.6, MIC_LAG = 0.12;
+let G = null;            // guided session state
+let mic = null;          // { ctx, an, buf, stream, thr, floor }
+let micSamples = [];     // [karaoke time, loud] while playing
+let clk = { vt: 0, at: 0 };
+
+// Smooth karaoke clock: YouTube's time updates in steps, so carry it forward between updates.
+function smoothK() {
+  const t = kTime(), now = performance.now();
+  if (!playing()) { clk = { vt: t, at: now }; return t; }
+  const pred = clk.vt + (now - clk.at) / 1000 * rate;
+  if (Math.abs(pred - t) > 0.3) { clk = { vt: t, at: now }; return t; }
+  if (t !== clk.lastRaw) clk = { vt: (pred + t) / 2, at: now, lastRaw: t };
+  return pred;
+}
+
+async function micOn() {
+  if (mic) return true;
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: false } });
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const an = ctx.createAnalyser(); an.fftSize = 1024;
+    ctx.createMediaStreamSource(stream).connect(an);
+    mic = { ctx, an, stream, buf: new Float32Array(an.fftSize), thr: 0.02, floor: 0.005 };
+    return true;
+  } catch { toast('Microphone not available. Allow it in Chrome and try again.'); return false; }
+}
+function micOff() { if (!mic) return; mic.stream.getTracks().forEach(t => t.stop()); mic.ctx.close().catch(() => {}); mic = null; }
+function micLevel() {
+  if (!mic) return 0;
+  mic.an.getFloatTimeDomainData(mic.buf);
+  let s = 0; for (const v of mic.buf) s += v * v;
+  return Math.sqrt(s / mic.buf.length);
+}
+const pct = (arr, p) => { const a = [...arr].sort((x, y) => x - y); return a.length ? a[Math.min(a.length - 1, Math.floor(a.length * p))] : 0; };
+async function listenFor(ms) { const out = []; const end = performance.now() + ms; while (performance.now() < end) { out.push(micLevel()); await new Promise(r => setTimeout(r, 40)); } return out; }
+
+// Karaoke-time lines with ends, for the mic check.
+function timedLines() {
+  if (!(song?.lrc?.state === 'found' && song.synced)) return [];
+  const off = song.offset || 0, L = song.lrc.lines;
+  return L.map((l, i) => { const s = l.t - off, nx = L[i + 1] ? L[i + 1].t - off : s + 6; return { i, s, e: Math.min(nx, s + 7), text: l.text }; });
+}
+const micReady = () => !!(G?.useMic && mic && timedLines().length);
+
+// Judges the lines that start inside [a, b]. Returns flagged lines: missed, late or early.
+function judge(a, b) {
+  const S = micSamples.filter(x => x[0] >= a - 2 && x[0] <= b + 1);
+  const loudAt = (x, y) => { const w = S.filter(s => s[0] >= x && s[0] < y); return w.length ? w.filter(s => s[1]).length / w.length : null; };
+  const out = [];
+  for (const L of timedLines()) {
+    if (L.s < a - 0.2 || L.s > b - 0.5) continue;
+    const e = Math.min(L.e, b);
+    const frac = loudAt(L.s + 0.2, e - 0.2);
+    if (frac == null) continue;
+    if (frac < 0.2) { out.push({ line: L, kind: 'missed' }); continue; }
+    const carry = loudAt(L.s - 0.8, L.s - 0.1);
+    const first = S.find(s => s[0] >= L.s - 0.8 && s[1]);
+    if (!first || carry > 0.6) continue;                 // still on the last line: can't tell
+    const d = first[0] - L.s;
+    if (d > LATE) out.push({ line: L, kind: 'late', by: d });
+    else if (d < -LATE + 0.1 && (loudAt(L.s - 1.6, L.s - 0.9) ?? 1) < 0.2) out.push({ line: L, kind: 'early', by: -d });
+  }
+  return out;
+}
+
+// One timer drives the guide: mic sampling, run ends and drill attempts.
+setInterval(() => {
+  if (!G || !song) return;
+  if (G.song && G.song !== song) { quitGuide(); return; }
+  const t = smoothK();
+  if (mic) {
+    const lv = micLevel();
+    $('gMeter').style.width = Math.min(100, lv / Math.max(mic.thr * 2, 0.01) * 50) + '%';
+    $('gMeter').classList.toggle('loud', lv > mic.thr);
+    if (playing() && (G.step === 'run' || G.step === 'drill')) micSamples.push([t - MIC_LAG * rate, lv > mic.thr]);
+  }
+  if (G.step === 'run' && G.playingRun) {
+    const dur = kp?.getDuration?.() || 0;
+    if ((dur && t >= dur - 0.6) || kp?.getPlayerState?.() === 0) endRun();
+  }
+  if (G.step === 'drill' && G.attempt === 'playing' && playing()) {
+    const s = guideSpot();
+    if (s && t >= s.b) { pause(); afterAttempt(); }
+  }
+}, 40);
+
+function guideSpot() { return G ? song.spots.find(x => x.id === G.queue[G.qi]) : null; }
+function lineName(t) { const L = timedLines().find(l => t >= l.s - 0.3 && t < l.e); return L ? L.text.split(' ').slice(0, 5).join(' ') : ''; }
+
+// ----- steps -----
+function startGuide() {
+  if (!song) { heard('Pick a song first.'); return; }
+  stopLoop(); loopId = null;
+  G = { song, step: 'setup', useMic: timedLines().length > 0, rough: [], runFlags: [], queue: [], qi: 0, final: false, results: {} };
+  renderGuide();
+  $('guideBox').scrollIntoView({ block: 'nearest' });
+}
+function quitGuide() { if (G?.step === 'run' || G?.step === 'drill') pause(); G = null; micOff(); renderGuide(); heard('Guided practice stopped.'); }
+
+async function micCheck() {
+  if (!(await micOn())) return;
+  G.checking = 'quiet'; renderGuide();
+  pause();
+  const q = await listenFor(1800);
+  mic.floor = pct(q, 0.9);
+  G.checking = 'music'; renderGuide();
+  const L = timedLines(); seekK(L.length ? Math.max(0, L[0].s - 4) : kTime()); setRate(1); play();
+  await new Promise(r => setTimeout(r, 800));
+  const m = await listenFor(3500);
+  pause();
+  const bleed = pct(m, 0.9);
+  mic.thr = Math.max(mic.floor * 3, bleed * 1.8, 0.012);
+  G.bleed = bleed > Math.max(mic.floor * 2.5, 0.01);
+  G.checking = 'done'; renderGuide();
+}
+
+function startRun(final) {
+  G.step = 'run'; G.final = !!final; G.rough = []; G.playingRun = true; G.song = song;
+  micSamples = [];
+  setRate(1); toggleSource('k');
+  const L = timedLines();
+  seekK(L.length ? Math.max(0, L[0].s - 5) : 0); play();
+  renderGuide();
+  heard((final ? 'Final run. ' : 'Run 1. ') + 'Sing along. Press G or say "rough" when a part goes wrong.');
+}
+function roughMark(t) {
+  if (!G || G.step !== 'run' && G.step !== 'drill') return false;
+  if (G.step === 'drill') { rateAttempt(false); return true; }
+  t = t ?? kTime();
+  G.rough.push(t); renderGuide();
+  heard('Rough part noted at ' + fmt(t) + '.');
+  return true;
+}
+function endRun() {
+  pause(); G.playingRun = false;
+  const ts = micSamples.map(x => x[0]);
+  const flags = micReady() && ts.length ? judge(Math.min(...ts), Math.max(...ts) - 0.5) : [];
+  if (G.final) { G.finalFlags = flags; G.finalRough = G.rough.length; G.step = 'done'; renderGuide(); heard('Final run done.'); return; }
+  G.runFlags = flags; G.firstRough = G.rough.length;
+  G.sugg = suggestSpots(G.rough, flags);
+  G.step = 'review'; renderGuide();
+  heard('Run 1 done. Check the suggested spots.');
+}
+
+// Rough marks and mic flags become spots: whole lines when timing is on, otherwise 7 seconds before the mark.
+function suggestSpots(rough, flags) {
+  const L = timedLines(), raw = [];
+  rough.forEach(t => {
+    const at = t - 1.5;
+    const l = L.find(x => at >= x.s - 0.3 && at < x.e) || L.find(x => x.s > at && x.s - at < 2.5) || L.filter(x => x.s <= at && at - x.e < 3).pop();
+    if (l) raw.push({ a: l.s, b: l.e, why: ['you'] });
+    else raw.push({ a: Math.max(0, t - 7), b: t + 1, why: ['you'] });
+  });
+  flags.forEach(f => raw.push({ a: f.line.s, b: f.line.e, why: [f.kind] }));
+  raw.sort((x, y) => x.a - y.a);
+  const merged = [];
+  for (const r of raw) {
+    const m = merged[merged.length - 1];
+    if (m && r.a <= m.b + 1 && Math.max(m.b, r.b) - m.a <= 20) { m.b = Math.max(m.b, r.b); m.why.push(...r.why); }
+    else merged.push({ ...r, why: [...r.why] });
+  }
+  return merged.map(m => ({
+    a: +Math.max(0, m.a - 0.3).toFixed(1), b: +(m.b + 0.2).toFixed(1), why: m.why, keep: true,
+    dup: song.spots.some(s => s.a < m.b && s.b > m.a),
+    score: m.why.length + m.why.filter(w => w === 'you').length
+  })).sort((x, y) => y.score - x.score);
+}
+const whyText = w => { const c = {}; w.forEach(x => c[x] = (c[x] || 0) + 1); return Object.entries(c).map(([k, n]) => (k === 'you' ? 'you flagged' : k === 'missed' ? 'missed line' : k === 'late' ? 'late entry' : 'early entry') + (n > 1 ? ' ×' + n : '')).join(', '); };
+
+function startDrills() {
+  const ids = [];
+  G.sugg.filter(s => s.keep).forEach(s => {
+    const id = addSpot(s.a, s.b, 'guided');
+    const sp = song.spots.find(x => x.id === id);
+    const nm = lineName(s.a + 0.4);
+    sp.name = nm ? '"' + nm + '…"' : 'Guided ' + fmt(s.a);
+    ids.push(id);
+  });
+  save(); renderSpots();
+  G.queue = ids; G.qi = 0;
+  if (!ids.length) { G.step = 'final-ask'; renderGuide(); return; }
+  beginSpot();
+}
+function beginSpot() {
+  const s = guideSpot(); if (!s) { G.step = 'final-ask'; renderGuide(); return; }
+  G.step = 'drill'; G.rung = 1; G.passes = 0; G.fails = 0; G.tries = 0;
+  G.results[s.id] = { name: s.name, best: 0, tries: 0 };
+  s.status = 'Working'; save(); renderSpots();
+  heard('Drilling ' + s.name + '. Starting at ' + Math.round(LADDER[G.rung] * 100) + '%.');
+  attempt();
+}
+function attempt() {
+  const s = guideSpot(); if (!s) return;
+  G.attempt = 'playing'; G.verdict = null; clearTimeout(G.autoT);
+  setRate(LADDER[G.rung]);
+  micSamples = micSamples.filter(x => x[0] < s.a - 3 || x[0] > s.b + 2);
+  seekK(s.a - +$('lead').value); play();
+  renderGuide();
+}
+function afterAttempt() {
+  const s = guideSpot(); if (!s) return;
+  s.reps = (s.reps || 0) + 1; save(); renderSpots();
+  G.attempt = 'rate';
+  if (micReady() && timedLines().some(l => l.s >= s.a - 0.2 && l.s <= s.b - 0.5)) {
+    const f = judge(s.a, s.b);
+    G.verdict = { pass: !f.length, text: f.length ? whyText(f.map(x => x.kind)) : 'on time' };
+    G.count = 3; tickAuto();
+  }
+  renderGuide();
+}
+function tickAuto() {
+  clearTimeout(G.autoT);
+  if (!G || G.attempt !== 'rate' || !G.verdict) return;
+  if (G.count <= 0) { rateAttempt(G.verdict.pass); return; }
+  renderGuide();
+  G.autoT = setTimeout(() => { G.count--; tickAuto(); }, 1000);
+}
+// Pass: move up one speed (two passes in a row at 100% masters the spot). Two misses in a row: one speed down.
+function rateAttempt(pass) {
+  if (!G || G.step !== 'drill') return;
+  clearTimeout(G.autoT);
+  if (G.attempt === 'playing') pause();
+  const s = guideSpot(), r = G.results[s.id];
+  r.tries++;
+  if (pass) {
+    G.fails = 0; r.best = Math.max(r.best, LADDER[G.rung]);
+    if (LADDER[G.rung] === 1) {
+      G.passes++;
+      if (G.passes >= 2) { s.status = 'Mastered'; r.mastered = true; save(); renderSpots(); heard(s.name + ' mastered at full speed.'); nextSpot(); return; }
+      heard('Good at full speed. One more to master it.');
+    } else { G.rung++; G.passes = 0; heard('Good. Up to ' + Math.round(LADDER[G.rung] * 100) + '%.'); }
+  } else {
+    G.passes = 0; G.fails++;
+    if (G.fails >= 2 && G.rung > 0) { G.rung--; G.fails = 0; heard('Down to ' + Math.round(LADDER[G.rung] * 100) + '% for now.'); }
+    else heard('Again at ' + Math.round(LADDER[G.rung] * 100) + '%.');
+  }
+  save();
+  G.attempt = 'gap'; renderGuide();
+  setTimeout(() => { if (G && G.step === 'drill' && G.attempt === 'gap') attempt(); }, 1200);
+}
+function nextSpot() { clearTimeout(G.autoT); pause(); G.qi++; if (G.qi < G.queue.length) beginSpot(); else { G.step = 'final-ask'; renderGuide(); } }
+
+function summaryLine() {
+  const R2 = Object.values(G.results);
+  const done = R2.filter(r => r.mastered).length;
+  let t = 'Guided practice: ' + R2.length + ' spot' + (R2.length === 1 ? '' : 's') + ', ' + done + ' mastered';
+  const rest = R2.filter(r => !r.mastered && r.best);
+  if (rest.length) t += '; ' + rest.map(r => r.name + ' up to ' + Math.round(r.best * 100) + '%').join(', ');
+  if (G.runFlags && G.finalFlags) t += '. Mic timing flags: ' + G.runFlags.length + ' on run 1, ' + G.finalFlags.length + ' on final run';
+  if (G.firstRough != null && G.finalRough != null) t += '. Rough parts you flagged: ' + G.firstRough + ', then ' + G.finalRough;
+  return t + '.';
+}
+async function saveSummary() {
+  if (!song?.path) { toast('This song is not in your vault, so the summary cannot be saved.'); return; }
+  try {
+    const r = await fetch('/api/note/append', { method: 'POST', body: JSON.stringify({ path: song.path, line: today() + ' · ' + summaryLine() }) });
+    if (!r.ok) throw new Error(await r.text());
+    G.saved = true; renderGuide(); toast('Summary saved to your vault.'); loadNote();
+  } catch (e) { toast('Summary not saved. ' + (e.message || '')); }
+}
+function finishGuide() {
+  (song.guided = song.guided || []).push({ date: today(), spots: Object.values(G.results).map(r => ({ name: r.name, best: r.best, mastered: !!r.mastered })), run1: G.runFlags?.length ?? null, final: G.finalFlags?.length ?? null });
+  save(); G = null; micOff(); renderGuide(); heard('Guided practice finished.');
+}
+
+// ----- panel -----
+function renderGuide() {
+  const box = $('guideBox');
+  $('guideBtn').classList.toggle('on', !!G);
+  $('guideBtn').textContent = G ? 'Stop guide' : 'Guided practice';
+  if (!G) { box.style.display = 'none'; return; }
+  box.style.display = '';
+  const hasLines = timedLines().length > 0;
+  let h = '', b = '';
+  if (G.step === 'setup') {
+    h = 'Guided practice';
+    b = `<ol class="gSteps"><li>Sing the whole song once at full speed.</li><li>The app builds trouble spots from it.</li><li>Each spot: slow, then faster, until it's right.</li><li>One final run.</li></ol>
+      <label class="gCheck"><input type="checkbox" id="gMic" ${G.useMic ? 'checked' : ''} ${hasLines ? '' : 'disabled'}> Mic checks my timing (headphones on)</label>
+      ${hasLines ? '' : '<p class="hint">Mic check needs line timing. <a href="#syncSection" id="gSync">Line up the original</a> to use it.</p>'}
+      ${G.useMic && hasLines ? (G.checking === 'quiet' ? '<p class="gSay">Stay quiet…</p>' : G.checking === 'music' ? '<p class="gSay">Music playing. Stay quiet…</p>' :
+        G.checking === 'done' ? (G.bleed ? '<p class="gWarn">The mic hears the music. Use headphones, or the check may miss things.</p>' : '<p class="gOk">Mic check OK.</p>') :
+        '<div class="row"><button id="gCheck">Check mic (5 s)</button></div>') : ''}
+      <div class="row"><button class="big" id="gRun" ${G.useMic && hasLines && G.checking !== 'done' ? 'disabled' : ''}>Start run 1</button></div>`;
+  } else if (G.step === 'run') {
+    h = G.final ? 'Final run' : 'Run 1: sing along';
+    b = `<p class="gSay">Press <kbd>G</kbd> or say "rough" when a part goes wrong.</p>
+      <p>Rough parts so far: <strong>${G.rough.length}</strong></p>
+      <div class="row"><button id="gRough">Rough part</button><button id="gEnd">Finish run</button></div>`;
+  } else if (G.step === 'review') {
+    h = 'Suggested spots';
+    const n = G.sugg.length;
+    b = n ? `<p class="hint">Worst first. Untick any you don't want.</p><ul class="gList">${G.sugg.map((s, i) => `<li><label class="gCheck"><input type="checkbox" data-sg="${i}" ${s.keep ? 'checked' : ''}> <span><strong>${fmt(s.a)} to ${fmt(s.b)}</strong> ${esc(lineName(s.a + 0.4) ? '"' + lineName(s.a + 0.4) + '…"' : '')}<br><span class="hint">${whyText(s.why)}${s.dup ? ' · overlaps a spot you have' : ''}</span></span></label></li>`).join('')}</ul>
+      <div class="row"><button class="big" id="gDrill">Start drills</button></div>`
+      : `<p>No trouble found. Nice.</p><div class="row"><button id="gDone">Finish</button></div>`;
+  } else if (G.step === 'drill') {
+    const s = guideSpot(), r = LADDER[G.rung];
+    h = 'Spot ' + (G.qi + 1) + ' of ' + G.queue.length;
+    b = `<p class="gSay">${esc(s?.name || '')}</p>
+      <div class="ladder">${LADDER.slice(1).map(x => `<span class="${x === r ? 'cur' : x < r ? 'past' : ''}">${Math.round(x * 100)}%</span>`).join('')}</div>
+      ${r === 0.5 ? '<p class="hint">At 50% for now.</p>' : ''}
+      ${G.attempt === 'playing' ? '<p>Singing…</p>' : G.attempt === 'gap' ? '<p>Next try…</p>' : ''}
+      ${G.attempt === 'rate' && G.verdict ? `<p class="${G.verdict.pass ? 'gOk' : 'gWarn'}">Mic: ${esc(G.verdict.text)}. ${G.verdict.pass ? 'Moving up' : 'Trying again'} in ${G.count}…</p>` : ''}
+      ${G.attempt === 'rate' && !G.verdict ? '<p class="gSay">How was that?</p>' : ''}
+      <div class="row"><button class="big" id="gGood">Good <kbd>1</kbd></button><button class="big" id="gBad">Not yet <kbd>2</kbd></button></div>
+      <div class="row"><button id="gNext">Next spot</button></div>`;
+  } else if (G.step === 'final-ask') {
+    h = 'Spots done';
+    b = `<p>${Object.values(G.results).filter(r => r.mastered).length} of ${Object.keys(G.results).length} mastered.</p>
+      <div class="row"><button class="big" id="gFinal">Final run</button><button id="gSkipFinal">Skip</button></div>`;
+  } else if (G.step === 'done') {
+    h = 'Finished';
+    b = `<p>${esc(summaryLine())}</p>
+      <div class="row">${G.saved ? '<span class="pill ok">Saved to note</span>' : '<button id="gSave">Save summary to note</button>'}<button class="big" id="gDone">Done</button></div>`;
+  }
+  $('gHead').textContent = h; $('gBody').innerHTML = b;
+  $('gMeterWrap').style.display = mic ? '' : 'none';
+}
+$('guideBtn').onclick = () => G ? quitGuide() : startGuide();
+$('gQuit').onclick = quitGuide;
+$('guideBox').onclick = e => {
+  const id = e.target.closest('button,a')?.id;
+  if (id === 'gCheck') micCheck();
+  else if (id === 'gRun') { if (G.useMic && timedLines().length) micOn().then(ok => { if (!ok) G.useMic = false; startRun(false); }); else startRun(false); }
+  else if (id === 'gSync') { e.preventDefault(); $('timingBadge').onclick(); $('syncSection').scrollIntoView({ behavior: 'smooth' }); }
+  else if (id === 'gRough') roughMark();
+  else if (id === 'gEnd') endRun();
+  else if (id === 'gDrill') startDrills();
+  else if (id === 'gGood') rateAttempt(true);
+  else if (id === 'gBad') rateAttempt(false);
+  else if (id === 'gNext') nextSpot();
+  else if (id === 'gFinal') startRun(true);
+  else if (id === 'gSkipFinal') { G.step = 'done'; renderGuide(); }
+  else if (id === 'gSave') saveSummary();
+  else if (id === 'gDone') finishGuide();
+};
+$('guideBox').onchange = e => {
+  if (e.target.id === 'gMic') { G.useMic = e.target.checked; if (!G.useMic) micOff(); renderGuide(); }
+  const i = e.target.dataset.sg; if (i != null) G.sugg[+i].keep = e.target.checked;
+};
+// Voice words for the guide. While a guided run or drill plays, only these work (so sung lyrics don't trigger commands).
+function guideCommand(text, tNow) {
+  if (!G) return undefined;
+  const has = re => re.test(text);
+  if (has(/\bstop (the )?guide\b/)) { quitGuide(); return null; }
+  if (G.step === 'run' && has(/\b(rough|missed( it)?|messed up|mess up)\b/)) { roughMark(tNow); return null; }
+  if (G.step === 'drill') {
+    if (has(/\b(good|got it|nailed it|yes)\b/)) { rateAttempt(true); return null; }
+    if (has(/\b(not yet|no|rough|again|missed( it)?)\b/)) { rateAttempt(false); return null; }
+    if (has(/\bnext (spot|one)\b/)) { nextSpot(); return null; }
+  }
+  if ((G.step === 'run' || G.step === 'drill') && !holding) return 'IGNORE';
+  return undefined;
+}
+
 // ---------- start ----------
-renderSpeeds(); layout(); sbShow(); renderSpots(); renderTiming(); renderVoice();
+renderSpeeds(); layout(); sbShow(); renderSpots(); renderTiming(); renderVoice(); renderGuide();
 (async () => {
   await loadData(); await loadVault(false); await loadRanking(); renderInbox(); pollCheck();
   const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; document.body.appendChild(s);
