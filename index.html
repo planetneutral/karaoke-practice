@@ -1,0 +1,1553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Karaoke">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#16121c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Karaoke Practice</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#16121c;--panel:#231c2e;--line:#3a2f4a;--ink:#f7f2fa;--dim:#c9bdd6;--acc:#ff4f8b;--acc2:#7fd4ff;--ok:#5be39a;--warn:#ffcf5a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:20px/1.5 "Atkinson Hyperlegible",Verdana,sans-serif}
+h1{font-size:32px;line-height:1.1;margin:0;white-space:nowrap}
+h2{font-size:26px;margin:0 0 12px}
+button,select,input,textarea{font:inherit;color:inherit}
+button{background:var(--panel);border:2px solid var(--line);border-radius:12px;padding:8px 16px;min-height:52px;cursor:pointer}
+button:hover{border-color:var(--dim)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
+button.on{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+button.big{font-size:24px;font-weight:700;min-width:120px}
+button:disabled{opacity:.4;cursor:default}
+input,select,textarea{background:#0e0b13;border:2px solid var(--line);border-radius:10px;padding:8px 14px;min-height:52px;width:100%}
+select{width:auto}
+a{color:var(--acc2)}
+.hint{color:var(--dim);font-size:18px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.pill{font-size:18px;padding:6px 14px;border-radius:999px;background:var(--line);color:var(--dim)}
+.pill.ok{background:var(--ok);color:#000;font-weight:700}
+.pill.warn{background:var(--warn);color:#000;font-weight:700}
+.pill.go{cursor:pointer;text-decoration:underline}
+.flash{animation:flash 1.2s ease 2}
+@keyframes flash{0%,100%{box-shadow:none}50%{box-shadow:0 0 0 6px var(--warn)}}
+section{background:var(--panel);border-radius:16px;padding:18px;margin-bottom:20px}
+
+/* header with quick search */
+header{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:18px;align-items:center;padding:14px 24px;border-bottom:2px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5}
+#qsWrap{position:relative;max-width:760px;width:100%}
+#qsRow{display:flex;gap:12px;align-items:center}
+#qsRow a{white-space:nowrap;font-size:18px}
+#qsPanel{position:absolute;left:0;right:0;top:calc(100% + 6px);background:var(--panel);border:2px solid var(--line);border-radius:14px;max-height:70vh;overflow:auto;display:none;box-shadow:0 12px 40px #000a}
+#qsPanel.open{display:block}
+.qsHead{padding:10px 16px;font-weight:700;color:var(--acc2);border-top:1px solid var(--line)}
+.qsHead:first-child{border-top:0}
+.res{display:block;width:100%;text-align:left;border:0;border-radius:0;background:transparent;padding:10px 16px}
+.res:hover,.res:focus-visible{background:#2e2540}
+.res .meta{display:block;font-size:17px;color:var(--dim)}
+.qsBtns{padding:10px 16px}
+#hdrRight{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;align-items:center}
+
+/* practice band */
+#practice{display:grid;grid-template-columns:minmax(0,2.4fr) minmax(340px,1fr);gap:20px;padding:20px 24px;max-width:1900px;margin:auto}
+@media(max-width:1100px){#practice{grid-template-columns:minmax(0,1fr)}}
+#songName{font-size:26px;font-weight:700;margin:0 0 10px}
+.stage{display:grid;grid-template-columns:3fr 1fr;gap:10px;align-items:start}
+.stage.orig{grid-template-columns:1fr 3fr}
+.vid{position:relative;aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden;border:3px solid transparent}
+.vid.live{border-color:var(--acc)}
+.vid iframe{position:absolute;inset:0;width:100%;height:100%}
+.vid.remote::after{content:'Playing in the pop-up window';position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:10px;background:#0e0b13;color:var(--dim);font-size:20px}
+.vlabel{font-size:17px;color:var(--dim);margin-top:2px}
+#bar{margin-top:12px;display:flex;flex-direction:column;gap:10px}
+#clock{font-size:46px;font-weight:700;font-variant-numeric:tabular-nums;min-width:170px}
+#srcBadge{background:var(--acc2);color:#000;font-weight:700}
+#srcBadge.orig{background:var(--warn)}
+#heard{font-size:21px;color:var(--warn);min-height:32px}
+#voiceBtn.listening{background:var(--ok);border-color:var(--ok);color:#000;font-weight:700}
+.rec{background:#c8102e!important;border-color:#c8102e!important;color:#fff;font-weight:700}
+
+/* side panel: spots */
+#side{display:flex;flex-direction:column;gap:12px}
+#altBox{border:2px solid var(--warn);border-radius:12px;padding:10px 14px}
+#altBox li{border-top:1px solid var(--line);padding:8px 0;list-style:none}
+#altList{padding:0;margin:6px 0 0;max-height:320px;overflow:auto}
+.rk{color:var(--ok);font-weight:700}
+#timingBox{border:2px solid var(--line);border-radius:12px;padding:10px 14px}
+#spots{overflow:auto;max-height:calc(100vh - 360px);min-height:200px}
+.spot{border:2px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:10px}
+.spot.looping{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc) inset}
+.spot .top{display:flex;gap:8px;align-items:center}
+.spot .name{flex:1 1 auto;font-weight:700;min-height:46px}
+.times{font-variant-numeric:tabular-nums;font-size:20px}
+.st-New{color:var(--acc2)}.st-Working{color:var(--warn)}.st-Mastered{color:var(--ok)}
+.small button{min-height:44px;padding:4px 12px;font-size:18px}
+
+/* lower areas */
+#lower{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;padding:0 24px;max-width:1900px;margin:auto}
+@media(max-width:1300px){#lower{grid-template-columns:minmax(0,1fr)}}
+#lyrics{white-space:pre-wrap;font-size:22px;line-height:1.6;max-height:60vh;overflow:auto;position:relative}
+#lyrics .cur{background:var(--acc);color:#fff;border-radius:6px}
+#notesList,#inbox{list-style:none;padding:0;margin:12px 0 0}
+#notesList li,#inbox li{border-top:1px solid var(--line);padding:10px 0}
+#notesList audio{display:block;width:100%;margin-top:6px}
+#inbox .who{font-weight:700;color:var(--acc2)}
+#results li{border-top:1px solid var(--line);padding:8px 0}
+
+/* advanced search */
+#advanced{padding:0 24px 40px;max-width:1900px;margin:auto;scroll-margin-top:100px}
+.filters{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;align-items:end}
+.filters label{display:flex;flex-direction:column;gap:4px;font-size:18px;color:var(--dim)}
+.filters select{width:100%}
+.checks{display:flex;flex-wrap:wrap;gap:18px;margin-top:12px;align-items:center}
+.checks label{display:flex;gap:8px;align-items:center;font-size:19px}
+.checks input{width:26px;min-height:26px;height:26px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;margin-top:14px;font-size:19px}
+th,td{text-align:left;padding:10px;border-bottom:1px solid var(--line)}
+th button{background:none;border:0;padding:0;min-height:0;font-weight:700;color:var(--acc2)}
+#advBody tr{cursor:pointer}
+#advBody tr:hover,#advBody tr:focus-visible{background:#2e2540}
+td.num{text-align:right;font-variant-numeric:tabular-nums}
+
+/* dialogs and toast */
+#cmdDlg{position:fixed;inset:0;background:#000c;display:none;z-index:20;padding:30px;overflow:auto}
+#cmdDlg.open{display:block}
+#cmdBox{background:var(--panel);border-radius:18px;max-width:1100px;margin:auto;padding:24px}
+#cmdBox h3{font-size:24px;color:var(--acc2);margin:20px 0 6px}
+#cmdBox td{font-size:20px}
+#cmdBox td:nth-child(2){color:var(--warn)}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#fff;color:#000;padding:14px 22px;border-radius:12px;font-weight:700;display:none;gap:16px;align-items:center;z-index:30;max-width:90vw}
+#toast button{min-height:44px;background:#000;color:#fff;border:0}
+details summary{cursor:pointer;font-size:22px;font-weight:700;min-height:44px}
+kbd{border:1px solid var(--dim);border-radius:6px;padding:0 6px;font-family:inherit}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+*{-webkit-tap-highlight-color:transparent}
+button{touch-action:manipulation}
+body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+input,select,textarea{font-size:20px}
+#ipad{padding:0 24px 20px;max-width:1900px;margin:auto;scroll-margin-top:100px}
+#ipad .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+#installTip{border:2px dashed var(--warn);border-radius:12px;padding:10px 14px;margin-bottom:12px}
+#voiceDlg{position:fixed;inset:0;background:#000c;display:none;z-index:25;padding:30px}
+#voiceDlg.open{display:flex;align-items:center;justify-content:center}
+#voiceBox{background:var(--panel);border-radius:18px;max-width:640px;padding:24px;font-size:22px}
+@media(max-width:700px){header{grid-template-columns:minmax(0,1fr)}h1{font-size:26px}#clock{font-size:36px;min-width:0}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Karaoke Practice</h1>
+  <div id="qsWrap">
+    <div id="qsRow">
+      <input id="qs" placeholder="Find a song: vault, then Karaoke Nerds, then YouTube" autocomplete="off" aria-label="Find a song">
+      <a href="#advanced" id="advLink">Advanced search</a>
+    </div>
+    <div id="qsPanel"></div>
+  </div>
+  <div id="hdrRight">
+    <button id="cmdBtn">Commands</button>
+    <span id="sbState" style="display:none"></span><a href="#ipad" id="setupLink" class="pill go">iPad setup</a>
+  </div>
+</header>
+
+<div id="practice">
+  <div>
+    <div id="songName">Pick a song to start</div>
+    <div class="stage" id="stage">
+      <div><div class="vid live" id="kWrap"><div id="kPlayer"></div></div><div class="vlabel">Karaoke</div></div>
+      <div><div class="vid" id="oWrap"><div id="oPlayer"></div></div><div class="vlabel">Original</div></div>
+    </div>
+    <div id="bar">
+      <div class="row">
+        <span id="clock">0:00.0</span>
+        <button class="big" id="playBtn">Play</button>
+        <button id="backBtn">Back 5 s</button>
+        <button class="big" id="srcBtn">Hear original</button>
+        <span id="srcBadge" class="pill">Hearing karaoke</span>
+        <span id="popWarn" class="pill warn" style="display:none"></span>
+      </div>
+      <div class="row">
+        <button id="markA">Mark start</button>
+        <button id="markB">Mark end</button>
+        <button id="pageBtn" title="Tap at each lyric page turn">Page turn</button>
+        <button id="voiceBtn">Voice: off</button>
+        <button id="recBtn">Record note</button>
+        <span class="row" id="speeds" aria-label="Speed"></span>
+      </div>
+      <div id="heard" aria-live="polite"></div>
+    </div>
+  </div>
+
+  <div id="side">
+    <div id="altBox" style="display:none">
+      <div class="row" style="justify-content:space-between"><strong id="altHead">Playable versions</strong><button id="altClose" class="small">Hide</button></div>
+      <div class="hint" id="altNote"></div>
+      <ul id="altList"></ul>
+    </div>
+    <div id="timingBox">
+      <div class="row"><span id="timingBadge" class="pill">Line timing: no song</span></div>
+      <div id="timingAsk" class="row" style="margin-top:8px;display:none">
+        <span class="hint">No timed lyrics found.</span>
+        <button id="tapYes">Tap pages on this run</button>
+        <button id="tapSkip">Skip</button>
+      </div>
+      <div id="tapInfo" class="hint" style="margin-top:6px;display:none"></div>
+    </div>
+    <div class="row">
+      <h2 style="margin:0">Trouble spots</h2>
+      <span class="hint" id="pending"></span>
+    </div>
+    <div class="row small">
+      <label class="hint">Lead-in <select id="lead"><option value="0">None</option><option value="2" selected>2 s</option><option value="4">4 s</option></select></label>
+      <label class="hint">Pause between <select id="gap"><option value="0" selected>None</option><option value="2">2 s</option><option value="4">4 s</option></select></label>
+    </div>
+    <div id="spots"></div>
+  </div>
+</div>
+
+<div id="lower">
+  <div>
+    <section>
+      <h2>Notes</h2>
+      <p class="hint" id="noteWhere">Notes go to the song's note in your vault, under "Practice notes".</p>
+      <textarea id="noteText" rows="3" placeholder="Type a note"></textarea>
+      <div class="row" style="margin-top:10px">
+        <button id="noteSave">Save note</button>
+        <span class="hint" id="recState"></span>
+      </div>
+      <div id="recPreview" style="display:none;margin-top:10px">
+        <audio id="recAudio" controls style="width:100%"></audio>
+        <div class="row" style="margin-top:8px"><button id="recKeep">Save voice note</button><button id="recDrop">Discard</button></div>
+      </div>
+      <ul id="notesList"></ul>
+    </section>
+    <section style="display:none">
+      <h2>Chat notes <span id="inboxCount" class="hint"></span></h2>
+      <p class="hint">Viewers type <kbd>!note</kbd> and a tip. Nothing goes to your vault until you press Keep.</p>
+      <ul id="inbox"></ul>
+    </section>
+  </div>
+
+  <div>
+    <section id="syncSection">
+      <h2>Line up the original</h2>
+      <p class="hint">The original often starts earlier or later than the karaoke track. Line timing needs this.</p>
+      <div class="row"><span>Offset</span><strong id="offsetTxt" class="times">0.0 s</strong><span id="syncState" class="pill">Not lined up</span></div>
+      <div class="row small" style="margin-top:10px">
+        <button data-nudge="-0.5">−0.5 s</button><button data-nudge="-0.1">−0.1 s</button>
+        <button data-nudge="0.1">+0.1 s</button><button data-nudge="0.5">+0.5 s</button>
+      </div>
+      <p class="hint" style="margin-top:12px">Quick sync: pause the karaoke on a sung word, press 1. Switch to the original, pause on the same word, press 2. If it already matches, press Looks right.</p>
+      <div class="row small"><button id="syncK">1. Karaoke moment</button><button id="syncO">2. Original moment</button><button id="syncOk">Looks right</button></div>
+    </section>
+    <section>
+      <h2>Song links</h2>
+      <label class="hint">Karaoke video link<input id="linkK"></label>
+      <label class="hint" style="display:block;margin-top:10px">Original song link<input id="linkO"></label>
+      <div class="row" style="margin-top:10px">
+        <button id="linkSave">Use these links</button>
+        <button id="findOrig">Find the original on YouTube</button>
+      </div>
+      <ul id="results" style="list-style:none;padding:0;margin:10px 0 0"></ul>
+    </section>
+  </div>
+
+  <div>
+    <section>
+      <details open>
+        <summary>Lyrics</summary>
+        <div id="lyrics" class="hint" style="margin-top:12px">Timed lyrics show here once line timing is on.</div>
+      </details>
+    </section>
+  </div>
+</div>
+
+<div id="ipad">
+  <section>
+    <h2>iPad setup</h2>
+    <div id="installTip" style="display:none"><strong>Tip:</strong> tap Share, then <strong>Add to Home Screen</strong>. It then opens like an app.</div>
+    <div class="grid">
+      <div>
+        <strong>Song list</strong>
+        <p class="hint" id="listInfo"></p>
+        <button id="listBtn">Load song list</button>
+        <input type="file" id="listFile" accept=".md,text/markdown,text/plain" style="display:none">
+        <p class="hint">Open your vault, then <strong>Karaoke Top-Level</strong>. Pick <strong>Karaoke Practice song list</strong>. Load it again after you add songs on the PC.</p>
+      </div>
+      <div>
+        <label class="hint">YouTube key (for YouTube search and playable versions)<input id="ytKey" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+        <p class="hint">Saved only on this iPad.</p>
+      </div>
+      <div>
+        <label class="hint">Vault name in Obsidian<input id="vaultName" autocapitalize="off"></label>
+        <p class="hint">Notes open Obsidian for a moment to add them to the song note.</p>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div id="voiceDlg" role="dialog" aria-modal="true" aria-label="Add voice note">
+  <div id="voiceBox">
+    <p><strong>Step 2.</strong> Did you save the sound file in your vault's <strong>Attachments</strong> › <strong>Karaoke Practice</strong> folder?</p>
+    <p class="hint">Obsidian opens for a moment and adds the note. Then come back here.</p>
+    <div class="row"><button id="voiceAdd" class="big">Add to song note</button><button id="voiceCancel">Not now</button></div>
+  </div>
+</div>
+
+<div id="advanced">
+  <section>
+    <h2>Advanced search</h2>
+    <div class="filters">
+      <label>Title or artist<input id="fText" placeholder="Any words"></label>
+      <label>Artist<select id="fArtist"></select></label>
+      <label>Status<select id="fStatus"></select></label>
+      <label>Video channel<select id="fChannel"></select></label>
+      <label>Practiced<select id="fWhen">
+        <option value="">Any time</option><option value="7">In the last 7 days</option><option value="30">In the last 30 days</option><option value="never">Never</option>
+      </select></label>
+      <label>Sort by<select id="fSort">
+        <option value="title">Title</option><option value="artist">Artist</option><option value="channel">Video channel</option><option value="status">Status</option>
+        <option value="used">Last practiced</option><option value="spots">Number of spots</option><option value="open">Unmastered spots</option><option value="reps">Total repeats</option><option value="plays">Plays here</option>
+      </select></label>
+      <label>Order<select id="fDir"><option value="asc">Low to high, A to Z</option><option value="desc">High to low, Z to A</option></select></label>
+    </div>
+    <div class="checks">
+      <label><input type="checkbox" id="fHasSpots"> Has trouble spots</label>
+      <label><input type="checkbox" id="fOpen"> Has unmastered spots</label>
+      <label><input type="checkbox" id="fNotes"> Has practice notes in vault</label>
+      <label><input type="checkbox" id="fOrig"> Has original link</label>
+      <label><input type="checkbox" id="fOutside"> Not in vault</label>
+      <label><input type="checkbox" id="fBlocked"> Blocked here</label>
+      <button id="fClear">Clear filters</button>
+    </div>
+    <p class="hint" id="advCount"></p>
+    <div class="scroll"><table>
+      <thead><tr id="advHead"></tr></thead>
+      <tbody id="advBody"></tbody>
+    </table></div>
+  </section>
+</div>
+
+<div id="cmdDlg" role="dialog" aria-modal="true" aria-label="Commands">
+  <div id="cmdBox">
+    <div class="row" style="justify-content:space-between"><h2 style="margin:0">Commands</h2><button id="cmdClose">Close</button></div>
+    <p class="hint">Turn on Voice, or hold <kbd>V</kbd> while you speak. Headphones help the microphone hear you over the music.</p>
+    <div id="cmdList"></div>
+  </div>
+</div>
+
+<div id="toast"><span id="toastMsg"></span><button id="toastUndo" style="display:none">Undo</button></div>
+
+<script>
+// Karaoke Practice for iPad: stands in for the PC app's local server (/api/...) inside the browser.
+// The page code is the desktop app's, unchanged where possible. Everything here runs on the iPad.
+(() => {
+  const KEY = 'kp-ipad';
+  const S = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })();
+  S.vault = S.vault || 'ObsidiVault'; S.list = S.list || []; S.ranking = S.ranking || []; S.practice = S.practice || {}; S.notes = S.notes || {};
+  const saveS = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { alert('This iPad is out of space for Karaoke Practice data.'); } };
+  const SONGS_DIR = 'Karaoke Top-Level/Songs/';
+  const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: { 'Content-Type': 'application/json' } });
+  const fail = (msg, status = 500) => new Response(msg, { status, headers: { 'Content-Type': 'text/plain' } });
+  const realFetch = window.fetch.bind(window);
+
+  // ---------- helpers ----------
+  const normName = s => String(s || '').toLowerCase().replace(/karaoke/g, '').replace(/[^a-z0-9]/g, '');
+  function rankOf(names) {
+    for (let i = 0; i < S.ranking.length; i++) { const r = normName(S.ranking[i]); if (names.some(n => n && normName(n) === r)) return i + 1; }
+    return 0;
+  }
+  const embedMemo = {};
+  async function testEmbed(id) {
+    if (embedMemo[id]) return embedMemo[id];
+    try {
+      const r = await realFetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + id));
+      embedMemo[id] = r.ok ? 'yes' : (r.status === 401 || r.status === 403) ? 'no' : 'unknown';
+    } catch { embedMemo[id] = 'unknown'; }
+    return embedMemo[id];
+  }
+  const decode = t => { const x = document.createElement('textarea'); x.innerHTML = t; return x.value; };
+  async function ytSearch(q, embeddableOnly, max) {
+    if (!S.ytKey) throw new Error('Add your YouTube key in iPad setup (bottom of the page) to search YouTube.');
+    const u = 'https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=' + (max || 15) +
+      (embeddableOnly ? '&videoEmbeddable=true' : '') + '&q=' + encodeURIComponent(q) + '&key=' + encodeURIComponent(S.ytKey);
+    const r = await realFetch(u); const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error('YouTube search did not work. ' + ((j.error && j.error.message) || 'Check your YouTube key.'));
+    return (j.items || []).filter(i => i.id && i.id.videoId).map(i => ({ id: i.id.videoId, title: decode(i.snippet.title), channel: decode(i.snippet.channelTitle), length: '' }));
+  }
+  const titleWords = t => String(t || '').toLowerCase().replace(/\(.*?\)|\[.*?\]/g, ' ').replace(/[^a-z0-9' ]/g, ' ').split(/\s+/).filter(w => w && !['the', 'a', 'an', 'and', 'of'].includes(w));
+  // Same rules as the PC app: same song, karaoke words for karaoke, plays outside YouTube, your ranking first.
+  async function alternatives(title, artist, role, exclude) {
+    const words = titleWords(title);
+    const q = (role === 'k' ? `${artist} ${title} karaoke` : `${artist} ${title} official audio`).trim();
+    const found = await ytSearch(q, true, 25);
+    const seen = { [exclude]: 1 }, cands = [];
+    for (const r of found) {
+      if (seen[r.id]) continue; seen[r.id] = 1;
+      const low = r.title.toLowerCase(), miss = words.filter(w => !low.includes(w)).length;
+      if (words.length && miss > Math.floor(words.length / 4)) continue;
+      if (role === 'k' && !/karaoke|instrumental|backing|sing ?along|lyrics/.test(low)) continue;
+      cands.push(r);
+    }
+    const ok = await Promise.all(cands.map(c => testEmbed(c.id)));
+    return cands.filter((c, i) => ok[i] === 'yes')
+      .map((c, i) => Object.assign(c, { order: i, rank: role === 'k' ? rankOf([c.channel]) : 0 }))
+      .sort((a, b) => (a.rank || 1e5) - (b.rank || 1e5) || a.order - b.order).slice(0, 10);
+  }
+
+  // ---------- notes into the vault, through the Obsidian app ----------
+  function notePath(path) { return SONGS_DIR + String(path).replace(/\\/g, '/').replace(/\.md$/i, ''); }
+  function hasPractice(path) { if (S.practice[path] != null) return S.practice[path]; const v = S.list.find(x => x.path === path); return !!(v && v.practice); }
+  function obsidianAppend(path, line) {
+    const content = (hasPractice(path) ? '\n' : '\n\n## Practice notes\n') + '- ' + line;
+    const u = 'obsidian://new?vault=' + encodeURIComponent(S.vault) + '&file=' + encodeURIComponent(notePath(path)) +
+      '&append=true&silent=true&content=' + encodeURIComponent(content);
+    S.practice[path] = true; (S.notes[path] = S.notes[path] || []).push(line); saveS();
+    location.href = u;   // must run in the same tap, before any wait
+  }
+
+  // ---------- the stand-in server ----------
+  window.fetch = function (input, init) {
+    const url = typeof input === 'string' ? input : input.url;
+    if (!url.startsWith('/api/')) return realFetch(input, init);
+    const u = new URL(url, location.href), p = u.pathname, method = (init && init.method) || 'GET';
+    let body = {}; try { body = init && init.body ? JSON.parse(init.body) : {}; } catch {}
+    // Work that must happen inside the tap (opening Obsidian or another tab) is done before any wait.
+    if (p === '/api/note/append') { try { obsidianAppend(body.path, String(body.line)); return Promise.resolve(json({ ok: true })); } catch (e) { return Promise.resolve(fail(e.message)); } }
+    if (p === '/api/search' && body.where === 'kn') {
+      window.open('https://karaokenerds.com/Search?query=' + encodeURIComponent(body.q || '').replace(/%20/g, '+'), '_blank', 'noopener');
+      return Promise.resolve(json([]));
+    }
+    return (async () => {
+      try {
+        if (p === '/api/data') {
+          if (method === 'POST') return json({ ok: true });     // the page already keeps its data on this iPad
+          return json(JSON.parse(localStorage.getItem('kp-data') || '{}'));
+        }
+        if (p === '/api/songs') return json(S.list);
+        if (p === '/api/ranking') return json(S.ranking);
+        if (p === '/api/embedstatus') return json({ running: false });
+        if (p === '/api/status') return json({ ok: true });
+        if (p === '/api/embeddable') return json({ embed: await testEmbed(String(body.id)) });
+        if (p === '/api/lrc') {
+          let q = 'https://lrclib.net/api/search?track_name=' + encodeURIComponent(body.track || '');
+          if (body.artist) q += '&artist_name=' + encodeURIComponent(body.artist);
+          const r = await realFetch(q); return r.ok ? json(await r.json()) : fail('LRCLIB did not answer.');
+        }
+        if (p === '/api/search') {
+          const list = await ytSearch(body.q, false, 15);
+          const e = await Promise.all(list.map(x => testEmbed(x.id)));
+          return json(list.map((x, i) => Object.assign(x, { embed: e[i] })));
+        }
+        if (p === '/api/alternatives') return json(await alternatives(body.title || '', body.artist || '', body.role, body.exclude || ''));
+        if (p === '/api/note') {
+          // The iPad cannot open vault files itself. Shows the notes sent from this iPad.
+          const lines = (S.notes[body.path] || []).map(l => '- ' + l).join('\n');
+          return json({ text: lines ? '## Practice notes\n' + lines + '\n' : '' });
+        }
+        return fail('Not available on iPad.', 404);
+      } catch (e) { return fail(e.message || 'Something went wrong.'); }
+    })();
+  };
+
+  // ---------- iPad-only parts of the page ----------
+  window.kpIpad = {
+    S, saveS,
+    // Voice note, step 1: the share sheet saves the sound file. Step 2: a tap adds it to the song note.
+    saveVoice(blob, path, prefix, done) {
+      const ext = /ogg/.test(blob.type) ? 'ogg' : /mp4|aac|m4a/.test(blob.type) ? 'm4a' : 'webm';
+      const d = new Date(), z = n => String(n).padStart(2, '0');
+      const base = String(path).replace(/\\/g, '/').split('/').pop().replace(/\.md$/i, '');
+      const safe = base.replace(/[^A-Za-z0-9 \-]/g, '').trim();
+      const name = `Practice ${safe} ${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())} ${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}.${ext}`;
+      const file = new File([blob], name, { type: blob.type || 'audio/mp4' });
+      const step2 = () => {
+        const dlg = document.getElementById('voiceDlg');
+        dlg.classList.add('open');
+        document.getElementById('voiceAdd').onclick = () => { dlg.classList.remove('open'); obsidianAppend(path, prefix + '![[' + name + ']]'); done(); };
+        document.getElementById('voiceCancel').onclick = () => dlg.classList.remove('open');
+      };
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        navigator.share({ files: [file] }).then(step2).catch(err => {
+          if (err && err.name === 'NotAllowedError') alert('Tap "Save voice note" to save it. iPad needs a tap for this.');
+          else if (!err || err.name !== 'AbortError') alert('Could not open the save screen.');
+        });
+      } else {
+        const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; a.click(); step2();
+      }
+    },
+    loadListFile(text) {
+      const blocks = [...text.matchAll(/```json\s*\n([\s\S]*?)\n```/g)].map(x => JSON.parse(x[1]));
+      const first = blocks.length ? blocks[0] : JSON.parse(text);
+      const list = Array.isArray(first) ? first : first.songs;
+      if (!Array.isArray(list) || !list.length) throw new Error('not a song list');
+      const rank = !Array.isArray(first) && first.ranking ? first.ranking : blocks.slice(1).find(x => Array.isArray(x) && (!x.length || typeof x[0] === 'string'));
+      S.list = list; if (rank) S.ranking = rank;
+      S.listDate = (text.match(/^updated:\s*(.+)$/m) || [])[1] || new Date().toISOString().slice(0, 10);
+      saveS();
+      return list.length;
+    }
+  };
+})();
+
+</script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = t => { t = Math.max(0, t || 0); const m = Math.floor(t / 60); const s = t - m * 60; return m + ':' + (s < 10 ? '0' : '') + s.toFixed(1); };
+const ytId = u => { if (!u) return ''; u = u.trim(); if (/^[\w-]{11}$/.test(u)) return u; const m = u.match(/(?:v=|youtu\.be\/|embed\/|shorts\/|live\/)([\w-]{11})/); return m ? m[1] : ''; };
+const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9' ]+/g, ' ').replace(/\s+/g, ' ').trim();
+const SPEEDS = [0.5, 0.75, 0.85, 0.9, 1];
+const STATUSES = ['New', 'Working', 'Mastered'];
+
+let data = { songs: {} };
+let vaultSongs = [];
+let song = null;          // current song record (stored in data.songs)
+let kp, op, kReady = false, oReady = false;
+let mode = 'k';           // 'k' karaoke, 'o' original
+let rate = 1;
+let pendingA = null;
+let loopId = null, waiting = false;
+let syncK = null;
+let noteLyrics = '';      // lyrics text from the vault note
+let lyricLines = [], lastLyricIdx = -1;
+let marks = { line: [], verse: [], page: [] };   // karaoke-time starts of lines, verses and pages
+
+// ---------- storage ----------
+async function loadData() {
+  try { const r = await fetch('/api/data'); if (r.ok) { const d = await r.json(); if (d && d.songs) data = d; } }
+  catch { try { const d = JSON.parse(localStorage.getItem('kp-data')); if (d && d.songs) data = d; } catch {} }
+}
+let saveT;
+function save() {
+  clearTimeout(saveT);
+  saveT = setTimeout(async () => {
+    const body = JSON.stringify(data, null, 1);
+    try { localStorage.setItem('kp-data', body); } catch {}
+    try { await fetch('/api/data', { method: 'POST', body }); } catch { toast('Could not save. Is the Start window still open?'); }
+  }, 400);
+}
+
+// ---------- toast and status line ----------
+let toastT, undoFn = null;
+function toast(msg, undo) {
+  $('toastMsg').textContent = msg; undoFn = undo || null;
+  $('toastUndo').style.display = undo ? '' : 'none';
+  $('toast').style.display = 'flex';
+  clearTimeout(toastT); toastT = setTimeout(() => $('toast').style.display = 'none', undo ? 8000 : 4500);
+}
+$('toastUndo').onclick = () => { if (undoFn) undoFn(); $('toast').style.display = 'none'; };
+function heard(msg) { $('heard').textContent = msg; }
+
+// ---------- players ----------
+// Each side (karaoke, original) plays in an embed, or in the helper's pop-up window when the video blocks embedding.
+let kE, oE;               // embedded YouTube players
+window.onYouTubeIframeAPIReady = () => {
+  const vars = { rel: 0, playsinline: 1, modestbranding: 1 };
+  kE = new YT.Player('kPlayer', { playerVars: vars, events: { onReady: () => { kReady = true; if (!kp) kp = kE; afterReady(); }, onStateChange: onState, onError: e => onErr('k', e) } });
+  oE = new YT.Player('oPlayer', { playerVars: vars, events: { onReady: () => { oReady = true; if (!op) op = oE; oE.mute(); afterReady(); }, onStateChange: onState, onError: e => onErr('o', e) } });
+};
+function onErr(role, e) {
+  const blockedErr = e.data === 101 || e.data === 150;
+  if (blockedErr && song && (role === 'k' ? kp === kE : op === oE)) {
+    const id = role === 'k' ? song.k : song.o;
+    embedCache[id] = 'no';
+    if (extOk) { useRole(role, true, id); return; }
+  }
+  const which = role === 'k' ? 'karaoke' : 'original';
+  if (blockedErr) { popNeed[role] = true; showPopWarn(); return; }
+  toast('The ' + which + ' video could not load. Try another link.');
+}
+const active = () => mode === 'k' ? kp : op;
+const playing = () => active() && active().getPlayerState && active().getPlayerState() === 1;
+function onState() { $('playBtn').textContent = playing() ? 'Pause' : 'Play'; }
+function kTime() { const p = active(); if (!p || !p.getCurrentTime) return 0; return mode === 'k' ? p.getCurrentTime() : p.getCurrentTime() - (song?.offset || 0); }
+function seekK(t) { t = Math.max(0, t); if (mode === 'k') kp.seekTo(t, true); else op.seekTo(t + (song?.offset || 0), true); }
+function afterReady() { if (kReady && oReady && song) cueSong(); }
+
+// ----- helper extension link -----
+let extOk = false;
+const extSend = (type, o) => window.postMessage(Object.assign({ kpTo: 'ext', type }, o || {}), location.origin);
+window.addEventListener('message', e => {
+  if (e.source !== window || !e.data || e.data.kpTo !== 'page') return;
+  const m = e.data;
+  if (m.type === 'hello') extOk = true;
+  else if (m.type === 'state') R[m.role]?.report(m);
+  else if (m.type === 'closed') R[m.role]?.closed();
+  else if (m.type === 'key') document.dispatchEvent(new KeyboardEvent(m.up ? 'keyup' : 'keydown', { key: m.key, shiftKey: !!m.shift, repeat: !!m.repeat }));
+});
+extSend('ping');
+
+// A pop-up player that the tool drives through the helper. Same method names as the YouTube embed player.
+class PopPlayer {
+  constructor(role) { this.role = role; this.id = ''; this.isOpen = false; this.visible = false; this.lastG = ''; this.s = { t: 0, paused: true, rate: 1, dur: 0, ad: false, at: performance.now() }; }
+  report(m) {
+    const was = this.s.paused, wasAd = this.s.ad;
+    this.s = { t: m.t, paused: m.paused, rate: m.rate, dur: m.dur, ad: m.ad, at: performance.now() };
+    if (was !== m.paused) onState();
+    if (m.ad && !wasAd && active() === this) heard('An ad is playing in the pop-up. Skip it there, then carry on.');
+  }
+  getCurrentTime() { const s = this.s; return s.paused ? s.t : s.t + (performance.now() - s.at) / 1000 * s.rate; }
+  getPlayerState() { return this.s.paused ? 2 : 1; }
+  getDuration() { return this.s.dur || 0; }
+  getPlaybackRate() { return this.s.rate; }
+  cmd(cmd, o) { extSend('cmd', Object.assign({ role: this.role, cmd }, o || {})); }
+  seekTo(t) { this.s.t = t; this.s.at = performance.now(); this.cmd('seek', { t }); }
+  playVideo() { if (!this.isOpen && this.id) this.cueVideoById(this.id); this.s.at = performance.now(); this.s.paused = false; this.cmd('play'); onState(); }
+  pauseVideo() { this.s.t = this.getCurrentTime(); this.s.paused = true; this.cmd('pause'); onState(); }
+  setPlaybackRate(r) { this.s.rate = r; this.cmd('rate', { r }); }
+  mute() { this.cmd('mute', { on: true }); }
+  unMute() { this.cmd('mute', { on: false }); }
+  cueVideoById(id) {
+    this.id = id; this.isOpen = true; this.s = { t: 0, paused: true, rate, dur: 0, ad: false, at: performance.now() };
+    const g = geom(this.role); this.visible = g.visible; this.lastG = JSON.stringify(g);
+    extSend('open', Object.assign({ role: this.role, id, rate }, g));
+  }
+  stopVideo() { this.close(); }
+  close() { if (this.isOpen) extSend('close', { role: this.role }); this.isOpen = false; this.s.paused = true; }
+  closed() { this.isOpen = false; this.s.paused = true; onState(); heard('The pop-up window was closed. Press Play to open it again.'); }
+}
+const R = { k: new PopPlayer('k'), o: new PopPlayer('o') };
+const popNeed = { k: false, o: false };
+// Warning by the video when a video needs the helper's pop-up.
+function showPopWarn() {
+  const w = $('popWarn'), names = [popNeed.k && 'Karaoke', popNeed.o && 'Original'].filter(Boolean);
+  if (!names.length) { w.style.display = 'none'; return; }
+  w.style.display = '';
+  w.textContent = names.join(' and ') + (names.length > 1 ? ' videos block' : ' video blocks') + ' embedding: pick a playable version';
+  toast(w.textContent + '.');
+  findAlts(popNeed.k ? 'k' : 'o');
+}
+const embedCache = {};
+async function embedOk(id) {
+  if (!id) return 'yes';
+  if (embedCache[id]) return embedCache[id];
+  try { const r = await fetch('/api/embeddable', { method: 'POST', body: JSON.stringify({ id }) }); embedCache[id] = r.ok ? (await r.json()).embed : 'unknown'; }
+  catch { embedCache[id] = 'unknown'; }
+  return embedCache[id];
+}
+// Puts one side on the embed or on the pop-up.
+function useRole(role, pop, id) {
+  const E = role === 'k' ? kE : oE, P = R[role];
+  const wasActive = active();
+  if (pop && extOk) {
+    try { E.stopVideo(); } catch {}
+    P.cueVideoById(id);
+    if (role === 'k') kp = P; else op = P;
+  } else {
+    P.close();
+    if (id) E.cueVideoById(id); else E.stopVideo();
+    if (role === 'k') kp = E; else op = E;
+    if (pop) heard('The ' + (role === 'k' ? 'karaoke' : 'original') + ' video blocks playing outside YouTube. Pick a playable version on the right.');
+  }
+  $(role + 'Wrap').classList.toggle('remote', !!(pop && extOk));
+  popNeed[role] = !!pop; showPopWarn();
+  if (role === 'o') op.mute();
+  if (wasActive !== active()) onState();
+}
+async function cueSong() {
+  if (!kReady || !oReady || !song) return;
+  const rec = song;
+  mode = 'k'; layout();
+  const [kb, ob] = await Promise.all([embedOk(rec.k), embedOk(rec.o)]);
+  if (rec !== song) return;
+  useRole('k', kb === 'no', rec.k);
+  useRole('o', ob === 'no', rec.o || '');
+  setRate(song.rate || 1);
+}
+
+// ----- pop-up placement: keep each pop-up exactly over its video box -----
+function geom(role) {
+  const r = $(role + 'Wrap').getBoundingClientRect();
+  const side = Math.max(0, (outerWidth - innerWidth) / 2), top = Math.max(0, outerHeight - innerHeight - side);
+  const hb = document.querySelector('header').getBoundingClientRect().bottom;
+  const visible = document.visibilityState === 'visible' && !$('qsPanel').classList.contains('open') && !$('cmdDlg').classList.contains('open') &&
+    r.width > 60 && r.top >= hb - 5 && r.bottom <= innerHeight + 5;
+  return { rect: { left: Math.round(screenX + side + r.left), top: Math.round(screenY + top + r.top), width: Math.round(r.width), height: Math.round(r.height) }, visible };
+}
+let lastRaise = 0;
+const typing = () => /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '');
+function placeAll() {
+  ['k', 'o'].forEach(role => {
+    const P = R[role]; if (!P.isOpen) return;
+    const g = geom(role), key = JSON.stringify(g);
+    if (key !== P.lastG) { P.lastG = key; P.visible = g.visible; extSend('place', Object.assign({ role }, g)); }
+  });
+  // Bring-back: when the tool window has focus and you are not typing, put the pop-ups in front again.
+  if (document.hasFocus() && !typing() && ['k', 'o'].some(r => R[r].isOpen && R[r].visible) && Date.now() - lastRaise > 600) {
+    lastRaise = Date.now(); extSend('raise', { active: mode });
+  }
+}
+setInterval(placeAll, 400);
+addEventListener('scroll', placeAll, { passive: true });
+addEventListener('resize', placeAll);
+document.addEventListener('visibilitychange', placeAll);
+document.addEventListener('pointerup', () => setTimeout(placeAll, 80));
+function layout() {
+  $('stage').classList.toggle('orig', mode === 'o');
+  $('kWrap').classList.toggle('live', mode === 'k');
+  $('oWrap').classList.toggle('live', mode === 'o');
+  $('srcBadge').textContent = mode === 'k' ? 'Hearing karaoke' : 'Hearing original';
+  $('srcBadge').classList.toggle('orig', mode === 'o');
+  $('srcBtn').textContent = mode === 'k' ? 'Hear original' : 'Back to karaoke';
+  $('srcBtn').disabled = !song || !song.o;
+}
+// want: 'k' or 'o' to switch to that one; empty to flip.
+function toggleSource(want) {
+  if (!song || !song.o || !kReady || !oReady) return false;
+  if (want && want === mode) return true;
+  const t = kTime(), was = playing();
+  active().pauseVideo();
+  if (mode === 'k') { op.unMute(); mode = 'o'; } else { op.mute(); mode = 'k'; }
+  const p = active();
+  p.setPlaybackRate(rate);
+  seekK(t);
+  if (was) p.playVideo();
+  layout();
+  return true;
+}
+
+function setRate(r) {
+  rate = r; if (song) { song.rate = r; save(); }
+  [kp, op].forEach(p => p && p.setPlaybackRate && p.setPlaybackRate(r));
+  renderSpeeds();
+  setTimeout(() => {
+    const real = active()?.getPlaybackRate?.();
+    if (real && Math.abs(real - r) > 0.01) heard('YouTube is playing this at ' + Math.round(real * 100) + '%.');
+  }, 600);
+}
+function stepRate(dir) {
+  const i = SPEEDS.indexOf(rate);
+  const n = Math.max(0, Math.min(SPEEDS.length - 1, (i < 0 ? SPEEDS.length - 1 : i) + dir));
+  setRate(SPEEDS[n]); return SPEEDS[n];
+}
+function renderSpeeds() {
+  $('speeds').innerHTML = '<span class="hint">Speed</span>' + SPEEDS.map(s => `<button data-rate="${s}" class="${s === rate ? 'on' : ''}">${Math.round(s * 100)}%</button>`).join('');
+}
+$('speeds').onclick = e => { const b = e.target.closest('[data-rate]'); if (b) setRate(+b.dataset.rate); };
+
+// ---------- loop clock ----------
+setInterval(() => {
+  if (!kReady) return;
+  const t = kTime();
+  $('clock').textContent = fmt(t);
+  highlightLyric(t);
+  if (!song || loopId == null || waiting || !playing()) return;
+  const s = song.spots.find(x => x.id === loopId);
+  if (!s) { loopId = null; return; }
+  if (t >= s.b) {
+    s.reps = (s.reps || 0) + 1; save(); renderSpots();
+    const gap = +$('gap').value, lead = +$('lead').value;
+    if (gap) { waiting = true; active().pauseVideo(); setTimeout(() => { waiting = false; seekK(s.a - lead); active().playVideo(); }, gap * 1000); }
+    else seekK(s.a - lead);
+  }
+}, 100);
+
+// ---------- transport ----------
+function playPause() { if (!song) return; playing() ? active().pauseVideo() : active().playVideo(); }
+function play() { if (song) active().playVideo(); }
+function pause() { if (song) active().pauseVideo(); }
+$('playBtn').onclick = playPause;
+$('backBtn').onclick = () => seekK(kTime() - 5);
+$('srcBtn').onclick = () => toggleSource();
+
+// ---------- line, verse and page timing ----------
+// Line timing comes from LRCLIB in original-recording time. The offset maps it to karaoke time.
+function buildMarks() {
+  marks = { line: [], verse: [], page: [] };
+  if (!song) return;
+  marks.page = [...(song.pages || [])].sort((a, b) => a - b);
+  const L = song.lrc?.state === 'found' && song.synced ? song.lrc.lines : [];
+  if (!L.length) return;
+  const off = song.offset || 0;
+  marks.line = L.map(l => l.t - off);
+  // Verses: [Verse]/[Chorus] headers in the vault lyrics when the lines match; otherwise gaps of 4+ seconds.
+  const sec = sectionsFromNote(L);
+  marks.verse = (sec.length ? sec : L.filter((l, i) => i === 0 || l.t - L[i - 1].t > 4).map(l => l.t)).map(t => t - off);
+}
+function similar(a, b) {
+  const A = new Set(norm(a).split(' ')), B = norm(b).split(' ');
+  if (!A.size || !B.length) return 0;
+  let hit = 0; B.forEach(w => { if (A.has(w)) hit++; });
+  return hit / Math.max(A.size, B.length);
+}
+function sectionsFromNote(L) {
+  if (!noteLyrics || !/^\[[^\]]+\]\s*$/m.test(noteLyrics)) return [];
+  const vl = []; let secNo = 0;
+  noteLyrics.split('\n').forEach(raw => { const l = raw.trim(); if (!l) return; if (/^\[[^\]]+\]$/.test(l)) { secNo++; return; } vl.push({ text: l, sec: secNo }); });
+  const starts = []; let p = 0, lastSec = -1, matched = 0;
+  L.forEach(line => {
+    for (let j = p; j < Math.min(vl.length, p + 8); j++) {
+      if (similar(vl[j].text, line.text) >= 0.6) {
+        if (vl[j].sec !== lastSec) { starts.push(line.t); lastSec = vl[j].sec; }
+        p = j + 1; matched++; return;
+      }
+    }
+  });
+  return matched >= L.length * 0.5 ? starts : [];
+}
+// Start of the unit that holds time t. back = 1 gives the one before.
+function unitStart(kind, t, back = 0) {
+  const arr = marks[kind]; if (!arr.length) return null;
+  let i = -1; arr.forEach((v, j) => { if (v <= t + 0.25) i = j; });
+  i -= back; return i >= 0 ? arr[i] : null;
+}
+function unitEnd(kind, t) { const n = marks[kind].find(v => v > t + 0.25); return n ?? null; }
+// Uses the unit asked for, or the closest one this song has.
+function pickKind(kind) {
+  const order = { line: ['line', 'page', 'verse'], page: ['page', 'line', 'verse'], verse: ['verse', 'line', 'page'] }[kind];
+  return order.find(k => marks[k].length) || null;
+}
+
+function renderTiming() {
+  const b = $('timingBadge'), ask = $('timingAsk'), info = $('tapInfo');
+  ask.style.display = 'none'; info.style.display = 'none';
+  b.className = 'pill';
+  if (!song) { b.textContent = 'Line timing: no song'; return; }
+  const st = song.lrc?.state;
+  const pages = (song.pages || []).length;
+  if (st === 'looking') b.textContent = 'Line timing: looking up…';
+  else if (st === 'found') {
+    if (!song.synced) { b.textContent = 'Line timing: found. Line up the original to turn it on. Click to set up'; b.classList.add('warn', 'go'); }
+    else { b.textContent = 'Line timing: on (' + song.lrc.lines.length + ' lines)'; b.classList.add('ok'); }
+  } else {
+    b.textContent = pages ? 'Line timing: not found. Using page marks (' + pages + ')' : 'Line timing: off';
+    if (pages) b.classList.add('ok');
+    if (!pages && !song.pageMode && st === 'none') ask.style.display = 'flex';
+  }
+  if (song.pageMode === 'tap') { info.style.display = ''; info.textContent = 'Page tapping is on. Press P or say "page" at each lyric page turn. ' + pages + ' marked.'; }
+  renderLyrics();
+}
+$('timingBadge').onclick = () => {
+  if (!$('timingBadge').classList.contains('go')) return;
+  const s = $('syncSection');
+  s.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  s.classList.remove('flash'); void s.offsetWidth; s.classList.add('flash');
+};
+$('tapYes').onclick = () => { if (!song) return; song.pageMode = 'tap'; song.pages = []; save(); renderTiming(); heard('Page tapping on. Press P at each page turn.'); };
+$('tapSkip').onclick = () => { if (!song) return; song.pageMode = 'skip'; save(); renderTiming(); heard('Skipped. "Seconds ago" commands still work.'); };
+function tapPage() {
+  if (!song) return;
+  const t = +kTime().toFixed(2);
+  song.pages = (song.pages || []).filter(p => Math.abs(p - t) > 0.7);
+  song.pages.push(t); song.pages.sort((a, b) => a - b);
+  song.pageMode = 'tap';
+  save(); buildMarks(); renderTiming(); heard('Page turn marked at ' + fmt(t) + '.');
+}
+$('pageBtn').onclick = tapPage;
+
+const cleanTitle = t => String(t || '').replace(/\s*\((?:live|[^)]*version|[^)]*remaster[^)]*)\)\s*$/i, '').trim();
+async function lookupLyrics() {
+  if (!song) return;
+  const rec = song;
+  if (rec.lrc && rec.lrc.state !== 'looking') { buildMarks(); renderTiming(); return; }
+  rec.lrc = { state: 'looking' }; renderTiming();
+  try {
+    const r = await fetch('/api/lrc', { method: 'POST', body: JSON.stringify({ track: cleanTitle(rec.title), artist: rec.artist || '' }) });
+    if (!r.ok) throw new Error(await r.text());
+    const list = (await r.json()).filter(x => x.syncedLyrics);
+    let dur = 0; try { if (rec === song && op.getDuration) dur = op.getDuration() || 0; } catch {}
+    if (dur) list.sort((a, b) => Math.abs(a.duration - dur) - Math.abs(b.duration - dur));
+    const best = list[0];
+    const lines = best ? best.syncedLyrics.split('\n').map(l => { const m = l.match(/^\[(\d+):(\d+(?:\.\d+)?)\]\s*(.*)$/); return m && m[3].trim() ? { t: +m[1] * 60 + +m[2], text: m[3].trim() } : null; }).filter(Boolean) : [];
+    rec.lrc = lines.length ? { state: 'found', id: best.id, track: best.trackName, artist: best.artistName, lines } : { state: 'none' };
+  } catch (e) { rec.lrc = null; if (rec === song) heard('Could not reach LRCLIB. Line timing is off for now.'); }
+  save();
+  if (rec === song) { buildMarks(); renderTiming(); }
+}
+
+// ---------- trouble spots ----------
+function addSpot(a, b, how) {
+  const id = Date.now();
+  song.spots.push({ id, name: 'Spot ' + (song.spots.length + 1), a: +Math.max(0, a).toFixed(1), b: +b.toFixed(1), status: 'New', reps: 0 });
+  pendingA = null; $('pending').textContent = '';
+  save(); renderSpots();
+  heard('Saved spot ' + fmt(a) + ' to ' + fmt(b) + (how ? ' (' + how + ')' : '') + '. Say "loop it" or press Enter.');
+  return id;
+}
+function markA(t, how) {
+  if (!song) return;
+  pendingA = Math.max(0, t ?? kTime());
+  $('pending').textContent = 'Start: ' + fmt(pendingA);
+  heard('Start marked at ' + fmt(pendingA) + (how ? ' (' + how + ')' : '') + '. Now mark the end.');
+}
+function markB(t, how) {
+  if (!song) return;
+  t = t ?? kTime();
+  if (pendingA == null || t <= pendingA + 0.3) { heard('Mark the start first, then the end after it.'); return; }
+  addSpot(pendingA, t, how);
+}
+$('markA').onclick = () => markA(); $('markB').onclick = () => markB();
+const lastSpot = () => song?.spots.reduce((a, b) => (!a || b.id > a.id ? b : a), null);
+const spotNow = () => song?.spots.find(x => x.id === loopId);
+function loopSpot(s) {
+  if (!s) { heard('No trouble spot to loop yet.'); return; }
+  loopId = s.id; seekK(s.a - +$('lead').value); active().playVideo(); renderSpots(); heard('Looping ' + s.name + '.');
+}
+function stopLoop() { loopId = null; renderSpots(); heard('Loop stopped.'); }
+
+function renderSpots() {
+  if (!song) { $('spots').innerHTML = '<p class="hint">Pick a song to start.</p>'; return; }
+  const list = [...song.spots].sort((x, y) => x.a - y.a);
+  $('spots').innerHTML = list.length ? list.map(s => `
+    <div class="spot ${s.id === loopId ? 'looping' : ''}" data-id="${s.id}">
+      <div class="top">
+        <input class="name" data-f="name" value="${esc(s.name)}" aria-label="Spot name">
+        <button data-act="loop" class="${s.id === loopId ? 'on' : ''}">${s.id === loopId ? 'Stop' : 'Loop'}</button>
+      </div>
+      <div class="row small" style="margin-top:6px">
+        <span class="times">${fmt(s.a)}</span><button data-act="a-" aria-label="Start half a second earlier">−</button><button data-act="a+" aria-label="Start half a second later">+</button>
+        <span class="times">to ${fmt(s.b)}</span><button data-act="b-" aria-label="End half a second earlier">−</button><button data-act="b+" aria-label="End half a second later">+</button>
+      </div>
+      <div class="row small" style="margin-top:6px">
+        <button data-act="status" class="st-${s.status}">${s.status}</button>
+        <span class="hint">${s.reps || 0} repeats</span>
+        <button data-act="orig" ${song.o ? '' : 'disabled'}>Original</button>
+        <button data-act="del">Delete</button>
+      </div>
+    </div>`).join('') : '<p class="hint">No trouble spots yet. Mark start and end around a part you miss.</p>';
+}
+$('spots').onclick = e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const id = +b.closest('.spot').dataset.id, s = song.spots.find(x => x.id === id); if (!s) return;
+  const act = b.dataset.act;
+  if (act === 'loop') { if (loopId === id) stopLoop(); else loopSpot(s); return; }
+  if (act === 'orig') { toggleSource('o'); loopSpot(s); return; }
+  if (act === 'status') s.status = STATUSES[(STATUSES.indexOf(s.status) + 1) % 3];
+  else if (act === 'a-') s.a = Math.max(0, +(s.a - 0.5).toFixed(1));
+  else if (act === 'a+') s.a = Math.min(s.b - 0.5, +(s.a + 0.5).toFixed(1));
+  else if (act === 'b-') s.b = Math.max(s.a + 0.5, +(s.b - 0.5).toFixed(1));
+  else if (act === 'b+') s.b = +(s.b + 0.5).toFixed(1);
+  else if (act === 'del') {
+    const i = song.spots.indexOf(s); song.spots.splice(i, 1); if (loopId === id) loopId = null;
+    toast('Deleted "' + s.name + '".', () => { song.spots.splice(i, 0, s); save(); renderSpots(); });
+  }
+  save(); renderSpots();
+};
+$('spots').onchange = e => {
+  if (e.target.dataset.f !== 'name') return;
+  const s = song.spots.find(x => x.id === +e.target.closest('.spot').dataset.id);
+  if (s) { s.name = e.target.value.trim() || s.name; save(); }
+};
+
+// ---------- sync ----------
+function showOffset() {
+  const o = song?.offset || 0; $('offsetTxt').textContent = (o > 0 ? '+' : '') + o.toFixed(1) + ' s';
+  const s = $('syncState'); s.textContent = song?.synced ? 'Lined up' : 'Not lined up'; s.className = 'pill' + (song?.synced ? ' ok' : '');
+}
+function setSynced() { song.synced = true; showOffset(); buildMarks(); renderTiming(); save(); }
+document.querySelectorAll('[data-nudge]').forEach(b => b.onclick = () => {
+  if (!song) return; const t = kTime();
+  song.offset = +((song.offset || 0) + +b.dataset.nudge).toFixed(2); setSynced();
+  if (mode === 'o') seekK(t);
+});
+$('syncK').onclick = () => { if (mode !== 'k') { toast('Switch to the karaoke first.'); return; } syncK = kp.getCurrentTime(); toast('Karaoke moment set at ' + fmt(syncK) + '.'); };
+$('syncO').onclick = () => {
+  if (mode !== 'o') { toast('Switch to the original first.'); return; }
+  if (syncK == null) { toast('Do step 1 first.'); return; }
+  song.offset = +(op.getCurrentTime() - syncK).toFixed(2); syncK = null; setSynced();
+  toast('Lined up. Offset is ' + $('offsetTxt').textContent + '.');
+};
+$('syncOk').onclick = () => { if (song) { setSynced(); toast('Marked as lined up.'); } };
+
+// ---------- song links and original search ----------
+function showLinks() {
+  $('linkK').value = song?.k ? 'https://youtu.be/' + song.k : '';
+  $('linkO').value = song?.o ? 'https://youtu.be/' + song.o : '';
+  $('results').innerHTML = '';
+}
+function originalChanged() { song.synced = false; song.offset = 0; save(); showLinks(); showOffset(); cueSong(); buildMarks(); renderTiming(); renderSpots(); }
+$('linkSave').onclick = () => {
+  if (!song) return;
+  const k = ytId($('linkK').value), o = ytId($('linkO').value);
+  if (!k) { toast('The karaoke link is not a YouTube link.'); return; }
+  const changedO = o !== (song.o || '');
+  song.k = k; song.o = o || ''; song.kChosen = k; if (o) song.oChosen = o;
+  if (changedO) originalChanged(); else { save(); cueSong(); }
+  toast('Links updated.');
+};
+$('findOrig').onclick = async () => {
+  if (!song) return;
+  const q = (song.artist ? song.artist + ' ' : '') + cleanTitle(song.title) + ' official audio';
+  $('results').innerHTML = '<li class="hint">Searching YouTube…</li>';
+  try {
+    const list = await search('yt', q);
+    $('results').innerHTML = list.length ? list.map(r => `<li><div>${esc(r.title)}</div><div class="hint">${esc(r.channel)}${r.length ? ' · ' + esc(r.length) : ''}${r.embed === 'no' ? ' · blocked here' : ''}</div><div class="small"><button data-id="${esc(r.id)}">Use as original</button></div></li>`).join('') : '<li class="hint">Nothing found.</li>';
+  } catch (e) { $('results').innerHTML = '<li class="hint">' + esc(e.message) + '</li>'; }
+};
+$('results').onclick = e => {
+  const b = e.target.closest('[data-id]'); if (!b || !song) return;
+  song.o = b.dataset.id; originalChanged();
+  toast('Original set. Now line it up.');
+};
+
+// ---------- search: vault, Karaoke Nerds, YouTube ----------
+async function search(where, q) {
+  const r = await fetch('/api/search', { method: 'POST', body: JSON.stringify({ where, q }) });
+  if (!r.ok) throw new Error((where === 'kn' ? 'Karaoke Nerds' : 'YouTube') + ' search failed. ' + (await r.text()));
+  return r.json();
+}
+async function loadVault(refresh) {
+  try { const r = await fetch('/api/songs' + (refresh ? '?refresh=1' : '')); vaultSongs = r.ok ? await r.json() : []; }
+  catch { vaultSongs = []; }
+  fillFilters(); renderAdv();
+}
+const vaultHits = q => { q = norm(q); return q ? vaultSongs.filter(s => norm(s.title + ' ' + (s.artist || '') + ' ' + (s.creator || '')).includes(q)) : []; };
+let qsState = { kn: null, yt: null, busy: '' };
+function renderQS() {
+  const q = $('qs').value.trim(), panel = $('qsPanel');
+  if (!q) { panel.classList.remove('open'); return; }
+  const v = vaultHits(q).slice(0, 8);
+  let h = '<div class="qsHead">In your vault</div>';
+  h += v.length ? v.map(s => `<button class="res" data-path="${esc(s.path)}">${esc(s.title)}<span class="meta">${esc(s.artist || '')}${s.creator ? ' · ' + esc(s.creator) : ''}${s.status ? ' · ' + esc(s.status) : ''}</span></button>`).join('') : '<div class="qsBtns hint">No vault match.</div>';
+  h += '<div class="qsHead">Karaoke Nerds</div>';
+  if (qsState.busy === 'kn') h += '<div class="qsBtns hint">Searching Karaoke Nerds…</div>';
+  else if (qsState.kn) h += qsState.kn.length ? qsState.kn.map(r => `<button class="res" data-yt="${esc(r.id)}" data-title="${esc(r.title)}" data-artist="${esc(r.artist)}">${esc(r.title)} · ${esc(r.artist)}<span class="meta">${rankOf(r.channel, r.brand) ? '<span class="rk">Your #' + rankOf(r.channel, r.brand) + '</span> · ' : ''}${esc(r.brand || 'Brand unknown')}${r.channel ? ' · YouTube channel: ' + esc(r.channel) : ''}${r.embeddable === false ? ' · blocked here' : ''}</span></button>`).join('') : '<div class="qsBtns hint">Karaoke Nerds opened in a new tab. Copy a link into Song links.</div>';
+  else h += '<div class="qsBtns"><button data-run="kn">Search Karaoke Nerds</button></div>';
+  h += '<div class="qsHead">YouTube</div>';
+  if (qsState.busy === 'yt') h += '<div class="qsBtns hint">Searching YouTube…</div>';
+  else if (qsState.yt) h += qsState.yt.length ? qsState.yt.map(r => `<button class="res" data-yt="${esc(r.id)}" data-title="${esc(r.title)}" data-artist="">${esc(r.title)}<span class="meta">${rankOf(r.channel) ? '<span class="rk">Your #' + rankOf(r.channel) + '</span> · ' : ''}${esc(r.channel)}${r.length ? ' · ' + esc(r.length) : ''}${r.embed === 'no' ? ' · blocked here' : ''}</span></button>`).join('') : '<div class="qsBtns hint">No YouTube videos found.</div>';
+  else h += '<div class="qsBtns"><button data-run="yt">Search YouTube</button></div>';
+  h += '<div class="qsBtns"><a href="#advanced" data-adv="1">Open advanced search with this</a></div>';
+  panel.innerHTML = h; panel.classList.add('open');
+}
+async function runSearch(where) {
+  const q = $('qs').value.trim(); if (!q) return [];
+  qsState.busy = where; renderQS();
+  try {
+    const list = await search(where, where === 'yt' && !/karaoke/i.test(q) ? q + ' karaoke' : q);
+    qsState[where] = where === 'kn' ? orderResults(list, r => r.embeddable !== false, r => [r.channel, r.brand]) : orderResults(list, r => r.embed !== 'no', r => [r.channel]);
+  }
+  catch (e) { qsState[where] = []; toast(e.message); }
+  qsState.busy = ''; renderQS(); return qsState[where];
+}
+$('qs').oninput = () => { qsState = { kn: null, yt: null, busy: '' }; renderQS(); };
+$('qs').onkeydown = async e => {
+  if (e.key === 'Escape') { $('qsPanel').classList.remove('open'); return; }
+  if (e.key !== 'Enter') return;
+  const q = $('qs').value.trim(); if (!q) return;
+  const v = vaultHits(q);
+  if (v.length === 1) { openVault(v[0]); return; }
+  if (v.length) { renderQS(); return; }
+  const kn = await runSearch('kn');
+  if (!kn.length) await runSearch('yt');
+};
+$('qs').onfocus = renderQS;
+$('qsPanel').onclick = e => {
+  const b = e.target.closest('button, a'); if (!b) return;
+  if (b.dataset.run) { runSearch(b.dataset.run); return; }
+  if (b.dataset.adv) { $('fText').value = $('qs').value; $('qsPanel').classList.remove('open'); renderAdv(); return; }
+  if (b.dataset.path) { const v = vaultSongs.find(s => s.path === b.dataset.path); if (v) openVault(v); }
+  else if (b.dataset.yt) openOutside(b.dataset.yt, b.dataset.title, b.dataset.artist);
+};
+document.addEventListener('click', e => { if (!e.target.closest('#qsWrap')) $('qsPanel').classList.remove('open'); });
+$('advLink').onclick = () => { if ($('qs').value.trim()) { $('fText').value = $('qs').value; renderAdv(); } $('qsPanel').classList.remove('open'); };
+
+function openVault(v) {
+  const key = 'vault:' + v.path;
+  const rec = data.songs[key] || (data.songs[key] = { key, path: v.path, title: v.title, offset: 0, spots: [], rate: 1 });
+  rec.artist = v.artist; rec.creator = v.creator; rec.k = rec.kChosen || ytId(v.video) || rec.k; rec.o = rec.oChosen || rec.o || ytId(v.audio);
+  if (!rec.k) { toast('This note has no karaoke video link yet.'); return; }
+  openSong(rec);
+}
+function openOutside(id, title, artist) {
+  const key = 'yt:' + id;
+  const rec = data.songs[key] || (data.songs[key] = { key, title: title || 'Untitled song', artist: artist || '', offset: 0, spots: [], rate: 1 });
+  rec.k = id;
+  openSong(rec);
+  if (!rec.o) toast('No original yet. Use "Find the original on YouTube" below.');
+}
+function openSong(rec) {
+  song = rec; song.used = Date.now(); song.spots = song.spots || []; loopId = null; pendingA = null; save();
+  $('qsPanel').classList.remove('open'); $('altBox').style.display = 'none'; popNeed.k = popNeed.o = false; $('popWarn').style.display = 'none';
+  $('songName').textContent = song.title + (song.artist ? ' · ' + song.artist : '');
+  $('pending').textContent = ''; heard('');
+  showOffset(); showLinks(); renderSpots(); layout(); renderAdv(); buildMarks(); renderTiming();
+  cueSong();
+  loadNote().then(lookupLyrics);
+  announceSong();
+  window.scrollTo({ top: 0 });
+}
+
+// ---------- channel ranking and playable versions ----------
+let ranking = [];
+const normName = n => String(n || '').toLowerCase().replace(/karaoke/g, '').replace(/[^a-z0-9]/g, '');
+let rankIdx = {};
+async function loadRanking() {
+  try { const r = await fetch('/api/ranking'); ranking = r.ok ? await r.json() : []; } catch { ranking = []; }
+  rankIdx = {}; ranking.forEach((n, i) => { const k = normName(n); if (k && !rankIdx[k]) rankIdx[k] = i + 1; });
+}
+const rankOf = (...names) => names.map(n => rankIdx[normName(n)]).find(Boolean) || 0;
+// Playable first, then your ranking, then the order found.
+function orderResults(list, isPlayable, names) {
+  return list.map((r, i) => ({ r, i, ok: isPlayable(r) ? 0 : 1, k: rankOf(...names(r)) || 1e5 }))
+    .sort((a, b) => a.ok - b.ok || a.k - b.k || a.i - b.i).map(x => x.r);
+}
+let altRole = 'k', altReq = 0;
+async function findAlts(role) {
+  if (!song) return;
+  altRole = role; const req = ++altReq, rec = song;
+  const which = role === 'k' ? 'karaoke' : 'original';
+  $('altBox').style.display = '';
+  $('altHead').textContent = 'Playable versions of the ' + which;
+  $('altNote').textContent = 'Searching. Blocked videos are left out. Your ranked channels come first.';
+  const v = vaultSongs.find(x => 'vault:' + x.path === rec.key);
+  const pick = v && (role === 'k' ? v.altK : v.altO);
+  $('altList').innerHTML = pick ? altRow({ id: pick.id, channel: pick.channel, title: pick.title, rank: rankOf(pick.channel) }) : '';
+  try {
+    const r = await fetch('/api/alternatives', { method: 'POST', body: JSON.stringify({ title: cleanTitle(rec.title), artist: rec.artist || '', role, exclude: role === 'k' ? rec.k : rec.o }) });
+    if (!r.ok) throw new Error(await r.text());
+    const list = await r.json();
+    if (req !== altReq || rec !== song) return;
+    $('altList').innerHTML = list.length ? list.map(altRow).join('') : '<li class="hint">No playable versions found.</li>';
+    $('altNote').textContent = 'Use this one plays it here. Your vault note keeps its link. To change the note for good, run "replace:" in Claude.';
+  } catch (e) { if (req === altReq) $('altNote').textContent = 'Search failed. ' + e.message; }
+}
+const altRow = a => `<li><div>${esc(a.title)}</div><div class="hint">${a.rank ? '<span class="rk">Your #' + a.rank + '</span> · ' : ''}${esc(a.channel)}${a.length ? ' · ' + esc(a.length) : ''}</div><div class="small" style="margin-top:4px"><button data-alt="${esc(a.id)}">Use this one</button></div></li>`;
+$('altClose').onclick = () => { $('altBox').style.display = 'none'; };
+$('altList').onclick = e => {
+  const b = e.target.closest('[data-alt]'); if (!b || !song) return;
+  const id = b.dataset.alt;
+  if (altRole === 'k') { song.k = id; song.kChosen = id; } else { song.o = id; song.oChosen = id; song.synced = false; song.offset = 0; }
+  save(); showLinks(); showOffset(); cueSong(); buildMarks(); renderTiming();
+  $('altBox').style.display = 'none';
+  toast('Using the new ' + (altRole === 'k' ? 'karaoke' : 'original') + ' video here.' + (altRole === 'k' && song.spots.length ? ' Your trouble spot times were marked on the old video and may be off.' : '') + (altRole === 'o' ? ' Line it up again.' : ''));
+};
+
+// ---------- advanced search ----------
+let advRows = [], checkText = '';
+// Shows the background video check's progress, then reloads the list when it finishes.
+async function pollCheck() {
+  let st; try { const r = await fetch('/api/embedstatus'); st = r.ok ? await r.json() : null; } catch { st = null; }
+  const was = checkText;
+  checkText = st && st.running ? ' Checking which videos play here: ' + (st.phase === 'alternatives' ? 'finding playable versions ' : '') + (st.total ? st.done + ' of ' + st.total : 'starting') + '.' : '';
+  if (was && !checkText) await loadVault(false); else if (was !== checkText) renderAdv();
+  setTimeout(pollCheck, st && st.running ? 5000 : 60000);
+}
+function allRows() {
+  const rows = vaultSongs.map(v => {
+    const d = data.songs['vault:' + v.path];
+    const chosen = !!d?.kChosen;
+    return { kind: 'vault', ref: v, title: v.title, artist: v.artist || '', channel: v.creator || '', status: v.status || '', notes: !!v.practice, orig: !!(d?.o || ytId(v.audio)), d,
+      plays: chosen ? 'Alternative' : v.embedK === 'no' ? 'Blocked here' : v.embedK === 'yes' ? 'Yes' : '', blocked: !chosen && (v.embedK === 'no' || v.embedO === 'no') };
+  });
+  Object.values(data.songs).filter(s => !String(s.key).startsWith('vault:')).forEach(s => rows.push({ kind: 'yt', ref: s, title: s.title, artist: s.artist || '', channel: s.creator || '', status: 'Not in vault', notes: false, orig: !!s.o, d: s, plays: '', blocked: false }));
+  rows.forEach(r => { const sp = r.d?.spots || []; r.spots = sp.length; r.open = sp.filter(x => x.status !== 'Mastered').length; r.reps = sp.reduce((a, x) => a + (x.reps || 0), 0); r.used = r.d?.used || 0; });
+  return rows;
+}
+function fillSelect(id, values, label) {
+  const cur = $(id).value;
+  $(id).innerHTML = `<option value="">${label}</option>` + [...new Set(values.filter(Boolean))].sort((a, b) => a.localeCompare(b)).map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join('');
+  $(id).value = cur;
+}
+function fillFilters() {
+  const rows = allRows();
+  fillSelect('fArtist', rows.map(r => r.artist), 'Any artist');
+  fillSelect('fStatus', rows.map(r => r.status), 'Any status');
+  fillSelect('fChannel', rows.map(r => r.channel), 'Any channel');
+}
+const COLS = [['title', 'Title'], ['artist', 'Artist'], ['channel', 'Video channel'], ['status', 'Status'], ['spots', 'Spots'], ['open', 'Unmastered'], ['reps', 'Repeats'], ['used', 'Last practiced'], ['plays', 'Plays here']];
+function renderAdv() {
+  const q = norm($('fText').value), A = $('fArtist').value, S = $('fStatus').value, C = $('fChannel').value, W = $('fWhen').value;
+  const now = Date.now();
+  const rows = allRows().filter(r =>
+    (!q || norm(r.title + ' ' + r.artist + ' ' + r.channel).includes(q)) &&
+    (!A || r.artist === A) && (!S || r.status === S) && (!C || r.channel === C) &&
+    (!W || (W === 'never' ? !r.used : (r.used && now - r.used <= +W * 86400000))) &&
+    (!$('fHasSpots').checked || r.spots) && (!$('fOpen').checked || r.open) &&
+    (!$('fNotes').checked || r.notes) && (!$('fOrig').checked || r.orig) && (!$('fOutside').checked || r.kind === 'yt') && (!$('fBlocked').checked || r.blocked));
+  const k = $('fSort').value, dir = $('fDir').value === 'desc' ? -1 : 1;
+  rows.sort((a, b) => { const x = a[k], y = b[k]; const c = typeof x === 'number' ? x - y : String(x).localeCompare(String(y)); return (c || a.title.localeCompare(b.title)) * dir; });
+  $('advHead').innerHTML = COLS.map(([key, name]) => `<th><button data-sort="${key}">${name}${key === k ? (dir > 0 ? ' ▲' : ' ▼') : ''}</button></th>`).join('');
+  $('advCount').textContent = rows.length + ' songs' + (rows.length > 300 ? '. Showing the first 300. Add a filter to narrow it.' : '.') + checkText;
+  $('advBody').innerHTML = rows.slice(0, 300).map((r, i) => `<tr data-i="${i}" tabindex="0">
+    <td>${esc(r.title)}</td><td>${esc(r.artist)}</td><td>${esc(r.channel)}</td><td>${esc(r.status)}</td>
+    <td class="num">${r.spots || ''}</td><td class="num">${r.open || ''}</td><td class="num">${r.reps || ''}</td>
+    <td>${r.used ? new Date(r.used).toLocaleDateString() : ''}</td><td>${esc(r.plays)}</td></tr>`).join('');
+  advRows = rows;
+}
+['fText', 'fArtist', 'fStatus', 'fChannel', 'fWhen', 'fSort', 'fDir', 'fHasSpots', 'fOpen', 'fNotes', 'fOrig', 'fOutside', 'fBlocked'].forEach(id => $(id).addEventListener(id === 'fText' ? 'input' : 'change', renderAdv));
+$('fClear').onclick = () => { ['fText', 'fArtist', 'fStatus', 'fChannel', 'fWhen'].forEach(id => $(id).value = ''); ['fHasSpots', 'fOpen', 'fNotes', 'fOrig', 'fOutside', 'fBlocked'].forEach(id => $(id).checked = false); renderAdv(); };
+$('advHead').onclick = e => {
+  const b = e.target.closest('[data-sort]'); if (!b) return;
+  if ($('fSort').value === b.dataset.sort) $('fDir').value = $('fDir').value === 'asc' ? 'desc' : 'asc';
+  else { $('fSort').value = b.dataset.sort; $('fDir').value = 'asc'; }
+  renderAdv();
+};
+function openRow(tr) { const r = advRows[+tr.dataset.i]; if (!r) return; if (r.kind === 'vault') openVault(r.ref); else openSong(r.ref); }
+$('advBody').onclick = e => { const tr = e.target.closest('tr'); if (tr) openRow(tr); };
+$('advBody').onkeydown = e => { if (e.key === 'Enter') { const tr = e.target.closest('tr'); if (tr) { e.stopPropagation(); openRow(tr); } } };
+
+// ---------- vault note: lyrics and practice notes ----------
+async function loadNote() {
+  noteLyrics = '';
+  $('notesList').innerHTML = '';
+  const has = !!song.path;
+  $('noteSave').disabled = !has; $('recBtn').disabled = !has;
+  $('noteWhere').textContent = has ? 'Notes go to "' + song.title + '" in your vault, under "Practice notes".' : 'This song is not in your vault yet, so notes cannot be saved. Add it in Claude first with "add:".';
+  if (!has) { renderLyrics(); return; }
+  try {
+    const r = await fetch('/api/note', { method: 'POST', body: JSON.stringify({ path: song.path }) });
+    if (!r.ok) throw 0;
+    const text = (await r.json()).text.replace(/\r/g, '');
+    const body = text.replace(/^---\n[\s\S]*?\n---\n?/, '');
+    const parts = body.split(/^## Practice notes\s*$/m);
+    noteLyrics = parts[0].replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/(^|\s)_|_(\s|$)/g, '$1$2').replace(/ {2,}$/gm, '').trim();
+    const lines = (parts[1] || '').split('\n').filter(l => l.startsWith('- ')).map(l => l.slice(2)).reverse();
+    $('notesList').innerHTML = lines.map(l => {
+      const m = l.match(/!\[\[([^\]]+\.(webm|ogg|m4a|mp4))\]\]/);
+      if (!m) return `<li>${esc(l)}</li>`;
+      return `<li>${esc(l.replace(m[0], 'Voice note'))}<audio controls preload="none" src="/api/audio?f=${encodeURIComponent(m[1])}"></audio></li>`;
+    }).join('');
+  } catch { $('noteWhere').textContent = 'Could not read the song note in your vault.'; }
+  renderLyrics();
+}
+// Lyrics panel: timed lines (highlighted as the song plays) when line timing is on, otherwise the vault lyrics.
+function renderLyrics() {
+  const L = song?.lrc?.state === 'found' && song.synced ? song.lrc.lines : null;
+  lastLyricIdx = -1;
+  if (L) { lyricLines = L; $('lyrics').innerHTML = L.map((l, i) => `<div data-i="${i}">${esc(l.text)}</div>`).join(''); }
+  else { lyricLines = []; $('lyrics').textContent = noteLyrics || 'Timed lyrics show here once line timing is on. Your vault lyrics show on the PC.'; }
+}
+function highlightLyric(t) {
+  if (!lyricLines.length || !song) return;
+  let i = -1; const off = song.offset || 0;
+  lyricLines.forEach((l, j) => { if (l.t - off <= t + 0.1) i = j; });
+  if (i === lastLyricIdx) return;
+  $('lyrics').querySelector('.cur')?.classList.remove('cur');
+  const el = $('lyrics').querySelector(`[data-i="${i}"]`);
+  if (el) { el.classList.add('cur'); const box = $('lyrics'); box.scrollTop = el.offsetTop - box.clientHeight / 3; }
+  lastLyricIdx = i;
+}
+function notePrefix() {
+  const s = spotNow();
+  return today() + ' · ' + fmt(kTime()) + (s ? ' · ' + s.name : '') + ' · ';
+}
+$('noteSave').onclick = async () => {
+  const t = $('noteText').value.trim().replace(/\s*\n\s*/g, ' ');
+  if (!t || !song?.path) return;
+  try {
+    const r = await fetch('/api/note/append', { method: 'POST', body: JSON.stringify({ path: song.path, line: notePrefix() + t }) });
+    if (!r.ok) throw new Error(await r.text());
+    $('noteText').value = ''; toast('Sent to Obsidian.'); loadNote();
+  } catch (e) { toast('Note not saved. ' + (e.message || '')); }
+};
+
+let rec = null, chunks = [], recBlob = null, recTimer = null, recPrefix = '';
+async function toggleRecord() {
+  if (!song?.path) { heard('This song is not in your vault, so voice notes cannot be saved.'); return; }
+  if (rec && rec.state === 'recording') { rec.stop(); return; }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    recPrefix = notePrefix();
+    chunks = []; rec = new MediaRecorder(stream);
+    rec.ondataavailable = e => chunks.push(e.data);
+    rec.onstop = () => {
+      stream.getTracks().forEach(t => t.stop()); clearTimeout(recTimer);
+      recBlob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' });
+      $('recAudio').src = URL.createObjectURL(recBlob);
+      $('recPreview').style.display = ''; $('recBtn').textContent = 'Record note'; $('recBtn').classList.remove('rec'); $('recState').textContent = '';
+      heard('Voice note ready. Tap Save voice note in Notes.');
+    };
+    rec.start(); $('recBtn').textContent = 'Stop recording'; $('recBtn').classList.add('rec'); $('recState').textContent = 'Recording. Up to 2 minutes.';
+    heard('Recording a voice note. Say "stop recording" or press Stop recording.');
+    recTimer = setTimeout(() => rec.state === 'recording' && rec.stop(), 120000);
+  } catch { toast('Microphone not available. Allow it in Settings, then Safari, and try again.'); }
+}
+$('recBtn').onclick = toggleRecord;
+$('recDrop').onclick = () => { recBlob = null; $('recPreview').style.display = 'none'; };
+async function keepRecording() {
+  if (!recBlob || !song?.path) { heard('No voice note to save.'); return; }
+  heard('Step 1: choose Save to Files. Open your vault, then Attachments, then Karaoke Practice. Tap Save.');
+  window.kpIpad.saveVoice(recBlob, song.path, recPrefix, () => { recBlob = null; $('recPreview').style.display = 'none'; loadNote(); });
+}
+$('recKeep').onclick = keepRecording;
+
+// ---------- voice commands ----------
+const NUMS = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, fifteen: 15, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, seventy_five: 75, eighty: 80, eighty_five: 85, ninety: 90, hundred: 100, half: 50, full: 100, normal: 100 };
+const numOf = w => w == null ? null : /^\d+(\.\d+)?$/.test(w) ? +w : (NUMS[w] ?? null);
+// Where a mark points: now, N seconds ago, or the start or end of a line, verse or page.
+function whereFor(text, isEnd, tNow) {
+  let m = text.match(/(\w+(?:\.\d+)?) seconds? (ago|back|earlier|before)/);
+  if (m && numOf(m[1]) != null) return { t: tNow - numOf(m[1]), how: m[1] + ' seconds ago' };
+  m = text.match(/\b(previous|last|this|current)? ?(line|page|verse|chorus|section|bridge)\b/);
+  if (m) {
+    const want = m[2] === 'page' ? 'page' : m[2] === 'line' ? 'line' : 'verse';
+    const kind = pickKind(want);
+    if (!kind) return { t: tNow, how: 'no ' + want + ' timing for this song, so I used now' };
+    const prev = /previous|last/.test(m[1] || '');
+    const wantEnd = isEnd && !/\b(start|beginning|begin|top)\b/.test(text.replace(/mark (the )?start/, ''));
+    const base = prev ? (unitStart(kind, tNow) ?? tNow) - 0.5 : tNow;
+    const t = wantEnd ? unitEnd(kind, base) : unitStart(kind, tNow, prev ? 1 : 0);
+    if (t == null) return { t: tNow, how: 'no ' + kind + ' there, so I used now' };
+    return { t, how: (wantEnd ? 'end' : 'start') + ' of ' + (prev ? 'previous ' : '') + kind + (kind !== want ? ', since there is no ' + want + ' timing' : '') };
+  }
+  return { t: tNow, how: '' };
+}
+// Runs one spoken phrase. Returns a short result, null when the action already reported, or undefined if not a command.
+function doCommand(raw, tNow) {
+  const text = ' ' + raw.toLowerCase().replace(/[.,!?]/g, '').replace(/seventy five/g, 'seventy_five').replace(/eighty five/g, 'eighty_five').replace(/\s+/g, ' ').trim() + ' ';
+  const has = re => re.test(text);
+  if (has(/\b(show|open) (the )?commands\b|\bhelp\b/)) { openCmds(); return 'Showing commands'; }
+  if (has(/\b(close|hide) (the )?commands\b/)) { closeCmds(); return 'Closed commands'; }
+  if (has(/\bmark (the )?(start|beginning|begin)\b|\bstart (here|now)\b/)) { const w = whereFor(text, false, tNow); markA(w.t, w.how); return null; }
+  if (has(/\bmark (the )?(end|finish)\b|\bend (here|now)\b/)) { const w = whereFor(text, true, tNow); markB(w.t, w.how); return null; }
+  if (has(/^ (page|page turn|next page|turn) $/)) { tapPage(); return null; }
+  if (has(/\b(stop|end) (the )?loop(ing)?\b/)) { stopLoop(); return null; }
+  if (has(/\bloop (it|that|this)\b|^ loop $/)) { loopSpot(spotNow() || lastSpot()); return null; }
+  if (has(/\b(again|repeat|one more( time)?)\b/)) { loopSpot(spotNow() || lastSpot()); return null; }
+  if (has(/\bstop recording\b/)) { if (rec?.state === 'recording') rec.stop(); return 'Stopped recording'; }
+  if (has(/\b(record|start) (a )?(voice )?note\b/)) { toggleRecord(); return null; }
+  if (has(/\bsave (the )?(voice )?note\b/)) { keepRecording(); return 'Saving voice note'; }
+  if (has(/\bslower\b|\bslow (it )?down\b/)) return 'Speed ' + Math.round(stepRate(-1) * 100) + '%';
+  if (has(/\bfaster\b|\bspeed (it )?up\b/)) return 'Speed ' + Math.round(stepRate(1) * 100) + '%';
+  if (has(/\b(speed|percent|half speed|full speed|normal speed)\b/)) {
+    const m = text.match(/\b(\d+|half|full|normal|fifty|seventy_five|eighty|eighty_five|ninety|hundred)\b/);
+    const n = m && numOf(m[1]);
+    if (n) { const r = SPEEDS.reduce((a, s) => Math.abs(s * 100 - n) < Math.abs(a * 100 - n) ? s : a, 1); setRate(r); return 'Speed ' + Math.round(r * 100) + '%'; }
+  }
+  if (has(/\bkaraoke\b/)) return toggleSource('k') ? 'Karaoke' : 'No original for this song';
+  if (has(/\boriginal\b|\bswitch\b/)) return toggleSource() ? (mode === 'o' ? 'Original' : 'Karaoke') : 'No original for this song';
+  const m = text.match(/\b(back|rewind|forward|ahead|skip)\b(?: up)?(?: by)? ?(\w+)?/);
+  if (m) { const n = numOf(m[2]) ?? 5; const d = /forward|ahead|skip/.test(m[1]) ? n : -n; seekK(kTime() + d); return (d < 0 ? 'Back ' : 'Forward ') + n + ' s'; }
+  if (has(/\b(pause|stop|wait|hold on)\b/)) { pause(); return 'Paused'; }
+  if (has(/\b(play|resume|go|continue)\b/)) { play(); return 'Playing'; }
+  return undefined;
+}
+// Chrome speech recognition. "Voice on" keeps listening; holding V listens only while held.
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let sr = null, voiceOn = false, holding = false, holdStart = 0, srRunning = false;
+function srStart() {
+  if (!SR) { toast('Voice commands are not available in this browser.'); voiceOn = false; renderVoice(); return; }
+  if (srRunning) return;
+  sr = new SR(); sr.lang = 'en-US'; sr.continuous = true; sr.interimResults = false; sr.maxAlternatives = 3;
+  sr.onresult = e => {
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      if (!e.results[i].isFinal) continue;
+      // Words arrive about a second after they are spoken, so "now" is pulled back a little.
+      const tNow = holdStart || Math.max(0, kTime() - (playing() ? 1.2 * rate : 0));
+      let done = false;
+      for (const alt of e.results[i]) {
+        const said = alt.transcript.trim(); if (!said) continue;
+        const before = $('heard').textContent;
+        const out = doCommand(said, tNow);
+        if (out === undefined) continue;
+        heard('Heard "' + said + '". ' + (out ? out + '.' : ($('heard').textContent !== before ? $('heard').textContent : '')));
+        done = true; break;
+      }
+      if (!done) heard('Heard "' + e.results[i][0].transcript.trim() + '". Not a command. Say "show commands" for the list.');
+    }
+  };
+  sr.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { voiceOn = false; renderVoice(); toast('Microphone blocked. Allow it in Settings, then Safari, to use voice commands.'); } };
+  sr.onend = () => { srRunning = false; if (!holding) holdStart = 0; if (voiceOn) setTimeout(srStart, 250); renderVoice(); };
+  try { sr.start(); srRunning = true; } catch {}
+  renderVoice();
+}
+function srStop() { try { sr?.stop(); } catch {} }
+function renderVoice() {
+  const b = $('voiceBtn');
+  b.textContent = voiceOn ? 'Voice: listening' : holding ? 'Listening…' : 'Voice: off';
+  b.classList.toggle('listening', voiceOn || holding);
+}
+$('voiceBtn').onclick = () => { voiceOn = !voiceOn; holdStart = 0; if (voiceOn) srStart(); else srStop(); renderVoice(); heard(voiceOn ? 'Voice commands on. Say "show commands" for the list.' : 'Voice commands off.'); };
+
+// ---------- commands list ----------
+const CMDS = [
+  ['Playback', [['Play or pause', '"play", "pause"', 'Space'], ['Back 5 seconds', '"back", "back 10"', '←'], ['Forward 5 seconds', '"forward", "forward 10"', '→']]],
+  ['Marking', [
+    ['Mark start now', '"mark start"', '['], ['Mark end now', '"mark end"', ']'],
+    ['Mark start some seconds ago', '"mark start 10 seconds ago"', ''], ['Mark end some seconds ago', '"mark end 3 seconds ago"', ''],
+    ['Mark start at start of line', '"mark start at start of line"', 'Shift + ['], ['Mark start at previous line', '"mark start at previous line"', ''],
+    ['Mark end at end of line', '"mark end at end of line"', 'Shift + ]'],
+    ['Same, by verse', '"mark start at start of verse"', ''], ['Same, by page', '"mark start at start of page"', ''],
+    ['Mark a page turn', '"page"', 'P']]],
+  ['Looping', [['Loop the newest spot', '"loop it"', 'Enter'], ['Loop the spot again', '"again", "repeat"', 'A'], ['Stop looping', '"stop loop"', 'L']]],
+  ['Speed', [['Slower', '"slower"', '−'], ['Faster', '"faster"', '+'], ['Set a speed', '"speed 75", "half speed", "normal speed"', '']]],
+  ['Original', [['Switch to the original or back', '"original", "switch"', 'O'], ['Back to karaoke', '"karaoke"', '']]],
+  ['Notes', [['Start or stop a voice note', '"record note", "stop recording"', 'R'], ['Save the voice note', '"save note"', '']]],
+  ['Help and voice', [['Show this list', '"show commands", "help"', '?'], ['Close this list', '"close commands"', 'Esc'], ['Listen only while held', '', 'Hold V']]],
+];
+$('cmdList').innerHTML = CMDS.map(([g, rows]) => `<h3>${g}</h3><table><thead><tr><th>Action</th><th>Say</th><th>Key</th></tr></thead><tbody>${rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2] ? '<kbd>' + r[2] + '</kbd>' : ''}</td></tr>`).join('')}</tbody></table>`).join('');
+function openCmds() { $('cmdDlg').classList.add('open'); $('cmdClose').focus(); }
+function closeCmds() { $('cmdDlg').classList.remove('open'); }
+$('cmdBtn').onclick = openCmds; $('cmdClose').onclick = closeCmds;
+$('cmdDlg').onclick = e => { if (e.target.id === 'cmdDlg') closeCmds(); };
+
+// ---------- live status: OBS overlay ----------
+function statusNow() {
+  const s = spotNow();
+  return { song: song?.title || '', artist: song?.artist || '', spot: s?.name || '', loops: s ? (s.reps || 0) : 0,
+           speed: Math.round(rate * 100), source: mode === 'k' ? 'Karaoke' : 'Original' };
+}
+let lastStatus = '';
+setInterval(() => {
+  const j = JSON.stringify(statusNow());
+  if (j === lastStatus) return;
+  lastStatus = j;
+  fetch('/api/status', { method: 'POST', body: j }).catch(() => { lastStatus = ''; });
+}, 1000);
+
+// ---------- Streamer.bot link (its WebSocket Server) ----------
+const SB_URL = 'ws://127.0.0.1:8080/';
+const SB_ACTION = 'Karaoke Practice Chat';   // Streamer.bot action that posts %chat% to Twitch chat
+const NOTE_WAIT = 60000, NOTE_MAX = 200, PRACTICE_WAIT = 15000;
+let sb = null, sbOk = false, sbWarned = false, lastAnnounced = '', lastPractice = 0;
+const noteTimes = {};
+function sbShow() { $('sbState').textContent = 'Streamer.bot: ' + (sbOk ? 'connected' : 'not connected'); $('sbState').classList.toggle('ok', sbOk); }
+function sbConnect() {
+  try { sb = new WebSocket(SB_URL); } catch { setTimeout(sbConnect, 10000); return; }
+  sb.onopen = () => {
+    sbOk = true; sbShow();
+    sb.send(JSON.stringify({ request: 'Subscribe', id: 'kp-sub', events: { Twitch: ['ChatMessage'] } }));
+    announceSong();
+  };
+  sb.onclose = () => { sbOk = false; sbShow(); setTimeout(sbConnect, 10000); };
+  sb.onerror = () => {};
+  sb.onmessage = e => {
+    let m; try { m = JSON.parse(e.data); } catch { return; }
+    if (m.id && String(m.id).startsWith('kp-say') && m.status === 'error' && !sbWarned) {
+      sbWarned = true; toast('Streamer.bot has no action named "' + SB_ACTION + '". See the setup steps.');
+    }
+    if (m.event?.source === 'Twitch' && m.event?.type === 'ChatMessage') onChat(m.data || {});
+  };
+}
+function sbSay(text) {
+  if (!sbOk || !text) return;
+  sb.send(JSON.stringify({ request: 'DoAction', id: 'kp-say-' + Date.now(), action: { name: SB_ACTION }, args: { chat: text.slice(0, 450) } }));
+}
+function announceSong() {
+  if (!sbOk || !song || song.key === lastAnnounced) return;
+  lastAnnounced = song.key;
+  sbSay('Now practicing: ' + song.title + (song.artist ? ' by ' + song.artist : ''));
+}
+function practiceLine() {
+  if (!song) return 'Not practicing a song right now.';
+  const s = spotNow();
+  return 'Practicing: ' + song.title + (song.artist ? ' by ' + song.artist : '') +
+    (s ? ' | Looping: ' + s.name + ' (' + (s.reps || 0) + ' times)' : '') +
+    ' | Speed ' + Math.round(rate * 100) + '% | Hearing ' + (mode === 'k' ? 'karaoke' : 'original');
+}
+function onChat(d) {
+  const text = String(d.text ?? d.message?.message ?? '').trim();
+  const name = String(d.user?.name || d.message?.displayName || d.user?.login || d.message?.username || 'someone');
+  const login = String(d.user?.login || d.message?.username || name).toLowerCase();
+  if (/^!practice\b/i.test(text)) {
+    if (Date.now() - lastPractice < PRACTICE_WAIT) return;
+    lastPractice = Date.now(); sbSay(practiceLine()); return;
+  }
+  const m = text.match(/^!note\s+([\s\S]+)/i);
+  if (!m) return;
+  if (Date.now() - (noteTimes[login] || 0) < NOTE_WAIT) return;
+  noteTimes[login] = Date.now();
+  let note = m[1].replace(/\s+/g, ' ').replace(/\[\[|\]\]/g, '').trim();
+  if (note.length > NOTE_MAX) note = note.slice(0, NOTE_MAX - 1) + '…';
+  const s = spotNow();
+  (data.inbox || (data.inbox = [])).push({ id: Date.now() + '-' + Math.floor(Math.random() * 1e6), user: name, text: note,
+    key: song?.key || '', title: song?.title || '', path: song?.path || '', spot: s?.name || '', at: song ? fmt(kTime()) : '' });
+  save(); renderInbox();
+  sbSay('Thanks @' + name + ', your note is in the practice inbox.');
+}
+function renderInbox() {
+  const list = data.inbox || [];
+  $('inboxCount').textContent = list.length ? '(' + list.length + ')' : '';
+  $('inbox').innerHTML = list.length ? list.map(n => `
+    <li data-id="${esc(n.id)}">
+      <span class="who">@${esc(n.user)}</span> ${esc(n.text)}
+      <div class="hint">${n.title ? esc(n.title) + (n.spot ? ' · ' + esc(n.spot) : '') + (n.at ? ' · ' + esc(n.at) : '') : 'No song open'}</div>
+      <div class="row small" style="margin-top:6px">
+        <button data-act="keep" ${n.path ? '' : 'disabled title="Song is not in your vault"'}>Keep</button>
+        <button data-act="drop">Dismiss</button>
+      </div>
+    </li>`).join('') : '<li class="hint">No chat notes.</li>';
+}
+$('inbox').onclick = async e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const id = b.closest('li').dataset.id, list = data.inbox || [], i = list.findIndex(n => n.id === id);
+  if (i < 0) return;
+  const n = list[i];
+  if (b.dataset.act === 'keep') {
+    const line = today() + (n.at ? ' · ' + n.at : '') + (n.spot ? ' · ' + n.spot : '') + ' · Chat tip from @' + n.user + ': ' + n.text;
+    try {
+      const r = await fetch('/api/note/append', { method: 'POST', body: JSON.stringify({ path: n.path, line }) });
+      if (!r.ok) throw new Error(await r.text());
+      toast('Chat note saved to "' + n.title + '".');
+      if (song && song.key === n.key) loadNote();
+    } catch (err) { toast('Note not saved. ' + (err.message || '')); return; }
+  }
+  list.splice(i, 1); save(); renderInbox();
+};
+
+// ---------- keys ----------
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { closeCmds(); $('qsPanel').classList.remove('open'); return; }
+  if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+  if ((e.target.tagName === 'BUTTON' || e.target.tagName === 'TR' || e.target.tagName === 'A') && (e.key === 'Enter' || e.key === ' ')) return;
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.key;
+  if (k === 'v' || k === 'V') {
+    if (e.repeat || voiceOn) return;
+    holding = true; holdStart = kTime(); srStart(); renderVoice(); return;
+  }
+  if (k === ' ') { e.preventDefault(); playPause(); }
+  else if (k === 'o' || k === 'O') toggleSource();
+  else if (k === '[') markA();
+  else if (k === ']') markB();
+  else if (k === '{') { const w = whereFor(' start of line ', false, kTime()); markA(w.t, w.how); }
+  else if (k === '}') { const w = whereFor(' end of line ', true, kTime()); markB(w.t, w.how); }
+  else if (k === 'p' || k === 'P') tapPage();
+  else if (k === 'ArrowLeft') { e.preventDefault(); seekK(kTime() - 5); }
+  else if (k === 'ArrowRight') { e.preventDefault(); seekK(kTime() + 5); }
+  else if (k === 'l' || k === 'L') stopLoop();
+  else if (k === 'Enter') loopSpot(lastSpot());
+  else if (k === 'a' || k === 'A') loopSpot(spotNow() || lastSpot());
+  else if (k === '-' || k === '_') stepRate(-1);
+  else if (k === '+' || k === '=') stepRate(1);
+  else if (k === 'r' || k === 'R') toggleRecord();
+  else if (k === '?') openCmds();
+});
+document.addEventListener('keyup', e => {
+  if ((e.key === 'v' || e.key === 'V') && holding) { holding = false; setTimeout(() => { if (!voiceOn) srStop(); renderVoice(); }, 400); }
+});
+
+// ---------- start ----------
+renderSpeeds(); layout(); sbShow(); renderSpots(); renderTiming(); renderVoice();
+(async () => {
+  await loadData(); await loadVault(false); await loadRanking(); renderInbox(); pollCheck();
+  const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; document.body.appendChild(s);
+})();
+{
+  const K = window.kpIpad, S = K.S;
+  const info = () => { $('listInfo').textContent = S.list.length ? S.list.length + ' songs, from ' + S.listDate + '.' : 'No song list yet.'; };
+  info();
+  $('listBtn').onclick = () => $('listFile').click();
+  $('listFile').onchange = async () => {
+    const f = $('listFile').files[0]; $('listFile').value = ''; if (!f) return;
+    try { const n = K.loadListFile(await f.text()); toast(n + ' songs loaded.'); setTimeout(() => location.reload(), 900); }
+    catch { toast('That file is not the song list. Pick "Karaoke Practice song list".'); }
+  };
+  $('ytKey').value = S.ytKey || '';
+  $('ytKey').onchange = () => { S.ytKey = $('ytKey').value.trim(); K.saveS(); toast(S.ytKey ? 'YouTube key saved on this iPad.' : 'YouTube key removed.'); };
+  $('vaultName').value = S.vault;
+  $('vaultName').onchange = () => { S.vault = $('vaultName').value.trim() || 'ObsidiVault'; K.saveS(); };
+  const standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+  if (!standalone) $('installTip').style.display = '';
+  if (!S.list.length) setTimeout(() => { heard('Start in iPad setup at the bottom: load your song list.'); }, 1500);
+  // iPad will not start a video that was never tapped. Says what to do.
+  $('playBtn').addEventListener('click', () => setTimeout(() => {
+    if (song && !playing() && !waiting) heard('iPad needs one tap on the video itself to start it. Tap the video once.');
+  }, 1800));
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+}
+}
+</script>
+</body>
+</html>
