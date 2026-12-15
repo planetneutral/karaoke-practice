@@ -69,8 +69,11 @@ rep('<div id="advanced">', '''<div id="ipad">
         <p class="hint">Open your vault, then <strong>Karaoke Top-Level</strong>. Pick <strong>Karaoke Practice song list</strong>. Load it again after you add songs on the PC.</p>
       </div>
       <div>
-        <label class="hint">YouTube key (for YouTube search and playable versions)<input id="ytKey" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
-        <p class="hint">Saved only on this iPad.</p>
+        <strong>YouTube key</strong>
+        <p class="hint">Turns on YouTube search and playable versions.</p>
+        <div id="keySet" style="display:none"><p><span class="pill ok">YouTube key saved ✓</span></p><div class="row"><button id="keyReplace">Replace</button><button id="keyRemove">Remove</button></div></div>
+        <div id="keyAsk"><input id="ytKey" type="password" placeholder="Paste your key here" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="row" style="margin-top:8px"><button id="keySave">Save key</button></div></div>
+        <p class="hint">Kept only on this iPad. It is never shown again.</p>
       </div>
       <div>
         <label class="hint">Vault name in Obsidian<input id="vaultName" autocapitalize="off"></label>
@@ -150,8 +153,11 @@ rep("""  const s = document.createElement('script'); s.src = 'https://www.youtub
     try { const n = K.loadListFile(await f.text()); toast(n + ' songs loaded.'); setTimeout(() => location.reload(), 900); }
     catch { toast('That file is not the song list. Pick "Karaoke Practice song list".'); }
   };
-  $('ytKey').value = S.ytKey || '';
-  $('ytKey').onchange = () => { S.ytKey = $('ytKey').value.trim(); K.saveS(); toast(S.ytKey ? 'YouTube key saved on this iPad.' : 'YouTube key removed.'); };
+  const keyView = () => { $('keySet').style.display = S.ytKey ? '' : 'none'; $('keyAsk').style.display = S.ytKey ? 'none' : ''; $('ytKey').value = ''; };
+  keyView();
+  $('keySave').onclick = () => { const v = $('ytKey').value.trim(); if (!v) { toast('Paste the key first.'); return; } S.ytKey = v; K.saveS(); keyView(); toast('YouTube key saved on this iPad.'); };
+  $('keyReplace').onclick = () => { $('keySet').style.display = 'none'; $('keyAsk').style.display = ''; $('ytKey').focus(); };
+  $('keyRemove').onclick = () => { S.ytKey = ''; K.saveS(); keyView(); toast('YouTube key removed.'); };
   $('vaultName').value = S.vault;
   $('vaultName').onchange = () => { S.vault = $('vaultName').value.trim() || 'ObsidiVault'; K.saveS(); };
   const standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
