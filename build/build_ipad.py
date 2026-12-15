@@ -27,7 +27,7 @@ def rep(old, new, count=1):
 rep('<meta name="viewport" content="width=device-width, initial-scale=1">',
     '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n'
     '<meta name="apple-mobile-web-app-capable" content="yes">\n'
-    '<meta name="apple-mobile-web-app-title" content="Karaoke">\n'
+    '<meta name="apple-mobile-web-app-title" content="Karaoke Practice">\n'
     '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">\n'
     '<meta name="theme-color" content="#16121c">\n'
     '<link rel="manifest" href="manifest.webmanifest">\n'
