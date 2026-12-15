@@ -304,7 +304,7 @@ input,select,textarea{font-size:20px}
         <strong>Song list</strong>
         <p class="hint" id="listInfo"></p>
         <button id="listBtn">Load song list</button>
-        <input type="file" id="listFile" accept=".md,text/markdown,text/plain" style="display:none">
+        <input type="file" id="listFile" style="display:none">
         <p class="hint">Open your vault, then <strong>Karaoke Top-Level</strong>. Pick <strong>Karaoke Practice song list</strong>. Load it again after you add songs on the PC.</p>
       </div>
       <div>
@@ -1034,15 +1034,15 @@ function renderQS() {
   if (!q) { panel.classList.remove('open'); return; }
   const v = vaultHits(q).slice(0, 8);
   let h = '<div class="qsHead">In your vault</div>';
-  h += v.length ? v.map(s => `<button class="res" data-path="${esc(s.path)}">${esc(s.title)}<span class="meta">${esc(s.artist || '')}${s.creator ? ' · ' + esc(s.creator) : ''}${s.status ? ' · ' + esc(s.status) : ''}</span></button>`).join('') : '<div class="qsBtns hint">No vault match.</div>';
+  h += v.length ? v.map(s => `<button class="res" data-path="${esc(s.path)}">${esc(s.title)}<span class="meta">${esc(s.artist || '')}${s.creator ? ' · ' + esc(s.creator) : ''}${s.status ? ' · ' + esc(s.status) : ''}</span></button>`).join('') : (vaultSongs.length ? '<div class="qsBtns hint">No match in your song list.</div>' : '<div class="qsBtns hint">Your song list is not loaded yet. <a href="#ipad">Load it in iPad setup</a>.</div>');
   h += '<div class="qsHead">Karaoke Nerds</div>';
   if (qsState.busy === 'kn') h += '<div class="qsBtns hint">Searching Karaoke Nerds…</div>';
   else if (qsState.kn) h += qsState.kn.length ? qsState.kn.map(r => `<button class="res" data-yt="${esc(r.id)}" data-title="${esc(r.title)}" data-artist="${esc(r.artist)}">${esc(r.title)} · ${esc(r.artist)}<span class="meta">${rankOf(r.channel, r.brand) ? '<span class="rk">Your #' + rankOf(r.channel, r.brand) + '</span> · ' : ''}${esc(r.brand || 'Brand unknown')}${r.channel ? ' · YouTube channel: ' + esc(r.channel) : ''}${r.embeddable === false ? ' · blocked here' : ''}</span></button>`).join('') : '<div class="qsBtns hint">Karaoke Nerds opened in a new tab. Copy a link into Song links.</div>';
-  else h += '<div class="qsBtns"><button data-run="kn">Search Karaoke Nerds</button></div>';
+  else h += '<div class="qsBtns"><button data-run="kn">Open Karaoke Nerds in a new tab</button></div>';
   h += '<div class="qsHead">YouTube</div>';
   if (qsState.busy === 'yt') h += '<div class="qsBtns hint">Searching YouTube…</div>';
   else if (qsState.yt) h += qsState.yt.length ? qsState.yt.map(r => `<button class="res" data-yt="${esc(r.id)}" data-title="${esc(r.title)}" data-artist="">${esc(r.title)}<span class="meta">${rankOf(r.channel) ? '<span class="rk">Your #' + rankOf(r.channel) + '</span> · ' : ''}${esc(r.channel)}${r.length ? ' · ' + esc(r.length) : ''}${r.embed === 'no' ? ' · blocked here' : ''}</span></button>`).join('') : '<div class="qsBtns hint">No YouTube videos found.</div>';
-  else h += '<div class="qsBtns"><button data-run="yt">Search YouTube</button></div>';
+  else h += '<div class="qsBtns"><button data-run="yt">Search YouTube here</button></div>';
   h += '<div class="qsBtns"><a href="#advanced" data-adv="1">Open advanced search with this</a></div>';
   panel.innerHTML = h; panel.classList.add('open');
 }
@@ -1064,8 +1064,7 @@ $('qs').onkeydown = async e => {
   const v = vaultHits(q);
   if (v.length === 1) { openVault(v[0]); return; }
   if (v.length) { renderQS(); return; }
-  const kn = await runSearch('kn');
-  if (!kn.length) await runSearch('yt');
+  if (window.kpIpad.S.ytKey) await runSearch('yt'); else renderQS();
 };
 $('qs').onfocus = renderQS;
 $('qsPanel').onclick = e => {

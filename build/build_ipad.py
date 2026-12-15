@@ -65,7 +65,7 @@ rep('<div id="advanced">', '''<div id="ipad">
         <strong>Song list</strong>
         <p class="hint" id="listInfo"></p>
         <button id="listBtn">Load song list</button>
-        <input type="file" id="listFile" accept=".md,text/markdown,text/plain" style="display:none">
+        <input type="file" id="listFile" style="display:none">
         <p class="hint">Open your vault, then <strong>Karaoke Top-Level</strong>. Pick <strong>Karaoke Practice song list</strong>. Load it again after you add songs on the PC.</p>
       </div>
       <div>
@@ -123,6 +123,15 @@ rep("heard('Voice note ready. Say \"save note\" or press Save voice note in Note
     "heard('Voice note ready. Tap Save voice note in Notes.');")
 rep("""    const r = await fetch('/api/note/append', { method: 'POST', body: JSON.stringify({ path: song.path, line: notePrefix() + t }) });""",
     """    const r = await fetch('/api/note/append', { method: 'POST', body: JSON.stringify({ path: song.path, line: notePrefix() + t }) });""")
+
+# ---- search box on iPad: stay inside the app ----
+rep("""  const kn = await runSearch('kn');
+  if (!kn.length) await runSearch('yt');""",
+    """  if (window.kpIpad.S.ytKey) await runSearch('yt'); else renderQS();""")
+rep("""'<div class="qsBtns hint">No vault match.</div>'""",
+    """(vaultSongs.length ? '<div class="qsBtns hint">No match in your song list.</div>' : '<div class="qsBtns hint">Your song list is not loaded yet. <a href="#ipad">Load it in iPad setup</a>.</div>')""")
+rep('<button data-run="kn">Search Karaoke Nerds</button>', '<button data-run="kn">Open Karaoke Nerds in a new tab</button>')
+rep('<button data-run="yt">Search YouTube</button>', '<button data-run="yt">Search YouTube here</button>')
 
 # ---- no Streamer.bot or OBS link on iPad ----
 rep('renderInbox(); sbConnect(); pollCheck();', 'renderInbox(); pollCheck();')
