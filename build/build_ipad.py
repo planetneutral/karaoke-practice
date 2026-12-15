@@ -97,10 +97,9 @@ rep("if (pop) heard('The ' + (role === 'k' ? 'karaoke' : 'original') + ' video b
     "if (pop) heard('The ' + (role === 'k' ? 'karaoke' : 'original') + ' video blocks playing outside YouTube. Pick a playable version on the right.');")
 rep("embedding: ' + (extOk ? 'playing in the pop-up' : 'install the helper to play');",
     "embedding: pick a playable version';")
-rep(" · needs pop-up helper", " · blocked here", count=3)
+rep(" · needs pop-up helper", " · blocked here", count=2)
 rep("'Needs pop-up'", "'Blocked here'")
 rep('> Needs pop-up</label>', '> Blocked here</label>')
-rep("No Karaoke Nerds videos found.", "Karaoke Nerds opened in a new tab. Copy a link into Song links.")
 rep("toast('Voice commands need Chrome.');", "toast('Voice commands are not available in this browser.');")
 rep("toast('Microphone blocked. Allow it in Chrome to use voice commands.');", "toast('Microphone blocked. Allow it in Settings, then Safari, to use voice commands.');")
 rep("toast('Microphone not available. Allow it in the browser and try again.');", "toast('Microphone not available. Allow it in Settings, then Safari, and try again.');")
@@ -125,13 +124,14 @@ rep("""    const r = await fetch('/api/note/append', { method: 'POST', body: JSO
     """    const r = await fetch('/api/note/append', { method: 'POST', body: JSON.stringify({ path: song.path, line: notePrefix() + t }) });""")
 
 # ---- search box on iPad: stay inside the app ----
-rep("""  const kn = await runSearch('kn');
-  if (!kn.length) await runSearch('yt');""",
-    """  if (window.kpIpad.S.ytKey) await runSearch('yt'); else renderQS();""")
+rep("""  if (v.length) { renderQS(); return; }
+  await runSearch('yt');""",
+    """  if (v.length) { renderQS(); return; }
+  if (window.kpIpad.S.ytKey) await runSearch('yt'); else renderQS();""")
 rep("""'<div class="qsBtns hint">No vault match.</div>'""",
     """(vaultSongs.length ? '<div class="qsBtns hint">No match in your song list.</div>' : '<div class="qsBtns hint">Your song list is not loaded yet. <a href="#ipad">Load it in iPad setup</a>.</div>')""")
-rep('<button data-run="kn">Search Karaoke Nerds</button>', '<button data-run="kn">Open Karaoke Nerds in a new tab</button>')
 rep('<button data-run="yt">Search YouTube</button>', '<button data-run="yt">Search YouTube here</button>')
+rep("'obsidian://open?vault=ObsidiVault&file='", "'obsidian://open?vault=' + encodeURIComponent(window.kpIpad.S.vault) + '&file='")
 
 # ---- no Streamer.bot or OBS link on iPad ----
 rep('renderInbox(); sbConnect(); pollCheck();', 'renderInbox(); pollCheck();')

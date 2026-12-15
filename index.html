@@ -159,6 +159,12 @@ input,select,textarea{font-size:20px}
 #gMeterWrap{display:flex;gap:10px;align-items:center;margin-top:6px}
 .meter{flex:1;height:14px;background:#0e0b13;border-radius:7px;overflow:hidden;border:1px solid var(--line)}
 #gMeter{height:100%;width:0;background:var(--dim)}#gMeter.loud{background:var(--ok)}
+#rankBtn{background:var(--warn);border-color:var(--warn);color:#000;font-weight:700}
+#rankDlg{position:fixed;inset:0;background:#000c;display:none;z-index:20;padding:30px;overflow:auto}
+#rankDlg.open{display:block}
+.dlgBox{background:var(--panel);border-radius:18px;max-width:1100px;margin:auto;padding:24px}
+#rankDlg ol li{margin:4px 0}
+#rankDlg .new{color:var(--ok);font-weight:700}
 </style>
 </head>
 <body>
@@ -166,12 +172,13 @@ input,select,textarea{font-size:20px}
   <h1>Karaoke Practice</h1>
   <div id="qsWrap">
     <div id="qsRow">
-      <input id="qs" placeholder="Find a song: vault, then Karaoke Nerds, then YouTube" autocomplete="off" aria-label="Find a song">
+      <input id="qs" placeholder="Find a song: vault, then YouTube" autocomplete="off" aria-label="Find a song">
       <a href="#advanced" id="advLink">Advanced search</a>
     </div>
     <div id="qsPanel"></div>
   </div>
   <div id="hdrRight">
+    <button id="rankBtn" style="display:none">Review channel ranking</button>
     <button id="cmdBtn">Commands</button>
     <span id="sbState" style="display:none"></span><a href="#ipad" id="setupLink" class="pill go">iPad setup</a>
   </div>
@@ -361,6 +368,16 @@ input,select,textarea{font-size:20px}
   </section>
 </div>
 
+<div id="rankDlg" role="dialog" aria-modal="true" aria-label="Channel ranking">
+  <div class="dlgBox">
+    <div class="row" style="justify-content:space-between"><h2 style="margin:0">Channel ranking</h2><button id="rankClose">Close</button></div>
+    <p class="hint" id="rankWhen"></p>
+    <p>YouTube results and playable versions follow this order. To change it, edit the note in Obsidian. Move a line up or down. Numbers fix themselves.</p>
+    <div class="row"><a id="rankOpen" href="#"><button>Open the note in Obsidian</button></a><button id="rankDone">Mark reviewed</button><button id="rankReload">Reload list</button></div>
+    <div id="rankNew"></div>
+    <ol id="rankList"></ol>
+  </div>
+</div>
 <div id="cmdDlg" role="dialog" aria-modal="true" aria-label="Commands">
   <div id="cmdBox">
     <div class="row" style="justify-content:space-between"><h2 style="margin:0">Commands</h2><button id="cmdClose">Close</button></div>
@@ -1016,7 +1033,7 @@ $('results').onclick = e => {
   toast('Original set. Now line it up.');
 };
 
-// ---------- search: vault, Karaoke Nerds, YouTube ----------
+// ---------- search: vault, then YouTube ranked by your channel list ----------
 async function search(where, q) {
   const r = await fetch('/api/search', { method: 'POST', body: JSON.stringify({ where, q }) });
   if (!r.ok) throw new Error((where === 'kn' ? 'Karaoke Nerds' : 'YouTube') + ' search failed. ' + (await r.text()));
@@ -1028,21 +1045,22 @@ async function loadVault(refresh) {
   fillFilters(); renderAdv();
 }
 const vaultHits = q => { q = norm(q); return q ? vaultSongs.filter(s => norm(s.title + ' ' + (s.artist || '') + ' ' + (s.creator || '')).includes(q)) : []; };
-let qsState = { kn: null, yt: null, busy: '' };
+let qsState = { yt: null, busy: '' };
 function renderQS() {
   const q = $('qs').value.trim(), panel = $('qsPanel');
   if (!q) { panel.classList.remove('open'); return; }
   const v = vaultHits(q).slice(0, 8);
   let h = '<div class="qsHead">In your vault</div>';
   h += v.length ? v.map(s => `<button class="res" data-path="${esc(s.path)}">${esc(s.title)}<span class="meta">${esc(s.artist || '')}${s.creator ? ' · ' + esc(s.creator) : ''}${s.status ? ' · ' + esc(s.status) : ''}</span></button>`).join('') : (vaultSongs.length ? '<div class="qsBtns hint">No match in your song list.</div>' : '<div class="qsBtns hint">Your song list is not loaded yet. <a href="#ipad">Load it in iPad setup</a>.</div>');
-  h += '<div class="qsHead">Karaoke Nerds</div>';
-  if (qsState.busy === 'kn') h += '<div class="qsBtns hint">Searching Karaoke Nerds…</div>';
-  else if (qsState.kn) h += qsState.kn.length ? qsState.kn.map(r => `<button class="res" data-yt="${esc(r.id)}" data-title="${esc(r.title)}" data-artist="${esc(r.artist)}">${esc(r.title)} · ${esc(r.artist)}<span class="meta">${rankOf(r.channel, r.brand) ? '<span class="rk">Your #' + rankOf(r.channel, r.brand) + '</span> · ' : ''}${esc(r.brand || 'Brand unknown')}${r.channel ? ' · YouTube channel: ' + esc(r.channel) : ''}${r.embeddable === false ? ' · blocked here' : ''}</span></button>`).join('') : '<div class="qsBtns hint">Karaoke Nerds opened in a new tab. Copy a link into Song links.</div>';
-  else h += '<div class="qsBtns"><button data-run="kn">Open Karaoke Nerds in a new tab</button></div>';
-  h += '<div class="qsHead">YouTube</div>';
-  if (qsState.busy === 'yt') h += '<div class="qsBtns hint">Searching YouTube…</div>';
-  else if (qsState.yt) h += qsState.yt.length ? qsState.yt.map(r => `<button class="res" data-yt="${esc(r.id)}" data-title="${esc(r.title)}" data-artist="">${esc(r.title)}<span class="meta">${rankOf(r.channel) ? '<span class="rk">Your #' + rankOf(r.channel) + '</span> · ' : ''}${esc(r.channel)}${r.length ? ' · ' + esc(r.length) : ''}${r.embed === 'no' ? ' · blocked here' : ''}</span></button>`).join('') : '<div class="qsBtns hint">No YouTube videos found.</div>';
-  else h += '<div class="qsBtns"><button data-run="yt">Search YouTube here</button></div>';
+  const ytRow = r => `<button class="res" data-yt="${esc(r.id)}" data-title="${esc(r.title)}" data-artist="">${esc(r.title)}<span class="meta">${rankOf(r.channel) ? '<span class="rk">Your #' + rankOf(r.channel) + '</span> · ' : ''}${esc(r.channel)}${r.length ? ' · ' + esc(r.length) : ''}${r.embed === 'no' ? ' · blocked here' : ''}</span></button>`;
+  if (qsState.busy === 'yt') h += '<div class="qsHead">YouTube</div><div class="qsBtns hint">Searching YouTube…</div>';
+  else if (qsState.yt) {
+    const mine = qsState.yt.filter(r => rankOf(r.channel)), other = qsState.yt.filter(r => !rankOf(r.channel));
+    if (!qsState.yt.length) h += '<div class="qsHead">YouTube</div><div class="qsBtns hint">No YouTube videos found.</div>';
+    if (mine.length) h += '<div class="qsHead">YouTube: your ranked channels</div>' + mine.map(ytRow).join('');
+    if (other.length) h += '<div class="qsHead">YouTube: other channels</div>' + other.map(ytRow).join('');
+  }
+  else h += '<div class="qsHead">YouTube</div><div class="qsBtns"><button data-run="yt">Search YouTube here</button></div>';
   h += '<div class="qsBtns"><a href="#advanced" data-adv="1">Open advanced search with this</a></div>';
   panel.innerHTML = h; panel.classList.add('open');
 }
@@ -1051,12 +1069,12 @@ async function runSearch(where) {
   qsState.busy = where; renderQS();
   try {
     const list = await search(where, where === 'yt' && !/karaoke/i.test(q) ? q + ' karaoke' : q);
-    qsState[where] = where === 'kn' ? orderResults(list, r => r.embeddable !== false, r => [r.channel, r.brand]) : orderResults(list, r => r.embed !== 'no', r => [r.channel]);
+    qsState[where] = orderResults(list, r => r.embed !== 'no', r => [r.channel]);
   }
   catch (e) { qsState[where] = []; toast(e.message); }
   qsState.busy = ''; renderQS(); return qsState[where];
 }
-$('qs').oninput = () => { qsState = { kn: null, yt: null, busy: '' }; renderQS(); };
+$('qs').oninput = () => { qsState = { yt: null, busy: '' }; renderQS(); };
 $('qs').onkeydown = async e => {
   if (e.key === 'Escape') { $('qsPanel').classList.remove('open'); return; }
   if (e.key !== 'Enter') return;
@@ -1105,7 +1123,7 @@ function openSong(rec) {
 
 // ---------- channel ranking and playable versions ----------
 let ranking = [];
-const normName = n => String(n || '').toLowerCase().replace(/karaoke/g, '').replace(/[^a-z0-9]/g, '');
+const normName = n => String(n || '').toLowerCase().replace(/\b(karaoke|channel|official|videos?|tv)\b/g, '').replace(/karaoke/g, '').replace(/[^a-z0-9]/g, '');
 let rankIdx = {};
 async function loadRanking() {
   try { const r = await fetch('/api/ranking'); ranking = r.ok ? await r.json() : []; } catch { ranking = []; }
@@ -1117,6 +1135,27 @@ function orderResults(list, isPlayable, names) {
   return list.map((r, i) => ({ r, i, ok: isPlayable(r) ? 0 : 1, k: rankOf(...names(r)) || 1e5 }))
     .sort((a, b) => a.ok - b.ok || a.k - b.k || a.i - b.i).map(x => x.r);
 }
+
+// ----- ranking review: a reminder every 30 days, and new creators since the last review -----
+const RANK_DAYS = 30;
+function rankDue() { const d = data.rankReview?.date; return !d || (Date.now() - new Date(d).getTime()) / 864e5 >= RANK_DAYS; }
+function rankNew() { const seen = new Set((data.rankReview?.seen || []).map(normName)); return data.rankReview ? ranking.filter(n => !seen.has(normName(n))) : []; }
+function renderRank() {
+  const fresh = rankNew();
+  $('rankBtn').style.display = ranking.length && (rankDue() || fresh.length) ? '' : 'none';
+  $('rankBtn').textContent = 'Review channel ranking' + (fresh.length ? ' (' + fresh.length + ' new)' : '');
+  const d = data.rankReview?.date;
+  $('rankWhen').textContent = d ? 'Last reviewed ' + d + '.' : 'Not reviewed in this app yet.';
+  $('rankNew').innerHTML = fresh.length ? '<p class="new">Added since your last review: ' + fresh.map(esc).join(', ') + '</p>' : '';
+  const nf = new Set(fresh.map(normName));
+  $('rankList').innerHTML = ranking.map(n => `<li class="${nf.has(normName(n)) ? 'new' : ''}">${esc(n)}</li>`).join('');
+  $('rankOpen').href = 'obsidian://open?vault=' + encodeURIComponent(window.kpIpad.S.vault) + '&file=' + encodeURIComponent('Karaoke Top-Level/Karaoke Channel Ranking');
+}
+$('rankBtn').onclick = () => { renderRank(); $('rankDlg').classList.add('open'); $('rankClose').focus(); };
+$('rankClose').onclick = () => $('rankDlg').classList.remove('open');
+$('rankDlg').onclick = e => { if (e.target.id === 'rankDlg') $('rankDlg').classList.remove('open'); };
+$('rankDone').onclick = () => { data.rankReview = { date: today(), seen: [...ranking] }; save(); renderRank(); toast('Ranking marked as reviewed. Next reminder in ' + RANK_DAYS + ' days.'); };
+$('rankReload').onclick = async () => { await loadRanking(); renderRank(); toast('Ranking reloaded from your vault.'); };
 let altRole = 'k', altReq = 0;
 async function findAlts(role) {
   if (!song) return;
@@ -1516,7 +1555,7 @@ $('inbox').onclick = async e => {
 
 // ---------- keys ----------
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') { closeCmds(); $('qsPanel').classList.remove('open'); return; }
+  if (e.key === 'Escape') { closeCmds(); $('rankDlg').classList.remove('open'); $('qsPanel').classList.remove('open'); return; }
   if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
   if ((e.target.tagName === 'BUTTON' || e.target.tagName === 'TR' || e.target.tagName === 'A') && (e.key === 'Enter' || e.key === ' ')) return;
   if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -1911,7 +1950,7 @@ function guideCommand(text, tNow) {
 // ---------- start ----------
 renderSpeeds(); layout(); sbShow(); renderSpots(); renderTiming(); renderVoice(); renderGuide();
 (async () => {
-  await loadData(); await loadVault(false); await loadRanking(); renderInbox(); pollCheck();
+  await loadData(); await loadVault(false); await loadRanking(); renderRank(); renderInbox(); pollCheck();
   const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; document.body.appendChild(s);
 })();
 {
