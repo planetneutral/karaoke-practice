@@ -136,6 +136,9 @@ rep("""'<div class="qsBtns hint">No vault match.</div>'""",
 rep('<button data-run="yt">Search YouTube</button>', '<button data-run="yt">Search YouTube here</button>')
 rep("'obsidian://open?vault=ObsidiVault&file='", "'obsidian://open?vault=' + encodeURIComponent(window.kpIpad.S.vault) + '&file='")
 
+# ---- run history: Twitch posting is PC only ----
+rep('<label><input type="checkbox" id="histTw"> Post new bests to Twitch chat</label>', '<label style="display:none"><input type="checkbox" id="histTw"> Post new bests to Twitch chat</label>')
+
 # ---- no Streamer.bot or OBS link on iPad ----
 rep('renderInbox(); sbConnect(); pollCheck();', 'renderInbox(); pollCheck();')
 

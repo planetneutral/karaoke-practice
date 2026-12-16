@@ -165,6 +165,11 @@ input,select,textarea{font-size:20px}
 .dlgBox{background:var(--panel);border-radius:18px;max-width:1100px;margin:auto;padding:24px}
 #rankDlg ol li{margin:4px 0}
 #rankDlg .new{color:var(--ok);font-weight:700}
+#runBox{border:3px solid var(--ok);border-radius:14px;padding:12px 16px}
+#runBox p{margin:6px 0}
+.runScore{font-size:64px;font-weight:700;line-height:1.1;color:var(--ok)}
+table.hist td,table.hist th{padding:8px}
+svg.spark{width:100%;height:auto;margin-top:10px;background:#0e0b13;border-radius:10px}
 </style>
 </head>
 <body>
@@ -214,6 +219,7 @@ input,select,textarea{font-size:20px}
   </div>
 
   <div id="side">
+    <div id="runBox" style="display:none"></div>
     <div id="guideBox" style="display:none">
       <div class="row" style="justify-content:space-between;margin:0"><h2 id="gHead" style="margin:0"></h2><button id="gQuit" class="small">Stop</button></div>
       <div id="gMeterWrap" class="hint" style="display:none">Mic <div class="meter"><div id="gMeter"></div></div></div>
@@ -247,6 +253,16 @@ input,select,textarea{font-size:20px}
 
 <div id="lower">
   <div>
+    <section>
+      <h2>Run history</h2>
+      <p class="hint">Every full run (first line to last, any speed) is scored and kept here. Points are only added.</p>
+      <div class="checks" style="margin:0 0 10px">
+        <label><input type="checkbox" id="histMic"> Mic scoring (headphones on)</label>
+        <label><input type="checkbox" id="histNote"> Add each kept run to the song note</label>
+        <label style="display:none"><input type="checkbox" id="histTw"> Post new bests to Twitch chat</label>
+      </div>
+      <div id="histBody"></div>
+    </section>
     <section>
       <h2>Notes</h2>
       <p class="hint" id="noteWhere">Notes go to the song's note in your vault, under "Practice notes".</p>
@@ -350,7 +366,7 @@ input,select,textarea{font-size:20px}
       </select></label>
       <label>Sort by<select id="fSort">
         <option value="title">Title</option><option value="artist">Artist</option><option value="channel">Video channel</option><option value="status">Status</option>
-        <option value="used">Last practiced</option><option value="spots">Number of spots</option><option value="open">Unmastered spots</option><option value="reps">Total repeats</option><option value="plays">Plays here</option>
+        <option value="used">Last practiced</option><option value="spots">Number of spots</option><option value="open">Unmastered spots</option><option value="reps">Total repeats</option><option value="best">Best score (full speed)</option><option value="last">Last score</option><option value="plays">Plays here</option>
       </select></label>
       <label>Order<select id="fDir"><option value="asc">Low to high, A to Z</option><option value="desc">High to low, Z to A</option></select></label>
     </div>
@@ -1113,11 +1129,12 @@ function openOutside(id, title, artist) {
   if (!rec.o) toast('No original yet. Use "Find the original on YouTube" below.');
 }
 function openSong(rec) {
+  noteRun(); runResult = null; run = null;
   song = rec; song.used = Date.now(); song.spots = song.spots || []; loopId = null; pendingA = null; save();
   $('qsPanel').classList.remove('open'); $('altBox').style.display = 'none'; popNeed.k = popNeed.o = false; $('popWarn').style.display = 'none';
   $('songName').textContent = song.title + (song.artist ? ' · ' + song.artist : '');
   $('pending').textContent = ''; heard('');
-  showOffset(); showLinks(); renderSpots(); layout(); renderAdv(); buildMarks(); renderTiming();
+  showOffset(); showLinks(); renderSpots(); layout(); renderAdv(); buildMarks(); renderTiming(); renderRunCard(); renderHistory();
   cueSong();
   loadNote().then(lookupLyrics);
   announceSong();
@@ -1208,6 +1225,7 @@ function allRows() {
       plays: chosen ? 'Alternative' : v.embedK === 'no' ? 'Blocked here' : v.embedK === 'yes' ? 'Yes' : '', blocked: !chosen && (v.embedK === 'no' || v.embedO === 'no') };
   });
   Object.values(data.songs).filter(s => !String(s.key).startsWith('vault:')).forEach(s => rows.push({ kind: 'yt', ref: s, title: s.title, artist: s.artist || '', channel: s.creator || '', status: 'Not in vault', notes: false, orig: !!s.o, d: s, plays: '', blocked: false }));
+  rows.forEach(r => { const rn = r.d?.runs || []; r.best = rn.filter(x => x.rate >= 0.999).reduce((m, x) => Math.max(m, x.score), -1); r.last = rn.length ? rn.reduce((a, b) => b.id > a.id ? b : a).score : -1; r.lastRate = rn.length ? rn.reduce((a, b) => b.id > a.id ? b : a).rate : 1; });
   rows.forEach(r => { const sp = r.d?.spots || []; r.spots = sp.length; r.open = sp.filter(x => x.status !== 'Mastered').length; r.reps = sp.reduce((a, x) => a + (x.reps || 0), 0); r.used = r.d?.used || 0; });
   return rows;
 }
@@ -1222,7 +1240,7 @@ function fillFilters() {
   fillSelect('fStatus', rows.map(r => r.status), 'Any status');
   fillSelect('fChannel', rows.map(r => r.channel), 'Any channel');
 }
-const COLS = [['title', 'Title'], ['artist', 'Artist'], ['channel', 'Video channel'], ['status', 'Status'], ['spots', 'Spots'], ['open', 'Unmastered'], ['reps', 'Repeats'], ['used', 'Last practiced'], ['plays', 'Plays here']];
+const COLS = [['title', 'Title'], ['artist', 'Artist'], ['channel', 'Video channel'], ['status', 'Status'], ['spots', 'Spots'], ['open', 'Unmastered'], ['reps', 'Repeats'], ['used', 'Last practiced'], ['best', 'Best score'], ['last', 'Last score'], ['plays', 'Plays here']];
 function renderAdv() {
   const q = norm($('fText').value), A = $('fArtist').value, S = $('fStatus').value, C = $('fChannel').value, W = $('fWhen').value;
   const now = Date.now();
@@ -1239,7 +1257,7 @@ function renderAdv() {
   $('advBody').innerHTML = rows.slice(0, 300).map((r, i) => `<tr data-i="${i}" tabindex="0">
     <td>${esc(r.title)}</td><td>${esc(r.artist)}</td><td>${esc(r.channel)}</td><td>${esc(r.status)}</td>
     <td class="num">${r.spots || ''}</td><td class="num">${r.open || ''}</td><td class="num">${r.reps || ''}</td>
-    <td>${r.used ? new Date(r.used).toLocaleDateString() : ''}</td><td>${esc(r.plays)}</td></tr>`).join('');
+    <td>${r.used ? new Date(r.used).toLocaleDateString() : ''}</td><td class="num">${r.best >= 0 ? r.best : ''}</td><td class="num">${r.last >= 0 ? r.last + (r.lastRate < 0.999 ? ' <span class="hint">at ' + Math.round(r.lastRate * 100) + '%</span>' : '') : ''}</td><td>${esc(r.plays)}</td></tr>`).join('');
   advRows = rows;
 }
 ['fText', 'fArtist', 'fStatus', 'fChannel', 'fWhen', 'fSort', 'fDir', 'fHasSpots', 'fOpen', 'fNotes', 'fOrig', 'fOutside', 'fBlocked'].forEach(id => $(id).addEventListener(id === 'fText' ? 'input' : 'change', renderAdv));
@@ -1365,6 +1383,7 @@ function doCommand(raw, tNow) {
   const text = ' ' + raw.toLowerCase().replace(/[.,!?]/g, '').replace(/seventy five/g, 'seventy_five').replace(/eighty five/g, 'eighty_five').replace(/\s+/g, ' ').trim() + ' ';
   const has = re => re.test(text);
   const gc = guideCommand(text, tNow); if (gc !== undefined) return gc;
+  if (run && has(/\b(rough|missed it|messed up)\b/)) { run.rough.push(tNow); return 'Rough part noted'; }
   if (has(/\b(show|open) (the )?commands\b|\bhelp\b/)) { openCmds(); return 'Showing commands'; }
   if (has(/\b(close|hide) (the )?commands\b/)) { closeCmds(); return 'Closed commands'; }
   if (has(/\bmark (the )?(start|beginning|begin)\b|\bstart (here|now)\b/)) { const w = whereFor(text, false, tNow); markA(w.t, w.how); return null; }
@@ -1568,6 +1587,7 @@ document.addEventListener('keydown', e => {
     holding = true; holdStart = kTime(); srStart(); renderVoice(); return;
   }
   if (G && (k === 'g' || k === 'G')) { roughMark(); return; }
+  if (run && (k === 'g' || k === 'G')) { run.rough.push(kTime()); heard('Rough part noted. It is still a run.'); return; }
   if (G && G.step === 'drill' && k === '1') { rateAttempt(true); return; }
   if (G && G.step === 'drill' && k === '2') { rateAttempt(false); return; }
   if (k === ' ') { e.preventDefault(); playPause(); }
@@ -1641,8 +1661,8 @@ function timedLines() {
 const micReady = () => !!(G?.useMic && mic && timedLines().length);
 
 // Judges the lines that start inside [a, b]. Returns flagged lines: missed, late or early.
-function judge(a, b) {
-  const S = micSamples.filter(x => x[0] >= a - 2 && x[0] <= b + 1);
+function judge(a, b, all = micSamples) {
+  const S = all.filter(x => x[0] >= a - 2 && x[0] <= b + 1);
   const loudAt = (x, y) => { const w = S.filter(s => s[0] >= x && s[0] < y); return w.length ? w.filter(s => s[1]).length / w.length : null; };
   const out = [];
   for (const L of timedLines()) {
@@ -1693,7 +1713,7 @@ function startGuide() {
   renderGuide();
   $('guideBox').scrollIntoView({ block: 'nearest' });
 }
-function quitGuide() { if (G?.step === 'run' || G?.step === 'drill') pause(); G = null; micOff(); renderGuide(); heard('Guided practice stopped.'); }
+function quitGuide() { if (G?.step === 'run' || G?.step === 'drill') pause(); G = null; if (!cfg().micScore) micOff(); renderGuide(); heard('Guided practice stopped.'); }
 
 async function micCheck() {
   if (!(await micOn())) return;
@@ -1707,7 +1727,7 @@ async function micCheck() {
   const m = await listenFor(3500);
   pause();
   const bleed = pct(m, 0.9);
-  mic.thr = Math.max(mic.floor * 3, bleed * 1.8, 0.012);
+  mic.thr = Math.max(mic.floor * 3, bleed * 1.8, 0.012); mic.cal = true;
   G.bleed = bleed > Math.max(mic.floor * 2.5, 0.01);
   G.checking = 'done'; renderGuide();
 }
@@ -1725,7 +1745,7 @@ function roughMark(t) {
   if (!G || G.step !== 'run' && G.step !== 'drill') return false;
   if (G.step === 'drill') { rateAttempt(false); return true; }
   t = t ?? kTime();
-  G.rough.push(t); renderGuide();
+  G.rough.push(t); if (run) run.rough.push(t); renderGuide();
   heard('Rough part noted at ' + fmt(t) + '.');
   return true;
 }
@@ -1858,7 +1878,7 @@ async function saveSummary() {
 }
 function finishGuide() {
   (song.guided = song.guided || []).push({ date: today(), spots: Object.values(G.results).map(r => ({ name: r.name, best: r.best, mastered: !!r.mastered })), run1: G.runFlags?.length ?? null, final: G.finalFlags?.length ?? null });
-  save(); G = null; micOff(); renderGuide(); heard('Guided practice finished.');
+  save(); G = null; if (!cfg().micScore) micOff(); renderGuide(); heard('Guided practice finished.');
 }
 
 // ----- panel -----
@@ -1932,7 +1952,7 @@ $('guideBox').onclick = e => {
   else if (id === 'gDone') finishGuide();
 };
 $('guideBox').onchange = e => {
-  if (e.target.id === 'gMic') { G.useMic = e.target.checked; if (!G.useMic) micOff(); renderGuide(); }
+  if (e.target.id === 'gMic') { G.useMic = e.target.checked; if (!G.useMic && !cfg().micScore) micOff(); renderGuide(); }
   const i = e.target.dataset.sg; if (i != null) G.sugg[+i].keep = e.target.checked;
 };
 // Voice words for the guide. While a guided run or drill plays, only these work (so sung lyrics don't trigger commands).
@@ -1950,10 +1970,191 @@ function guideCommand(text, tNow) {
   return undefined;
 }
 
+// ---------- run scoring and progress history ----------
+// Any full run through the song (first line to last, any speed) is scored and kept.
+// Scoring only adds: each line sung on time (mic) or not flagged rough (no mic) is a point.
+const cfg = () => (data.settings = data.settings || {});
+let run = null;            // the run in progress
+let runResult = null;      // the last finished run, shown in the result card
+let runPrevT = null;
+const pctStr = r => Math.round(r * 100) + '%';
+const speedTxt = r => r >= 0.999 ? 'Full speed (100%)' : 'Speed ' + pctStr(r);
+
+// Units to score: timed lines when line timing is on, otherwise 10-second parts of the video.
+function runUnits() {
+  const L = timedLines();
+  if (L.length) return { kind: 'line', list: L };
+  const dur = kp?.getDuration?.() || 0;
+  if (dur < 30) return { kind: 'part', list: [] };
+  const list = []; for (let s = 5; s < dur - 5; s += 10) list.push({ i: list.length, s, e: Math.min(s + 10, dur - 5), text: '' });
+  return { kind: 'part', list };
+}
+function micScoring() { return !!(cfg().micScore && mic); }
+function newRun(U) { return { U, seen: new Set(), rough: [], minRate: rate, samples: [], song, startedAt: Date.now() }; }
+
+setInterval(() => {
+  if (!song || !kReady) { runPrevT = null; return; }
+  const t = smoothK(), p = playing();
+  if (run && run.song === song && kp?.getPlayerState?.() === 0) { finishRun(); runPrevT = t; return; }
+  if (!p) { runPrevT = t; return; }
+  if (loopId != null || G?.step === 'drill') { run = null; runPrevT = t; return; }
+  const U = run?.U || runUnits(); const L = U.list;
+  if (!L.length) { runPrevT = t; return; }
+  const first = L[0], last = L[L.length - 1];
+  // A run starts when playback crosses the first unit from before it.
+  if ((!run || run.song !== song) && runPrevT != null && runPrevT <= first.s && t > first.s - 0.2 && t - runPrevT < 2) run = newRun(U);
+  if (run && run.song !== song) run = null;
+  if (run) {
+    if (t < first.s - 0.2 && runPrevT != null && runPrevT > first.s) run = null;   // jumped back to the start: a fresh run begins
+    else {
+      if (runPrevT != null && t >= runPrevT && t - runPrevT < 2) L.forEach(u => { if (u.s > runPrevT - 0.05 && u.s <= t) run.seen.add(u.i); });
+      run.minRate = Math.min(run.minRate, rate);
+      if (mic) run.samples.push([t - MIC_LAG * rate, micLevel()]);
+      const dur = kp?.getDuration?.() || 0;
+      if (t >= last.e - 0.3 || (dur && t >= dur - 0.6)) finishRun();
+    }
+  }
+  runPrevT = t;
+}, 40);
+
+function finishRun() {
+  const r = run; run = null;
+  const L = r.U.list;
+  if (r.seen.size < Math.ceil(L.length * 0.9)) return;     // big parts skipped: practice, not a run
+  let good = L.map(u => r.seen.has(u.i));                   // units sung through
+  let method = 'self';
+  if (micScoring() && r.U.kind === 'line' && r.samples.length > 50) {
+    const inLine = t => L.some(u => t >= u.s - 0.3 && t < u.e + 0.3);
+    const gap = r.samples.filter(s => !inLine(s[0])).map(s => s[1]);
+    const thr = mic.cal ? mic.thr : Math.max(pct(gap, 0.5) * 2.5, 0.012);
+    const S = r.samples.map(s => [s[0], s[1] > thr]);
+    const flagged = new Set(judge(L[0].s - 1, L[L.length - 1].e + 1, S).map(f => f.line.i));
+    good = good.map((g, i) => g && !flagged.has(L[i].i));
+    method = 'mic';
+  }
+  r.rough.forEach(t => {
+    const at = t - 1.5, u = L.find(x => at >= x.s - 0.3 && at < x.e) || L.filter(x => x.s <= at).pop();
+    if (u) good[L.indexOf(u)] = false;
+  });
+  const total = L.length, n = good.filter(Boolean).length;
+  let streak = 0, cur = 0, sEnd = -1;
+  good.forEach((g, i) => { cur = g ? cur + 1 : 0; if (cur > streak) { streak = cur; sEnd = i; } });
+  const rec = {
+    id: Date.now(), at: new Date().toISOString(), rate: +r.minRate.toFixed(2), score: Math.round(100 * n / total), good: n, total, streak,
+    unit: r.U.kind, method, streakFrom: sEnd >= 0 ? sEnd - streak + 1 : -1, streakTo: sEnd,
+    polish: good.map((g, i) => g ? -1 : i).filter(i => i >= 0)
+  };
+  const s = r.song; s.runs = s.runs || [];
+  const before = [...s.runs];
+  s.runs.push(rec); save();
+  runResult = { rec, s, praise: praiseFor(rec, before), noted: false };
+  renderRunCard(); renderHistory(); renderAdv();
+  if (runResult.praise.best && cfg().twitchBest && sbOk) sbSay('New personal best on ' + s.title + ': ' + rec.score + ' at ' + speedTxt(rec.rate).toLowerCase() + '!');
+}
+
+// Encouragement: gains and bests only. A lower run gets something good from the run itself.
+const sameSpeed = (a, b) => Math.abs(a.rate - b.rate) < 0.01;
+function bestOf(runs, r) { return runs.filter(x => sameSpeed(x, { rate: r })).reduce((m, x) => Math.max(m, x.score), -1); }
+function praiseFor(rec, before) {
+  const out = [], same = before.filter(x => sameSpeed(x, rec));
+  const prevBest = bestOf(before, rec.rate), last = same[same.length - 1];
+  const best = !same.length || rec.score > prevBest;
+  if (!before.length) out.push('Your first scored run of this song. Welcome to your history!');
+  else if (!same.length) out.push('Your first run at ' + pctStr(rec.rate) + '.');
+  else if (best) out.push((rec.rate >= 0.999 ? 'New personal best!' : 'New best at ' + pctStr(rec.rate) + '!') + ' Up from ' + prevBest + '.');
+  else if (last && rec.score > last.score) out.push('+' + (rec.score - last.score) + ' since your last run at this speed.');
+  const longest = before.reduce((m, x) => Math.max(m, x.streak || 0), 0);
+  if (before.length && rec.streak > longest) out.push('Longest streak yet: ' + rec.streak + ' in a row.');
+  if (rec.score >= 90 && rec.rate >= 0.999 && !before.some(x => x.score >= 90 && x.rate >= 0.999)) out.push('First full-speed run above 90. Big one!');
+  if (rec.score === 100) out.push('Every ' + (rec.unit === 'line' ? 'line' : 'part') + ' clean. Wow.');
+  if (out.length < 2) out.push('Run #' + (before.length + 1) + ' in your history. Every run counts.');
+  return { lines: out, best: same.length > 0 && rec.score > prevBest };
+}
+function streakText(rec, s) {
+  if (rec.unit !== 'line' || rec.streakFrom < 0) return rec.streak + (rec.unit === 'line' ? ' lines' : ' parts') + ' in a row';
+  const L = s.lrc?.lines || [];
+  const a = L[rec.streakFrom]?.text || '', b = L[rec.streakTo]?.text || '';
+  return rec.streak + ' lines in a row' + (a ? ': "' + a.split(' ').slice(0, 4).join(' ') + '…" to "' + b.split(' ').slice(0, 4).join(' ') + '…"' : '');
+}
+function renderRunCard() {
+  const box = $('runBox');
+  if (!runResult || runResult.s !== song) { box.style.display = 'none'; return; }
+  const { rec, s, praise } = runResult, L = s.lrc?.lines || [];
+  const unitName = rec.unit === 'line' ? 'lines' : 'parts';
+  const polish = rec.unit === 'line' ? rec.polish.slice(0, 3).map(i => L[i]?.text).filter(Boolean) : [];
+  box.style.display = '';
+  box.innerHTML = `<div class="row" style="justify-content:space-between;margin:0"><h2 style="margin:0">Run complete</h2><span class="pill ok">${esc(speedTxt(rec.rate))}</span></div>
+    <div class="runScore">${rec.score}</div>
+    <p><strong>${rec.good} of ${rec.total} ${unitName}</strong> ${rec.method === 'mic' ? 'on time' : 'smooth'}.</p>
+    ${praise.lines.map(l => `<p class="gOk">${esc(l)}</p>`).join('')}
+    <p>Best streak: ${esc(streakText(rec, s))}.</p>
+    ${polish.length ? `<p class="hint">Next to polish: ${polish.map(t => '"' + esc(t) + '"').join(', ')}${rec.polish.length > 3 ? ' and ' + (rec.polish.length - 3) + ' more' : ''}.</p>` : ''}
+    <div class="row">${rec.unit === 'line' && rec.polish.length ? '<button id="runSpots">Make spots to polish</button>' : ''}<button id="runDrop">Don't keep this one</button><button id="runClose">Close</button></div>`;
+}
+async function noteRun() {
+  const r = runResult; if (!r || r.noted || !cfg().noteRuns || !r.s.path || !r.s.runs.includes(r.rec)) return;
+  r.noted = true;
+  const line = today() + ' · Run: score ' + r.rec.score + ' (' + r.rec.good + ' of ' + r.rec.total + '), ' + speedTxt(r.rec.rate).toLowerCase() + ', best streak ' + r.rec.streak + '.';
+  try { await fetch('/api/note/append', { method: 'POST', body: JSON.stringify({ path: r.s.path, line }) }); if (r.s === song) loadNote(); } catch {}
+}
+$('runBox').onclick = e => {
+  const id = e.target.closest('button')?.id; if (!runResult) return;
+  const { rec, s } = runResult;
+  if (id === 'runDrop') { s.runs = s.runs.filter(x => x !== rec); save(); runResult = null; renderRunCard(); renderHistory(); renderAdv(); toast('Not kept. It is out of your history.'); }
+  else if (id === 'runClose') { noteRun(); runResult = null; renderRunCard(); }
+  else if (id === 'runSpots') {
+    const T = timedLines(), byI = {}; T.forEach(l => byI[l.i] = l);
+    let made = 0;
+    rec.polish.forEach(i => { const l = byI[i]; if (l && !s.spots.some(x => x.a < l.e && x.b > l.s)) { const sid = addSpot(Math.max(0, l.s - 0.3), l.e + 0.2, 'from run'); const sp = s.spots.find(x => x.id === sid); sp.name = '"' + l.text.split(' ').slice(0, 5).join(' ') + '…"'; made++; } });
+    save(); renderSpots(); heard(made ? made + ' spot' + (made > 1 ? 's' : '') + ' added to Trouble spots.' : 'Those lines already have spots.');
+  }
+};
+
+// History: newest first, speed on every row, a small trend line, delete with Undo.
+function renderHistory() {
+  const box = $('histBody');
+  if (!song) { box.innerHTML = '<p class="hint">Pick a song to see its runs.</p>'; return; }
+  const R2 = [...(song.runs || [])].sort((a, b) => b.id - a.id);
+  $('histMic').checked = !!cfg().micScore; $('histNote').checked = !!cfg().noteRuns; $('histTw').checked = !!cfg().twitchBest;
+  if (!R2.length) { box.innerHTML = '<p class="hint">No runs yet. Sing from the first line to the last, at any speed, and it shows up here.</p>'; return; }
+  const speeds = [...new Set(R2.map(r => r.rate))].sort((a, b) => b - a);
+  const bests = speeds.map(sp => `<span class="pill ok">${esc(speedTxt(sp))}: best ${bestOf(R2, sp)}</span>`).join(' ');
+  box.innerHTML = `<div class="row">${bests}</div>${sparkline(R2)}
+    <table class="hist"><thead><tr><th>When</th><th>Speed</th><th>Score</th><th>Streak</th><th>How</th><th></th></tr></thead><tbody>
+    ${R2.map(r => `<tr><td>${esc(new Date(r.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}</td><td>${pctStr(r.rate)}</td><td class="num"><strong>${r.score}</strong> <span class="hint">(${r.good}/${r.total})</span></td><td class="num">${r.streak}</td><td>${r.method === 'mic' ? 'Mic' : 'Self'}</td><td><button class="small" data-del="${r.id}" aria-label="Delete this run">Delete</button></td></tr>`).join('')}
+    </tbody></table>`;
+}
+function sparkline(R2) {
+  const runs = [...R2].sort((a, b) => a.id - b.id); if (runs.length < 2) return '';
+  const W = 600, H = 120, P = 12, x = i => P + i * (W - 2 * P) / (runs.length - 1), y = v => H - P - v / 100 * (H - 2 * P);
+  const line = sp => { const pts = runs.map((r, i) => [i, r]).filter(([, r]) => sameSpeed(r, { rate: sp })); return pts.length > 1 ? `<polyline fill="none" stroke="${sp >= 0.999 ? 'var(--acc)' : 'var(--acc2)'}" stroke-width="${sp >= 0.999 ? 4 : 2.5}" points="${pts.map(([i, r]) => x(i) + ',' + y(r.score)).join(' ')}"/>` : ''; };
+  const dots = runs.map((r, i) => `<circle cx="${x(i)}" cy="${y(r.score)}" r="${r.rate >= 0.999 ? 6 : 4.5}" fill="${r.rate >= 0.999 ? 'var(--acc)' : 'var(--acc2)'}"><title>${pctStr(r.rate)}: ${r.score}</title></circle>`).join('');
+  return `<svg class="spark" viewBox="0 0 ${W} ${H}" role="img" aria-label="Score trend"><line x1="${P}" x2="${W - P}" y1="${y(50)}" y2="${y(50)}" stroke="var(--line)" stroke-dasharray="4 6"/>${[...new Set(runs.map(r => r.rate))].map(line).join('')}${dots}</svg>
+    <p class="hint">Pink: full speed. Blue: slower runs. Dashed line: 50.</p>`;
+}
+$('histBody').onclick = e => {
+  const b = e.target.closest('[data-del]'); if (!b || !song) return;
+  const id = +b.dataset.del, i = song.runs.findIndex(r => r.id === id); if (i < 0) return;
+  const [gone] = song.runs.splice(i, 1); const s = song;
+  save(); renderHistory(); renderAdv();
+  toast('Run deleted.', () => { s.runs.splice(i, 0, gone); save(); renderHistory(); renderAdv(); });
+};
+$('histMic').onchange = async e => {
+  if (e.target.checked) { if (!(await micOn())) { e.target.checked = false; return; } }
+  else if (!G) micOff();
+  cfg().micScore = e.target.checked; save();
+  heard(e.target.checked ? 'Mic scoring on. Wear headphones. Needs line timing.' : 'Mic scoring off. Runs are scored by your rough flags.');
+};
+$('histNote').onchange = e => { cfg().noteRuns = e.target.checked; save(); };
+$('histTw').onchange = e => { cfg().twitchBest = e.target.checked; save(); };
+// The mic only listens after a click or key press in the page (browser rule), so wake it on the first one.
+['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, () => { if (mic?.ctx?.state === 'suspended') mic.ctx.resume(); }));
+async function restoreMicScore() { if (cfg().micScore) await micOn(); }
+
 // ---------- start ----------
 renderSpeeds(); layout(); sbShow(); renderSpots(); renderTiming(); renderVoice(); renderGuide();
 (async () => {
-  await loadData(); await loadVault(false); await loadRanking(); renderRank(); renderInbox(); pollCheck();
+  await loadData(); renderHistory(); restoreMicScore(); await loadVault(false); await loadRanking(); renderRank(); renderInbox(); pollCheck();
   const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; document.body.appendChild(s);
 })();
 {
