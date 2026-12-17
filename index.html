@@ -1118,7 +1118,7 @@ function openVault(v) {
   const key = 'vault:' + v.path;
   const rec = data.songs[key] || (data.songs[key] = { key, path: v.path, title: v.title, offset: 0, spots: [], rate: 1 });
   rec.artist = v.artist; rec.creator = v.creator; rec.k = rec.kChosen || ytId(v.video) || rec.k; rec.o = rec.oChosen || rec.o || ytId(v.audio);
-  if (!rec.k) { toast('This note has no karaoke video link yet.'); return; }
+  if (!rec.k) { toast('No karaoke link for this song in your saved song list. Reload the song list in iPad setup (bottom of the page).'); return; }
   openSong(rec);
 }
 function openOutside(id, title, artist) {

@@ -140,6 +140,8 @@ rep("'obsidian://open?vault=ObsidiVault&file='", "'obsidian://open?vault=' + enc
 rep('<label><input type="checkbox" id="histTw"> Post new bests to Twitch chat</label>', '<label style="display:none"><input type="checkbox" id="histTw"> Post new bests to Twitch chat</label>')
 
 # ---- no Streamer.bot or OBS link on iPad ----
+rep("if (!rec.k) { toast('This note has no karaoke video link yet.'); return; }",
+    "if (!rec.k) { toast('No karaoke link for this song in your saved song list. Reload the song list in iPad setup (bottom of the page).'); return; }")
 rep('renderInbox(); sbConnect(); pollCheck();', 'renderInbox(); pollCheck();')
 
 # ---- iPad extras: setup area, install tip, "tap the video once" hint ----
