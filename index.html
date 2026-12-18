@@ -4,33 +4,33 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Karaoke Practice">
+<meta name="apple-mobile-web-app-title" content="Karaoke Coach">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#16121c">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>Karaoke Practice</title>
+<title>Karaoke Coach</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:dark;--bg:#16121c;--panel:#231c2e;--line:#3a2f4a;--ink:#f7f2fa;--dim:#c9bdd6;--acc:#ff4f8b;--acc2:#7fd4ff;--ok:#5be39a;--warn:#ffcf5a}
+:root{--fs:1;color-scheme:dark;--bg:#16121c;--panel:#231c2e;--line:#3a2f4a;--ink:#f7f2fa;--dim:#c9bdd6;--acc:#ff4f8b;--acc2:#7fd4ff;--ok:#5be39a;--warn:#ffcf5a}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:20px/1.5 "Atkinson Hyperlegible",Verdana,sans-serif}
-h1{font-size:32px;line-height:1.1;margin:0;white-space:nowrap}
-h2{font-size:26px;margin:0 0 12px}
+body{margin:0;background:var(--bg);color:var(--ink);font:calc(20px*var(--fs))/1.5 "Atkinson Hyperlegible",Verdana,sans-serif}
+h1{font-size:calc(32px*var(--fs));line-height:1.1;margin:0;white-space:nowrap}
+h2{font-size:calc(26px*var(--fs));margin:0 0 12px}
 button,select,input,textarea{font:inherit;color:inherit}
 button{background:var(--panel);border:2px solid var(--line);border-radius:12px;padding:8px 16px;min-height:52px;cursor:pointer}
 button:hover{border-color:var(--dim)}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
 button.on{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
-button.big{font-size:24px;font-weight:700;min-width:120px}
+button.big{font-size:calc(24px*var(--fs));font-weight:700;min-width:120px}
 button:disabled{opacity:.4;cursor:default}
 input,select,textarea{background:#0e0b13;border:2px solid var(--line);border-radius:10px;padding:8px 14px;min-height:52px;width:100%}
 select{width:auto}
 a{color:var(--acc2)}
-.hint{color:var(--dim);font-size:18px}
+.hint{color:var(--dim);font-size:calc(20px*var(--fs))}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
-.pill{font-size:18px;padding:6px 14px;border-radius:999px;background:var(--line);color:var(--dim)}
+.pill{font-size:calc(20px*var(--fs));padding:6px 14px;border-radius:999px;background:var(--line);color:var(--dim)}
 .pill.ok{background:var(--ok);color:#000;font-weight:700}
 .pill.warn{background:var(--warn);color:#000;font-weight:700}
 .pill.go{cursor:pointer;text-decoration:underline}
@@ -42,7 +42,7 @@ section{background:var(--panel);border-radius:16px;padding:18px;margin-bottom:20
 header{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:18px;align-items:center;padding:14px 24px;border-bottom:2px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5}
 #qsWrap{position:relative;max-width:760px;width:100%}
 #qsRow{display:flex;gap:12px;align-items:center}
-#qsRow a{white-space:nowrap;font-size:18px}
+#qsRow a{white-space:nowrap;font-size:calc(20px*var(--fs))}
 #qsRow{flex-wrap:wrap;row-gap:6px}
 #qs{flex:1 1 220px;min-width:0}
 #qsRow a{flex-shrink:0}
@@ -52,26 +52,26 @@ header{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:18px;align
 .qsHead:first-child{border-top:0}
 .res{display:block;width:100%;text-align:left;border:0;border-radius:0;background:transparent;padding:10px 16px}
 .res:hover,.res:focus-visible{background:#2e2540}
-.res .meta{display:block;font-size:17px;color:var(--dim)}
+.res .meta{display:block;font-size:calc(20px*var(--fs));color:var(--dim)}
 .qsBtns{padding:10px 16px}
 #hdrRight{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;align-items:center}
 
 /* practice band */
 #practice{display:grid;grid-template-columns:minmax(0,2.4fr) minmax(340px,1fr);gap:20px;padding:20px 24px;max-width:1900px;margin:auto}
 @media(max-width:1100px){#practice{grid-template-columns:minmax(0,1fr)}}
-#songName{font-size:26px;font-weight:700;margin:0 0 10px}
+#songName{font-size:calc(26px*var(--fs));font-weight:700;margin:0 0 10px}
 .stage{display:grid;grid-template-columns:3fr 1fr;gap:10px;align-items:start}
 .stage.orig{grid-template-columns:1fr 3fr}
 .vid{position:relative;aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden;border:3px solid transparent}
 .vid.live{border-color:var(--acc)}
 .vid iframe{position:absolute;inset:0;width:100%;height:100%}
-.vid.remote::after{content:'Playing in the pop-up window';position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:10px;background:#0e0b13;color:var(--dim);font-size:20px}
-.vlabel{font-size:17px;color:var(--dim);margin-top:2px}
+.vid.remote::after{content:'Playing in the pop-up window';position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:10px;background:#0e0b13;color:var(--dim);font-size:calc(20px*var(--fs))}
+.vlabel{font-size:calc(20px*var(--fs));color:var(--dim);margin-top:2px}
 #bar{margin-top:12px;display:flex;flex-direction:column;gap:10px}
-#clock{font-size:46px;font-weight:700;font-variant-numeric:tabular-nums;min-width:170px}
+#clock{font-size:calc(46px*var(--fs));font-weight:700;font-variant-numeric:tabular-nums;min-width:170px}
 #srcBadge{background:var(--acc2);color:#000;font-weight:700}
 #srcBadge.orig{background:var(--warn)}
-#heard{font-size:21px;color:var(--warn);min-height:32px}
+#heard{font-size:calc(21px*var(--fs));color:var(--warn);min-height:32px}
 #voiceBtn.listening{background:var(--ok);border-color:var(--ok);color:#000;font-weight:700}
 .rec{background:#c8102e!important;border-color:#c8102e!important;color:#fff;font-weight:700}
 
@@ -87,14 +87,14 @@ header{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:18px;align
 .spot.looping{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc) inset}
 .spot .top{display:flex;gap:8px;align-items:center}
 .spot .name{flex:1 1 auto;font-weight:700;min-height:46px}
-.times{font-variant-numeric:tabular-nums;font-size:20px}
+.times{font-variant-numeric:tabular-nums;font-size:calc(20px*var(--fs))}
 .st-New{color:var(--acc2)}.st-Working{color:var(--warn)}.st-Mastered{color:var(--ok)}
-.small button{min-height:44px;padding:4px 12px;font-size:18px}
+.small button{min-height:44px;padding:4px 12px;font-size:calc(20px*var(--fs))}
 
 /* lower areas */
 #lower{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;padding:0 24px;max-width:1900px;margin:auto}
 @media(max-width:1300px){#lower{grid-template-columns:minmax(0,1fr)}}
-#lyrics{white-space:pre-wrap;font-size:22px;line-height:1.6;max-height:60vh;overflow:auto;position:relative}
+#lyrics{white-space:pre-wrap;font-size:calc(22px*var(--fs));line-height:1.6;max-height:60vh;overflow:auto;position:relative}
 #lyrics .cur{background:var(--acc);color:#fff;border-radius:6px}
 #notesList,#inbox{list-style:none;padding:0;margin:12px 0 0}
 #notesList li,#inbox li{border-top:1px solid var(--line);padding:10px 0}
@@ -105,13 +105,13 @@ header{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:18px;align
 /* advanced search */
 #advanced{padding:0 24px 40px;max-width:1900px;margin:auto;scroll-margin-top:100px}
 .filters{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;align-items:end}
-.filters label{display:flex;flex-direction:column;gap:4px;font-size:18px;color:var(--dim)}
+.filters label{display:flex;flex-direction:column;gap:4px;font-size:calc(20px*var(--fs));color:var(--dim)}
 .filters select{width:100%}
 .checks{display:flex;flex-wrap:wrap;gap:18px;margin-top:12px;align-items:center}
-.checks label{display:flex;gap:8px;align-items:center;font-size:19px}
+.checks label{display:flex;gap:8px;align-items:center;font-size:calc(20px*var(--fs))}
 .checks input{width:26px;min-height:26px;height:26px}
 .scroll{overflow-x:auto}
-table{width:100%;border-collapse:collapse;margin-top:14px;font-size:19px}
+table{width:100%;border-collapse:collapse;margin-top:14px;font-size:calc(20px*var(--fs))}
 th,td{text-align:left;padding:10px;border-bottom:1px solid var(--line)}
 th button{background:none;border:0;padding:0;min-height:0;font-weight:700;color:var(--acc2)}
 #advBody tr{cursor:pointer}
@@ -122,26 +122,27 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
 #cmdDlg{position:fixed;inset:0;background:#000c;display:none;z-index:20;padding:30px;overflow:auto}
 #cmdDlg.open{display:block}
 #cmdBox{background:var(--panel);border-radius:18px;max-width:1100px;margin:auto;padding:24px}
-#cmdBox h3{font-size:24px;color:var(--acc2);margin:20px 0 6px}
-#cmdBox td{font-size:20px}
+#cmdBox h3{font-size:calc(24px*var(--fs));color:var(--acc2);margin:20px 0 6px}
+#cmdBox td{font-size:calc(20px*var(--fs))}
 #cmdBox td:nth-child(2){color:var(--warn)}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#fff;color:#000;padding:14px 22px;border-radius:12px;font-weight:700;display:none;gap:16px;align-items:center;z-index:30;max-width:90vw}
 #toast button{min-height:44px;background:#000;color:#fff;border:0}
-details summary{cursor:pointer;font-size:22px;font-weight:700;min-height:44px}
+details summary{cursor:pointer;font-size:calc(22px*var(--fs));font-weight:700;min-height:44px}
 kbd{border:1px solid var(--dim);border-radius:6px;padding:0 6px;font-family:inherit}
 html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 *{-webkit-tap-highlight-color:transparent}
 button{touch-action:manipulation}
 body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
-input,select,textarea{font-size:20px}
+input,select,textarea{font-size:calc(20px*var(--fs))}
 #qsRow{flex-wrap:wrap;row-gap:6px}#qs{flex:1 1 220px;min-width:0}#qsRow a{flex-shrink:0}
+@media(max-width:1500px){header{grid-template-columns:auto minmax(0,1fr)}#hdrRight{grid-column:1/-1;justify-content:flex-start}}
 #ipad{padding:0 24px 20px;max-width:1900px;margin:auto;scroll-margin-top:100px}
 #ipad .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
 #installTip{border:2px dashed var(--warn);border-radius:12px;padding:10px 14px;margin-bottom:12px}
 #voiceDlg{position:fixed;inset:0;background:#000c;display:none;z-index:25;padding:30px}
 #voiceDlg.open{display:flex;align-items:center;justify-content:center}
-#voiceBox{background:var(--panel);border-radius:18px;max-width:640px;padding:24px;font-size:22px}
-@media(max-width:700px){header{grid-template-columns:minmax(0,1fr)}h1{font-size:26px}#clock{font-size:36px;min-width:0}}
+#voiceBox{background:var(--panel);border-radius:18px;max-width:640px;padding:24px;font-size:calc(22px*var(--fs))}
+@media(max-width:700px){header{grid-template-columns:minmax(0,1fr)}h1{font-size:calc(26px*var(--fs))}#clock{font-size:calc(36px*var(--fs));min-width:0}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}html{scroll-behavior:auto}}
 
 /* guided practice */
@@ -152,7 +153,7 @@ input,select,textarea{font-size:20px}
 .gSteps{margin:6px 0;padding-left:28px}.gSteps li{margin:6px 0}
 .gCheck{display:flex;gap:10px;align-items:flex-start;margin:10px 0}
 .gCheck input{width:26px;height:26px;min-height:26px;flex:none;margin-top:3px}
-.gSay{font-size:23px;font-weight:700;color:var(--acc2)}
+.gSay{font-size:calc(23px*var(--fs));font-weight:700;color:var(--acc2)}
 .gWarn{color:var(--warn);font-weight:700}.gOk{color:var(--ok);font-weight:700}
 .gList{list-style:none;padding:0;margin:6px 0;max-height:340px;overflow:auto}
 .gList li{border-top:1px solid var(--line)}
@@ -171,7 +172,7 @@ input,select,textarea{font-size:20px}
 #rankDlg .new{color:var(--ok);font-weight:700}
 #runBox{border:3px solid var(--ok);border-radius:14px;padding:12px 16px}
 #runBox p{margin:6px 0}
-.runScore{font-size:64px;font-weight:700;line-height:1.1;color:var(--ok)}
+.runScore{font-size:calc(64px*var(--fs));font-weight:700;line-height:1.1;color:var(--ok)}
 table.hist td,table.hist th{padding:8px}
 svg.spark{width:100%;height:auto;margin-top:10px;background:#0e0b13;border-radius:10px}
 #repertoire{padding:0 24px;max-width:1900px;margin:auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;scroll-margin-top:100px}
@@ -182,11 +183,15 @@ svg.spark{width:100%;height:auto;margin-top:10px;background:#0e0b13;border-radiu
 #repBody details{border-top:2px solid var(--line);padding:8px 0}
 #setBar{border:3px solid var(--warn);border-radius:14px;padding:10px 16px;margin:0 0 10px}
 #setBar p{margin:6px 0}
+html.fs2{--fs:1.15}
+html.fs3{--fs:1.3}
+#fsRow button{min-width:56px;font-weight:700}
+#fsRow button.on{background:var(--acc);color:#fff}
 </style>
 </head>
 <body>
 <header>
-  <h1>Karaoke Practice</h1>
+  <h1>Karaoke Coach</h1>
   <div id="qsWrap">
     <div id="qsRow">
       <input id="qs" placeholder="Find a song: vault, then YouTube" autocomplete="off" aria-label="Find a song">
@@ -197,7 +202,8 @@ svg.spark{width:100%;height:auto;margin-top:10px;background:#0e0b13;border-radiu
   </div>
   <div id="hdrRight">
     <button id="rankBtn" style="display:none">Review channel ranking</button>
-    <button id="cmdBtn">Commands</button>
+    <span class="row" id="fsRow" role="group" aria-label="Text size"><button data-fs="1" title="Normal text">A</button><button data-fs="2" title="Bigger text">A+</button><button data-fs="3" title="Biggest text">A++</button></span>
+    <button id="cmdBtn">Voice and key commands</button>
     <span id="sbState" style="display:none"></span><a href="#ipad" id="setupLink" class="pill go">iPad setup</a>
   </div>
 </header>
@@ -222,10 +228,10 @@ svg.spark{width:100%;height:auto;margin-top:10px;background:#0e0b13;border-radiu
       </div>
       <div class="row">
         <button id="guideBtn" class="big">Guided practice</button>
-        <button id="markA">Mark start</button>
-        <button id="markB">Mark end</button>
-        <button id="pageBtn" title="Tap at each lyric page turn">Page turn</button>
-        <button id="voiceBtn">Voice: off</button>
+        <button id="markA">Trouble spot start</button>
+        <button id="markB">Trouble spot end</button>
+        <button id="pageBtn" title="Tap when the lyrics on screen change page">Mark lyric page</button>
+        <button id="voiceBtn">Voice commands: off</button>
         <button id="recBtn">Record note</button>
         <span class="row" id="speeds" aria-label="Speed"></span>
       </div>
@@ -246,7 +252,7 @@ svg.spark{width:100%;height:auto;margin-top:10px;background:#0e0b13;border-radiu
       <ul id="altList"></ul>
     </div>
     <div id="timingBox">
-      <div class="row"><span id="timingBadge" class="pill">Line timing: no song</span></div>
+      <div class="row"><span id="timingBadge" class="pill">Lyric timing: no song</span></div>
       <div id="timingAsk" class="row" style="margin-top:8px;display:none">
         <span class="hint">No timed lyrics found.</span>
         <button id="tapYes">Tap pages on this run</button>
@@ -259,8 +265,8 @@ svg.spark{width:100%;height:auto;margin-top:10px;background:#0e0b13;border-radiu
       <span class="hint" id="pending"></span>
     </div>
     <div class="row small">
-      <label class="hint">Lead-in <select id="lead"><option value="0">None</option><option value="2" selected>2 s</option><option value="4">4 s</option></select></label>
-      <label class="hint">Pause between <select id="gap"><option value="0" selected>None</option><option value="2">2 s</option><option value="4">4 s</option></select></label>
+      <label class="hint">Start early <select id="lead"><option value="0">None</option><option value="2" selected>2 s</option><option value="4">4 s</option></select></label>
+      <label class="hint">Rest between loops <select id="gap"><option value="0" selected>None</option><option value="2">2 s</option><option value="4">4 s</option></select></label>
     </div>
     <div id="spots"></div>
   </div>
@@ -301,9 +307,9 @@ svg.spark{width:100%;height:auto;margin-top:10px;background:#0e0b13;border-radiu
 
   <div>
     <section id="syncSection">
-      <h2>Line up the original</h2>
-      <p class="hint">The original often starts earlier or later than the karaoke track. Line timing needs this.</p>
-      <div class="row"><span>Offset</span><strong id="offsetTxt" class="times">0.0 s</strong><span id="syncState" class="pill">Not lined up</span></div>
+      <h2>Match the original’s timing</h2>
+      <p class="hint">The original often starts earlier or later than the karaoke track. Lyric timing needs this.</p>
+      <div class="row"><span>Time difference</span><strong id="offsetTxt" class="times">0.0 s</strong><span id="syncState" class="pill">Not matched yet</span></div>
       <div class="row small" style="margin-top:10px">
         <button data-nudge="-0.5">−0.5 s</button><button data-nudge="-0.1">−0.1 s</button>
         <button data-nudge="0.1">+0.1 s</button><button data-nudge="0.5">+0.5 s</button>
@@ -364,13 +370,13 @@ svg.spark{width:100%;height:auto;margin-top:10px;background:#0e0b13;border-radiu
         <p class="hint" id="listInfo"></p>
         <button id="listBtn">Load song list</button>
         <input type="file" id="listFile" multiple style="display:none">
-        <p class="hint">Open your vault, then <strong>Karaoke Top-Level</strong>. Pick <strong>Karaoke Practice song list</strong>. Load it again after you add songs on the PC.</p>
+        <p class="hint">Open your vault, then <strong>Karaoke Top-Level</strong>. Pick <strong>Karaoke Coach song list</strong>. Load it again after you add songs on the PC.</p>
       </div>
       <div>
         <strong>Shared progress with the PC</strong>
-        <p class="hint" id="syncState"></p>
+        <p class="hint" id="pcSyncState"></p>
         <div class="row"><button id="pcBtn">Load PC progress</button><button id="vaultBtn">Sync to vault</button></div>
-        <p class="hint"><strong>Load PC progress:</strong> in your vault, open <strong>Karaoke Top-Level</strong>, then <strong>Karaoke Practice data</strong>. Pick <strong>PC</strong>. You can pick it together with the song list.</p>
+        <p class="hint"><strong>Load PC progress:</strong> in your vault, open <strong>Karaoke Top-Level</strong>, then <strong>Karaoke Coach data</strong>. Pick <strong>PC</strong>. You can pick it together with the song list.</p>
         <p class="hint"><strong>Sync to vault:</strong> saves this iPad's progress for the PC. Obsidian opens for a moment.</p>
       </div>
       <div>
@@ -390,7 +396,7 @@ svg.spark{width:100%;height:auto;margin-top:10px;background:#0e0b13;border-radiu
 
 <div id="voiceDlg" role="dialog" aria-modal="true" aria-label="Add voice note">
   <div id="voiceBox">
-    <p><strong>Step 2.</strong> Did you save the sound file in your vault's <strong>Attachments</strong> › <strong>Karaoke Practice</strong> folder?</p>
+    <p><strong>Step 2.</strong> Did you save the sound file in your vault's <strong>Attachments</strong> › <strong>Karaoke Coach</strong> folder?</p>
     <p class="hint">Obsidian opens for a moment and adds the note. Then come back here.</p>
     <div class="row"><button id="voiceAdd" class="big">Add to song note</button><button id="voiceCancel">Not now</button></div>
   </div>
@@ -440,10 +446,10 @@ svg.spark{width:100%;height:auto;margin-top:10px;background:#0e0b13;border-radiu
     <ol id="rankList"></ol>
   </div>
 </div>
-<div id="cmdDlg" role="dialog" aria-modal="true" aria-label="Commands">
+<div id="cmdDlg" role="dialog" aria-modal="true" aria-label="Voice and key commands">
   <div id="cmdBox">
-    <div class="row" style="justify-content:space-between"><h2 style="margin:0">Commands</h2><button id="cmdClose">Close</button></div>
-    <p class="hint">Turn on Voice, or hold <kbd>V</kbd> while you speak. Headphones help the microphone hear you over the music.</p>
+    <div class="row" style="justify-content:space-between"><h2 style="margin:0">Voice and key commands</h2><button id="cmdClose">Close</button></div>
+    <p class="hint">Press Voice commands, or hold <kbd>V</kbd> while you speak. Headphones help the microphone hear you over the music.</p>
     <div id="cmdList"></div>
   </div>
 </div>
@@ -451,15 +457,15 @@ svg.spark{width:100%;height:auto;margin-top:10px;background:#0e0b13;border-radiu
 <div id="toast"><span id="toastMsg"></span><button id="toastUndo" style="display:none">Undo</button></div>
 
 <script>
-// Karaoke Practice for iPad: stands in for the PC app's local server (/api/...) inside the browser.
+// Karaoke Coach for iPad: stands in for the PC app's local server (/api/...) inside the browser.
 // The page code is the desktop app's, unchanged where possible. Everything here runs on the iPad.
 (() => {
   const KEY = 'kp-ipad';
   const S = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })();
   S.vault = S.vault || 'ObsidiVault'; S.list = S.list || []; S.ranking = S.ranking || []; S.practice = S.practice || {}; S.notes = S.notes || {};
-  const saveS = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { alert('This iPad is out of space for Karaoke Practice data.'); } };
+  const saveS = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { alert('This iPad is out of space for Karaoke Coach data.'); } };
   const SONGS_DIR = 'Karaoke Top-Level/Songs/';
-  const SYNC_DIR = 'Karaoke Top-Level/Karaoke Practice data/';
+  const SYNC_DIR = 'Karaoke Top-Level/Karaoke Coach data/';
   const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: { 'Content-Type': 'application/json' } });
   const fail = (msg, status = 500) => new Response(msg, { status, headers: { 'Content-Type': 'text/plain' } });
   const realFetch = window.fetch.bind(window);
@@ -616,7 +622,7 @@ svg.spark{width:100%;height:auto;margin-top:10px;background:#0e0b13;border-radiu
       const d = Object.assign({}, data); delete d.inbox;
       const z = n => String(n).padStart(2, '0'), n = new Date();
       const stamp = n.getFullYear() + '-' + z(n.getMonth() + 1) + '-' + z(n.getDate()) + ' ' + z(n.getHours()) + ':' + z(n.getMinutes());
-      const md = '---\nupdated: ' + stamp + '\n---\nKaraoke Practice data from the iPad. Written by the app. Do not edit.\n\n```json\n' + JSON.stringify(d) + '\n```\n';
+      const md = '---\nupdated: ' + stamp + '\n---\nKaraoke Coach data from the iPad. Written by the app. Do not edit.\n\n```json\n' + JSON.stringify(d) + '\n```\n';
       S.vaultSaved = stamp; saveS();
       location.href = 'obsidian://new?vault=' + encodeURIComponent(S.vault) + '&file=' + encodeURIComponent(SYNC_DIR + 'iPad') +
         '&overwrite=true&silent=true&content=' + encodeURIComponent(md);
@@ -839,7 +845,6 @@ function layout() {
   $('srcBadge').textContent = mode === 'k' ? 'Hearing karaoke' : 'Hearing original';
   $('srcBadge').classList.toggle('orig', mode === 'o');
   $('srcBtn').textContent = mode === 'k' ? 'Hear original' : 'Back to karaoke';
-  $('srcBtn').disabled = !song || !song.o;
 }
 // want: 'k' or 'o' to switch to that one; empty to flip.
 function toggleSource(want) {
@@ -898,10 +903,16 @@ function play() { if (song) active().playVideo(); }
 function pause() { if (song) active().pauseVideo(); }
 $('playBtn').onclick = playPause;
 $('backBtn').onclick = () => seekK(kTime() - 5);
-$('srcBtn').onclick = () => toggleSource();
+$('srcBtn').onclick = () => { if (needOriginal()) toggleSource() || toast('The videos are still loading. Try again in a moment.'); };
+// Explains why the original can't play yet, and where to fix it. True when it can.
+function needOriginal() {
+  if (!song) { toast('Pick a song first, with Find a song at the top.'); return false; }
+  if (!song.o) { toast('No original song link yet. Add it under Song links.'); const i = $('linkO'); i.scrollIntoView({ block: 'center', behavior: 'smooth' }); i.focus({ preventScroll: true }); return false; }
+  return true;
+}
 
 // ---------- line, verse and page timing ----------
-// Line timing comes from LRCLIB in original-recording time. The offset maps it to karaoke time.
+// Lyric timing comes from LRCLIB in original-recording time. The offset maps it to karaoke time.
 function buildMarks() {
   marks = { line: [], verse: [], page: [] };
   if (!song) return;
@@ -952,15 +963,15 @@ function renderTiming() {
   const b = $('timingBadge'), ask = $('timingAsk'), info = $('tapInfo');
   ask.style.display = 'none'; info.style.display = 'none';
   b.className = 'pill';
-  if (!song) { b.textContent = 'Line timing: no song'; return; }
+  if (!song) { b.textContent = 'Lyric timing: no song'; return; }
   const st = song.lrc?.state;
   const pages = (song.pages || []).length;
-  if (st === 'looking') b.textContent = 'Line timing: looking up…';
+  if (st === 'looking') b.textContent = 'Lyric timing: looking up…';
   else if (st === 'found') {
-    if (!song.synced) { b.textContent = 'Line timing: found. Line up the original to turn it on. Click to set up'; b.classList.add('warn', 'go'); }
-    else { b.textContent = 'Line timing: on (' + song.lrc.lines.length + ' lines)'; b.classList.add('ok'); }
+    if (!song.synced) { b.textContent = 'Lyric timing: found. Match the original’s timing to turn it on. Click to set up'; b.classList.add('warn', 'go'); }
+    else { b.textContent = 'Lyric timing: on (' + song.lrc.lines.length + ' lines)'; b.classList.add('ok'); }
   } else {
-    b.textContent = pages ? 'Line timing: not found. Using page marks (' + pages + ')' : 'Line timing: off';
+    b.textContent = pages ? 'Lyric timing: not found. Using page marks (' + pages + ')' : 'Lyric timing: off';
     if (pages) b.classList.add('ok');
     if (!pages && !song.pageMode && st === 'none') ask.style.display = 'flex';
   }
@@ -981,7 +992,7 @@ function tapPage() {
   song.pages = (song.pages || []).filter(p => Math.abs(p - t) > 0.7);
   song.pages.push(t); song.pages.sort((a, b) => a - b);
   song.pageMode = 'tap';
-  save(); buildMarks(); renderTiming(); heard('Page turn marked at ' + fmt(t) + '.');
+  save(); buildMarks(); renderTiming(); heard('Lyric page marked at ' + fmt(t) + '.');
 }
 $('pageBtn').onclick = tapPage;
 
@@ -1000,7 +1011,7 @@ async function lookupLyrics() {
     const best = list[0];
     const lines = best ? best.syncedLyrics.split('\n').map(l => { const m = l.match(/^\[(\d+):(\d+(?:\.\d+)?)\]\s*(.*)$/); return m && m[3].trim() ? { t: +m[1] * 60 + +m[2], text: m[3].trim() } : null; }).filter(Boolean) : [];
     rec.lrc = lines.length ? { state: 'found', id: best.id, track: best.trackName, artist: best.artistName, lines } : { state: 'none' };
-  } catch (e) { rec.lrc = null; if (rec === song) heard('Could not reach LRCLIB. Line timing is off for now.'); }
+  } catch (e) { rec.lrc = null; if (rec === song) heard('Could not reach LRCLIB. Lyric timing is off for now.'); }
   save();
   if (rec === song) { buildMarks(); renderTiming(); }
 }
@@ -1051,17 +1062,17 @@ function renderSpots() {
       <div class="row small" style="margin-top:6px">
         <button data-act="status" class="st-${s.status}">${s.status}</button>
         <span class="hint">${s.reps || 0} repeats</span>
-        <button data-act="orig" ${song.o ? '' : 'disabled'}>Original</button>
+        <button data-act="orig">Original</button>
         <button data-act="del">Delete</button>
       </div>
-    </div>`).join('') : '<p class="hint">No trouble spots yet. Mark start and end around a part you miss.</p>';
+    </div>`).join('') : '<p class="hint">No trouble spots yet. Press Trouble spot start and Trouble spot end around a part you miss.</p>';
 }
 $('spots').onclick = e => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   const id = +b.closest('.spot').dataset.id, s = song.spots.find(x => x.id === id); if (!s) return;
   const act = b.dataset.act;
   if (act === 'loop') { if (loopId === id) stopLoop(); else loopSpot(s); return; }
-  if (act === 'orig') { toggleSource('o'); loopSpot(s); return; }
+  if (act === 'orig') { if (!needOriginal()) return; toggleSource('o'); loopSpot(s); return; }
   if (act === 'status') s.status = STATUSES[(STATUSES.indexOf(s.status) + 1) % 3];
   else if (act === 'a-') s.a = Math.max(0, +(s.a - 0.5).toFixed(1));
   else if (act === 'a+') s.a = Math.min(s.b - 0.5, +(s.a + 0.5).toFixed(1));
@@ -1082,7 +1093,7 @@ $('spots').onchange = e => {
 // ---------- sync ----------
 function showOffset() {
   const o = song?.offset || 0; $('offsetTxt').textContent = (o > 0 ? '+' : '') + o.toFixed(1) + ' s';
-  const s = $('syncState'); s.textContent = song?.synced ? 'Lined up' : 'Not lined up'; s.className = 'pill' + (song?.synced ? ' ok' : '');
+  const s = $('syncState'); s.textContent = song?.synced ? 'Matched' : 'Not matched yet'; s.className = 'pill' + (song?.synced ? ' ok' : '');
 }
 function setSynced() { song.synced = true; showOffset(); buildMarks(); renderTiming(); save(); }
 document.querySelectorAll('[data-nudge]').forEach(b => b.onclick = () => {
@@ -1095,9 +1106,9 @@ $('syncO').onclick = () => {
   if (mode !== 'o') { toast('Switch to the original first.'); return; }
   if (syncK == null) { toast('Do step 1 first.'); return; }
   song.offset = +(op.getCurrentTime() - syncK).toFixed(2); syncK = null; setSynced();
-  toast('Lined up. Offset is ' + $('offsetTxt').textContent + '.');
+  toast('Matched. Time difference is ' + $('offsetTxt').textContent + '.');
 };
-$('syncOk').onclick = () => { if (song) { setSynced(); toast('Marked as lined up.'); } };
+$('syncOk').onclick = () => { if (song) { setSynced(); toast('Marked as matched.'); } };
 
 // ---------- song links and original search ----------
 function showLinks() {
@@ -1148,7 +1159,7 @@ function renderQS() {
   if (!q) { panel.classList.remove('open'); return; }
   const v = vaultHits(q).slice(0, 8);
   let h = '<div class="qsHead">In your vault</div>';
-  h += v.length ? v.map(s => `<button class="res" data-path="${esc(s.path)}">${esc(s.title)}<span class="meta">${esc(s.artist || '')}${s.creator ? ' · ' + esc(s.creator) : ''}${s.status ? ' · ' + esc(s.status) : ''}</span></button>`).join('') : (vaultSongs.length ? '<div class="qsBtns hint">No match in your song list.</div>' : '<div class="qsBtns hint">Your song list is not loaded yet. <a href="#ipad">Load it in iPad setup</a>.</div>');
+  h += v.length ? v.map(s => `<button class="res" data-path="${esc(s.path)}">${esc(s.title)}<span class="meta">${esc(s.artist || '')}${s.creator ? ' · ' + esc(s.creator) : ''}${s.status ? ' · ' + esc(statusName(s.status)) : ''}</span></button>`).join('') : (vaultSongs.length ? '<div class="qsBtns hint">No match in your song list.</div>' : '<div class="qsBtns hint">Your song list is not loaded yet. <a href="#ipad">Load it in iPad setup</a>.</div>');
   const ytRow = r => `<button class="res" data-yt="${esc(r.id)}" data-title="${esc(r.title)}" data-artist="">${esc(r.title)}<span class="meta">${rankOf(r.channel) ? '<span class="rk">Your #' + rankOf(r.channel) + '</span> · ' : ''}${esc(r.channel)}${r.length ? ' · ' + esc(r.length) : ''}${r.embed === 'no' ? ' · blocked here' : ''}</span></button>`;
   if (qsState.busy === 'yt') h += '<div class="qsHead">YouTube</div><div class="qsBtns hint">Searching YouTube…</div>';
   else if (qsState.yt) {
@@ -1309,7 +1320,7 @@ function allRows() {
 }
 function fillSelect(id, values, label) {
   const cur = $(id).value;
-  $(id).innerHTML = `<option value="">${label}</option>` + [...new Set(values.filter(Boolean))].sort((a, b) => a.localeCompare(b)).map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join('');
+  $(id).innerHTML = `<option value="">${label}</option>` + [...new Set(values.filter(Boolean))].sort((a, b) => a.localeCompare(b)).map(v => `<option value="${esc(v)}">${esc(id === 'fStatus' ? statusName(v) : v)}</option>`).join('');
   $(id).value = cur;
 }
 function fillFilters() {
@@ -1333,7 +1344,7 @@ function renderAdv() {
   $('advHead').innerHTML = COLS.map(([key, name]) => `<th><button data-sort="${key}">${name}${key === k ? (dir > 0 ? ' ▲' : ' ▼') : ''}</button></th>`).join('');
   $('advCount').textContent = rows.length + ' songs' + (rows.length > 300 ? '. Showing the first 300. Add a filter to narrow it.' : '.') + checkText;
   $('advBody').innerHTML = rows.slice(0, 300).map((r, i) => `<tr data-i="${i}" tabindex="0">
-    <td>${esc(r.title)}</td><td>${esc(r.artist)}</td><td>${esc(r.channel)}</td><td>${esc(r.status)}</td>
+    <td>${esc(r.title)}</td><td>${esc(r.artist)}</td><td>${esc(r.channel)}</td><td>${esc(statusName(r.status))}</td>
     <td class="num">${r.spots || ''}</td><td class="num">${r.open || ''}</td><td class="num">${r.reps || ''}</td>
     <td>${r.used ? new Date(r.used).toLocaleDateString() : ''}</td><td class="num">${r.best >= 0 ? r.best : ''}</td><td class="num">${r.last >= 0 ? r.last + (r.lastRate < 0.999 ? ' <span class="hint">at ' + Math.round(r.lastRate * 100) + '%</span>' : '') : ''}</td><td>${esc(r.plays)}</td></tr>`).join('');
   advRows = rows;
@@ -1357,7 +1368,6 @@ async function loadNote() {
   noteLyrics = '';
   $('notesList').innerHTML = '';
   const has = !!song.path;
-  $('noteSave').disabled = !has; $('recBtn').disabled = !has;
   $('noteWhere').textContent = has ? 'Notes go to "' + song.title + '" in your vault, under "Practice notes".' : 'This song is not in your vault yet, so notes cannot be saved. Add it in Claude first with "add:".';
   if (!has) { renderLyrics(); return; }
   try {
@@ -1399,7 +1409,8 @@ function notePrefix() {
 }
 $('noteSave').onclick = async () => {
   const t = $('noteText').value.trim().replace(/\s*\n\s*/g, ' ');
-  if (!t || !song?.path) return;
+  if (!song?.path) { toast(song ? 'This song is not in your vault yet. Add it in Claude with "add:" first.' : 'Pick a song first.'); return; }
+  if (!t) { toast('Type a note first.'); $('noteText').focus(); return; }
   try {
     const r = await fetch('/api/note/append', { method: 'POST', body: JSON.stringify({ path: song.path, line: notePrefix() + t }) });
     if (!r.ok) throw new Error(await r.text());
@@ -1409,7 +1420,7 @@ $('noteSave').onclick = async () => {
 
 let rec = null, chunks = [], recBlob = null, recTimer = null, recPrefix = '';
 async function toggleRecord() {
-  if (!song?.path) { heard('This song is not in your vault, so voice notes cannot be saved.'); return; }
+  if (!song?.path) { const m = song ? 'This song is not in your vault yet, so voice notes cannot be saved. Add it in Claude with "add:" first.' : 'Pick a song first.'; heard(m); toast(m); return; }
   if (rec && rec.state === 'recording') { rec.stop(); return; }
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -1432,7 +1443,7 @@ $('recBtn').onclick = toggleRecord;
 $('recDrop').onclick = () => { recBlob = null; $('recPreview').style.display = 'none'; };
 async function keepRecording() {
   if (!recBlob || !song?.path) { heard('No voice note to save.'); return; }
-  heard('Step 1: choose Save to Files. Open your vault, then Attachments, then Karaoke Practice. Tap Save.');
+  heard('Step 1: choose Save to Files. Open your vault, then Attachments, then Karaoke Coach. Tap Save.');
   window.kpIpad.saveVoice(recBlob, song.path, recPrefix, () => { recBlob = null; $('recPreview').style.display = 'none'; loadNote(); });
 }
 $('recKeep').onclick = keepRecording;
@@ -1523,7 +1534,7 @@ function srStart() {
 function srStop() { try { sr?.stop(); } catch {} }
 function renderVoice() {
   const b = $('voiceBtn');
-  b.textContent = voiceOn ? 'Voice: listening' : holding ? 'Listening…' : 'Voice: off';
+  b.textContent = voiceOn ? 'Voice commands: on' : holding ? 'Listening…' : 'Voice commands: off';
   b.classList.toggle('listening', voiceOn || holding);
 }
 $('voiceBtn').onclick = () => { voiceOn = !voiceOn; holdStart = 0; if (voiceOn) srStart(); else srStop(); renderVoice(); heard(voiceOn ? 'Voice commands on. Say "show commands" for the list.' : 'Voice commands off.'); };
@@ -1532,12 +1543,12 @@ $('voiceBtn').onclick = () => { voiceOn = !voiceOn; holdStart = 0; if (voiceOn) 
 const CMDS = [
   ['Playback', [['Play or pause', '"play", "pause"', 'Space'], ['Back 5 seconds', '"back", "back 10"', '←'], ['Forward 5 seconds', '"forward", "forward 10"', '→']]],
   ['Marking', [
-    ['Mark start now', '"mark start"', '['], ['Mark end now', '"mark end"', ']'],
-    ['Mark start some seconds ago', '"mark start 10 seconds ago"', ''], ['Mark end some seconds ago', '"mark end 3 seconds ago"', ''],
-    ['Mark start at start of line', '"mark start at start of line"', 'Shift + ['], ['Mark start at previous line', '"mark start at previous line"', ''],
-    ['Mark end at end of line', '"mark end at end of line"', 'Shift + ]'],
+    ['Trouble spot start now', '"mark start"', '['], ['Trouble spot end now', '"mark end"', ']'],
+    ['Trouble spot start some seconds ago', '"mark start 10 seconds ago"', ''], ['Trouble spot end some seconds ago', '"mark end 3 seconds ago"', ''],
+    ['Trouble spot start at start of line', '"mark start at start of line"', 'Shift + ['], ['Trouble spot start at previous line', '"mark start at previous line"', ''],
+    ['Trouble spot end at end of line', '"mark end at end of line"', 'Shift + ]'],
     ['Same, by verse', '"mark start at start of verse"', ''], ['Same, by page', '"mark start at start of page"', ''],
-    ['Mark a page turn', '"page"', 'P']]],
+    ['Mark a lyric page', '"page"', 'P']]],
   ['Looping', [['Loop the newest spot', '"loop it"', 'Enter'], ['Loop the spot again', '"again", "repeat"', 'A'], ['Stop looping', '"stop loop"', 'L']]],
   ['Speed', [['Slower', '"slower"', '−'], ['Faster', '"faster"', '+'], ['Set a speed', '"speed 75", "half speed", "normal speed"', '']]],
   ['Original', [['Switch to the original or back', '"original", "switch"', 'O'], ['Back to karaoke', '"karaoke"', '']]],
@@ -1665,7 +1676,7 @@ function renderInbox() {
       <span class="who">@${esc(n.user)}</span> ${esc(n.text)}
       <div class="hint">${n.title ? esc(n.title) + (n.spot ? ' · ' + esc(n.spot) : '') + (n.at ? ' · ' + esc(n.at) : '') : 'No song open'}</div>
       <div class="row small" style="margin-top:6px">
-        <button data-act="keep" ${n.path ? '' : 'disabled title="Song is not in your vault"'}>Keep</button>
+        <button data-act="keep">Keep</button>
         <button data-act="drop">Dismiss</button>
       </div>
     </li>`).join('') : '<li class="hint">No chat notes.</li>';
@@ -1675,6 +1686,7 @@ $('inbox').onclick = async e => {
   const id = b.closest('li').dataset.id, list = data.inbox || [], i = list.findIndex(n => n.id === id);
   if (i < 0) return;
   const n = list[i];
+  if (b.dataset.act === 'keep' && !n.path) { toast('That song is not in your vault yet, so the tip has nowhere to go. Add it in Claude with "add:" first.'); return; }
   if (b.dataset.act === 'keep') {
     const line = today() + (n.at ? ' · ' + n.at : '') + (n.spot ? ' · ' + n.spot : '') + ' · Chat tip from @' + n.user + ': ' + n.text;
     try {
@@ -2006,11 +2018,11 @@ function renderGuide() {
     h = 'Guided practice';
     b = `<ol class="gSteps"><li>Sing the whole song once at full speed.</li><li>The app builds trouble spots from it.</li><li>Each spot: slow, then faster, until it's right.</li><li>One final run.</li></ol>
       <label class="gCheck"><input type="checkbox" id="gMic" ${G.useMic ? 'checked' : ''} ${hasLines ? '' : 'disabled'}> Mic checks my timing (headphones on)</label>
-      ${hasLines ? '' : '<p class="hint">Mic check needs line timing. <a href="#syncSection" id="gSync">Line up the original</a> to use it.</p>'}
+      ${hasLines ? '' : '<p class="hint">Mic check needs lyric timing. <a href="#syncSection" id="gSync">Match the original’s timing</a> to use it.</p>'}
       ${G.useMic && hasLines ? (G.checking === 'quiet' ? '<p class="gSay">Stay quiet…</p>' : G.checking === 'music' ? '<p class="gSay">Music playing. Stay quiet…</p>' :
         G.checking === 'done' ? (G.bleed ? '<p class="gWarn">The mic hears the music. Use headphones, or the check may miss things.</p>' : '<p class="gOk">Mic check OK.</p>') :
         '<div class="row"><button id="gCheck">Check mic (5 s)</button></div>') : ''}
-      <div class="row"><button class="big" id="gRun" ${G.useMic && hasLines && G.checking !== 'done' ? 'disabled' : ''}>Start run 1</button></div>`;
+      <div class="row"><button class="big" id="gRun" ${G.useMic && hasLines && G.checking !== 'done' ? 'disabled' : ''}>Start run 1</button>${G.useMic && hasLines && G.checking !== 'done' ? '<span class="hint">Check the mic first, or untick the mic box.</span>' : ''}</div>`;
   } else if (G.step === 'run') {
     h = G.final ? 'Final run' : 'Run 1: sing along';
     b = `<p class="gSay">Press <kbd>G</kbd> or say "rough" when a part goes wrong.</p>
@@ -2086,6 +2098,16 @@ function guideCommand(text, tNow) {
 // Any full run through the song (first line to last, any speed) is scored and kept.
 // Scoring only adds: each line sung on time (mic) or not flagged rough (no mic) is a point.
 const cfg = () => (data.settings = data.settings || {});
+// Text size: 1 normal, 2 bigger, 3 biggest. Per device; settings never sync.
+function applyFs(n) {
+  n = [1, 2, 3].includes(+n) ? +n : 1;
+  document.documentElement.classList.remove('fs2', 'fs3'); if (n > 1) document.documentElement.classList.add('fs' + n);
+  document.querySelectorAll('#fsRow button').forEach(b => { const on = +b.dataset.fs === n; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+  try { localStorage.setItem('kc-fs', n); } catch {}
+  return n;
+}
+$('fsRow').onclick = e => { const b = e.target.closest('[data-fs]'); if (!b) return; cfg().textSize = applyFs(b.dataset.fs); save(); try { layout(); } catch {} };
+try { applyFs(localStorage.getItem('kc-fs')); } catch { applyFs(1); }
 let run = null;            // the run in progress
 let runResult = null;      // the last finished run, shown in the result card
 let runPrevT = null;
@@ -2271,6 +2293,7 @@ async function restoreMicScore() { if (cfg().micScore) await micOn(); }
 // ---------- repertoire, session coach and setlist rehearsal ----------
 const DAY = 864e5;
 const READY_BEST = 85, READY_TWO = 80, FADE_DAYS = 30, FADE_DROP = 15;
+const statusName = s => /^kpg$/i.test(String(s || '').trim()) ? 'Proving Ground (KPG)' : (s || '');
 const isKPG = s => /kpg|proving/i.test(s || ''), isActive = s => /active/i.test(s || '');
 function songInfo(v) {
   const d = data.songs['vault:' + v.path];
@@ -2300,11 +2323,11 @@ function repGroups() {
   return g;
 }
 const REP = [
-  ['ready', 'Ready to activate', 'KPG songs with a full-speed run of ' + READY_BEST + '+, or two in a row of ' + READY_TWO + '+.'],
+  ['ready', 'Ready to activate', 'Proving Ground songs with a full-speed run of ' + READY_BEST + '+, or two in a row of ' + READY_TWO + '+.'],
   ['fading', 'Fading', 'Active songs not sung here in ' + FADE_DAYS + '+ days, or ' + FADE_DROP + '+ below their best.'],
-  ['working', 'Working on', 'KPG songs you have started here.'],
+  ['working', 'Working on', 'Proving Ground songs you have started here.'],
   ['strong', 'Holding strong', 'Active songs sung here recently.'],
-  ['fresh', 'Not started yet (KPG)', 'KPG songs with no practice here yet.'],
+  ['fresh', 'Not started yet (Proving Ground)', 'Proving Ground songs with no practice here yet.'],
 ];
 let repOpen = { ready: true, fading: true, working: true, strong: false, fresh: false };
 function repRow(x, kind) {
@@ -2351,7 +2374,7 @@ function renderCoach(g) {
   pickN(g.fading, 2, coachSeed).forEach(x => steps.push({ x, what: 'Refresh', why: x.dropped ? 'A bit below your best of ' + x.best + '. One full run brings it back.' : 'Last sung here ' + x.days + ' days ago. One full run keeps it fresh.', how: 'run' }));
   const push = pickN(g.ready, 1, coachSeed)[0];
   if (push) steps.push({ x: push, what: 'Activate', why: 'Ready: best ' + push.best + '. Sing it once at full speed, then activate it.', how: 'activate' });
-  if (steps.length < 3) pickN(g.fresh, 3 - steps.length, coachSeed + Math.floor(Date.now() / DAY)).forEach(x => steps.push({ x, what: 'Start', why: 'A KPG song with no practice yet. Try a full run at 85% to get a first score.', how: 'run' }));
+  if (steps.length < 3) pickN(g.fresh, 3 - steps.length, coachSeed + Math.floor(Date.now() / DAY)).forEach(x => steps.push({ x, what: 'Start', why: 'A Proving Ground song with no practice yet. Try a full run at 85% to get a first score.', how: 'run' }));
   $('coachList').innerHTML = steps.length ? steps.map((s, i) => `<li><div><span class="pill ok">${i + 1}. ${esc(s.what)}</span> <strong>${esc(s.x.v.title)}</strong><div class="hint">${esc(s.why)}</div></div>
     <div class="row small"><button data-cgo="${esc(s.x.v.path)}" data-how="${s.how}">${s.how === 'guide' ? 'Open + guided practice' : 'Open'}</button>${s.how === 'activate' ? `<button data-act="${esc(s.x.v.title)}">Copy "activate:"</button>` : ''}<button data-addset="${esc(s.x.v.path)}">+ Setlist</button></div></li>`).join('')
     : '<li class="hint">Your vault list is still loading.</li>';
@@ -2387,15 +2410,13 @@ function renderSetlist() {
   const s = curSet();
   $('setPick').innerHTML = sets().map(x => `<option value="${x.id}" ${s && x.id === s.id ? 'selected' : ''}>${esc(x.name)} (${x.items.length})</option>`).join('') || '<option value="">No setlists yet</option>';
   $('setName').value = s ? s.name : '';
-  $('setName').disabled = $('setDel').disabled = $('setGo').disabled = !s;
-  $('setItems').innerHTML = s && s.items.length ? s.items.map((k, i) => `<li><span><strong>${i + 1}.</strong> ${esc(keyTitle(k))}</span><span class="row small"><button data-mv="${i}" data-d="-1" aria-label="Move up" ${i ? '' : 'disabled'}>Up</button><button data-mv="${i}" data-d="1" aria-label="Move down" ${i < s.items.length - 1 ? '' : 'disabled'}>Down</button><button data-rm="${i}">Remove</button></span></li>`).join('')
+  $('setItems').innerHTML = s && s.items.length ? s.items.map((k, i) => `<li><span><strong>${i + 1}.</strong> ${esc(keyTitle(k))}</span><span class="row small"><button data-mv="${i}" data-d="-1" aria-label="Move up" ${i ? '' : 'style="visibility:hidden"'}>Up</button><button data-mv="${i}" data-d="1" aria-label="Move down" ${i < s.items.length - 1 ? '' : 'style="visibility:hidden"'}>Down</button><button data-rm="${i}">Remove</button></span></li>`).join('')
     : '<li class="hint">Add songs with "+ Setlist", or add the song that is open now.</li>';
-  $('setGo').disabled = !s || !s.items.length;
 }
 $('setPick').onchange = () => { data.curSet = +$('setPick').value || null; save(); renderSetlist(); };
 $('setNew').onclick = () => { const s = { id: Date.now(), name: 'Setlist ' + (sets().length + 1), items: [] }; sets().push(s); data.curSet = s.id; setSave(s); renderSetlist(); $('setName').focus(); };
-$('setName').onchange = () => { const s = curSet(); if (s) { s.name = $('setName').value.trim() || s.name; setSave(s); renderSetlist(); } };
-$('setDel').onclick = () => { const s = curSet(); if (!s) return; const i = sets().indexOf(s); sets().splice(i, 1); (data.gone = data.gone || {})['set|' + s.id] = Date.now(); data.curSet = sets()[0]?.id || null; save(); renderSetlist(); toast('Deleted "' + s.name + '".', () => { delete data.gone['set|' + s.id]; sets().splice(i, 0, s); data.curSet = s.id; setSave(s); renderSetlist(); }); };
+$('setName').onchange = () => { const s = curSet(); if (!s) { $('setName').value = ''; toast('Press New setlist first.'); return; } if (s) { s.name = $('setName').value.trim() || s.name; setSave(s); renderSetlist(); } };
+$('setDel').onclick = () => { const s = curSet(); if (!s) { toast('No setlist to delete yet.'); return; } const i = sets().indexOf(s); sets().splice(i, 1); (data.gone = data.gone || {})['set|' + s.id] = Date.now(); data.curSet = sets()[0]?.id || null; save(); renderSetlist(); toast('Deleted "' + s.name + '".', () => { delete data.gone['set|' + s.id]; sets().splice(i, 0, s); data.curSet = s.id; setSave(s); renderSetlist(); }); };
 $('setAddCur').onclick = () => { if (!song) { toast('Open a song first.'); return; } addToSet(song.key); };
 $('setItems').onclick = e => {
   const b = e.target.closest('button'), s = curSet(); if (!b || !s) return;
@@ -2407,7 +2428,7 @@ $('setItems').onclick = e => {
 // Rehearsal: each song from the top, at full speed. When a song ends, the next one starts after a short break.
 let reh = null;
 const BREAK = 10;
-$('setGo').onclick = () => { const s = curSet(); if (!s || !s.items.length) return; reh = { set: s, i: 0, results: [], started: Date.now() }; rehStart(); };
+$('setGo').onclick = () => { const s = curSet(); if (!s) { toast('Press New setlist first, then add songs.'); return; } if (!s.items.length) { toast('Add songs first: "+ Setlist" on a song, or Add the open song.'); return; } reh = { set: s, i: 0, results: [], started: Date.now() }; rehStart(); };
 function rehStart() {
   clearInterval(reh.cd); reh.waiting = false; reh.endSeen = false;
   const k = reh.set.items[reh.i];
@@ -2620,7 +2641,7 @@ function pitchCard(rec, s) {
 // ---------- start ----------
 renderSpeeds(); layout(); sbShow(); renderSpots(); renderTiming(); renderVoice(); renderGuide();
 (async () => {
-  await loadData(); await pullSync(true); renderHistory(); restoreMicScore(); await loadVault(false); await loadRanking(); renderRank(); renderInbox(); pollCheck();
+  await loadData(); if (cfg().textSize) applyFs(cfg().textSize); await pullSync(true); renderHistory(); restoreMicScore(); await loadVault(false); await loadRanking(); renderRank(); renderInbox(); pollCheck();
   const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; document.body.appendChild(s);
 })();
 {
@@ -2642,7 +2663,7 @@ renderSpeeds(); layout(); sbShow(); renderSpots(); renderTiming(); renderVoice()
   };
   $('pcBtn').onclick = () => $('listFile').click();
   const syncView = () => {
-    $('syncState').textContent = (S.pcDate ? 'PC progress from ' + S.pcDate.replace('T', ' ').slice(0, 16) + '. ' : 'No PC progress loaded yet. ') +
+    $('pcSyncState').textContent = (S.pcDate ? 'PC progress from ' + S.pcDate.replace('T', ' ').slice(0, 16) + '. ' : 'No PC progress loaded yet. ') +
       (S.vaultSaved ? 'Last saved to vault ' + S.vaultSaved + '.' : 'Not saved to vault yet.') + (S.syncDirty ? ' New practice to save.' : '');
     $('vaultBtn').classList.toggle('go', !!S.syncDirty);
   };

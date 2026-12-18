@@ -1,12 +1,12 @@
-// Karaoke Practice for iPad: stands in for the PC app's local server (/api/...) inside the browser.
+// Karaoke Coach for iPad: stands in for the PC app's local server (/api/...) inside the browser.
 // The page code is the desktop app's, unchanged where possible. Everything here runs on the iPad.
 (() => {
   const KEY = 'kp-ipad';
   const S = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })();
   S.vault = S.vault || 'ObsidiVault'; S.list = S.list || []; S.ranking = S.ranking || []; S.practice = S.practice || {}; S.notes = S.notes || {};
-  const saveS = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { alert('This iPad is out of space for Karaoke Practice data.'); } };
+  const saveS = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { alert('This iPad is out of space for Karaoke Coach data.'); } };
   const SONGS_DIR = 'Karaoke Top-Level/Songs/';
-  const SYNC_DIR = 'Karaoke Top-Level/Karaoke Practice data/';
+  const SYNC_DIR = 'Karaoke Top-Level/Karaoke Coach data/';
   const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: { 'Content-Type': 'application/json' } });
   const fail = (msg, status = 500) => new Response(msg, { status, headers: { 'Content-Type': 'text/plain' } });
   const realFetch = window.fetch.bind(window);
@@ -163,7 +163,7 @@
       const d = Object.assign({}, data); delete d.inbox;
       const z = n => String(n).padStart(2, '0'), n = new Date();
       const stamp = n.getFullYear() + '-' + z(n.getMonth() + 1) + '-' + z(n.getDate()) + ' ' + z(n.getHours()) + ':' + z(n.getMinutes());
-      const md = '---\nupdated: ' + stamp + '\n---\nKaraoke Practice data from the iPad. Written by the app. Do not edit.\n\n```json\n' + JSON.stringify(d) + '\n```\n';
+      const md = '---\nupdated: ' + stamp + '\n---\nKaraoke Coach data from the iPad. Written by the app. Do not edit.\n\n```json\n' + JSON.stringify(d) + '\n```\n';
       S.vaultSaved = stamp; saveS();
       location.href = 'obsidian://new?vault=' + encodeURIComponent(S.vault) + '&file=' + encodeURIComponent(SYNC_DIR + 'iPad') +
         '&overwrite=true&silent=true&content=' + encodeURIComponent(md);

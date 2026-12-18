@@ -1,6 +1,6 @@
 {
-  "name": "Karaoke Practice",
-  "short_name": "Karaoke Practice",
+  "name": "Karaoke Coach",
+  "short_name": "Karaoke Coach",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#16121c",

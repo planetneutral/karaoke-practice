@@ -1,4 +1,4 @@
-# Karaoke Practice (iPad and iPhone)
+# Karaoke Coach (iPad and iPhone)
 
 A practice tool for karaoke tracks: loop trouble spots, slow down, switch to the original song, timed lyrics, and notes into an Obsidian vault.
 

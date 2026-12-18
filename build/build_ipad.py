@@ -27,7 +27,7 @@ def rep(old, new, count=1):
 rep('<meta name="viewport" content="width=device-width, initial-scale=1">',
     '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n'
     '<meta name="apple-mobile-web-app-capable" content="yes">\n'
-    '<meta name="apple-mobile-web-app-title" content="Karaoke Practice">\n'
+    '<meta name="apple-mobile-web-app-title" content="Karaoke Coach">\n'
     '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">\n'
     '<meta name="theme-color" content="#16121c">\n'
     '<link rel="manifest" href="manifest.webmanifest">\n'
@@ -39,15 +39,16 @@ rep('html{scroll-behavior:smooth}',
     'html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}\n'
     '*{-webkit-tap-highlight-color:transparent}\nbutton{touch-action:manipulation}\n'
     'body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}\n'
-    'input,select,textarea{font-size:20px}\n'
+    'input,select,textarea{font-size:calc(20px*var(--fs))}\n'
     '#qsRow{flex-wrap:wrap;row-gap:6px}#qs{flex:1 1 220px;min-width:0}#qsRow a{flex-shrink:0}\n'
+    '@media(max-width:1500px){header{grid-template-columns:auto minmax(0,1fr)}#hdrRight{grid-column:1/-1;justify-content:flex-start}}\n'
     '#ipad{padding:0 24px 20px;max-width:1900px;margin:auto;scroll-margin-top:100px}\n'
     '#ipad .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}\n'
     '#installTip{border:2px dashed var(--warn);border-radius:12px;padding:10px 14px;margin-bottom:12px}\n'
     '#voiceDlg{position:fixed;inset:0;background:#000c;display:none;z-index:25;padding:30px}\n'
     '#voiceDlg.open{display:flex;align-items:center;justify-content:center}\n'
-    '#voiceBox{background:var(--panel);border-radius:18px;max-width:640px;padding:24px;font-size:22px}\n'
-    '@media(max-width:700px){header{grid-template-columns:minmax(0,1fr)}h1{font-size:26px}#clock{font-size:36px;min-width:0}}')
+    '#voiceBox{background:var(--panel);border-radius:18px;max-width:640px;padding:24px;font-size:calc(22px*var(--fs))}\n'
+    '@media(max-width:700px){header{grid-template-columns:minmax(0,1fr)}h1{font-size:calc(26px*var(--fs))}#clock{font-size:calc(36px*var(--fs));min-width:0}}')
 
 # ---- header: Setup instead of the Streamer.bot light ----
 rep('<span id="sbState" class="pill" title="Streamer.bot link">Streamer.bot: not connected</span>',
@@ -71,13 +72,13 @@ rep('<div id="advanced">', '''<div id="ipad">
         <p class="hint" id="listInfo"></p>
         <button id="listBtn">Load song list</button>
         <input type="file" id="listFile" multiple style="display:none">
-        <p class="hint">Open your vault, then <strong>Karaoke Top-Level</strong>. Pick <strong>Karaoke Practice song list</strong>. Load it again after you add songs on the PC.</p>
+        <p class="hint">Open your vault, then <strong>Karaoke Top-Level</strong>. Pick <strong>Karaoke Coach song list</strong>. Load it again after you add songs on the PC.</p>
       </div>
       <div>
         <strong>Shared progress with the PC</strong>
-        <p class="hint" id="syncState"></p>
+        <p class="hint" id="pcSyncState"></p>
         <div class="row"><button id="pcBtn">Load PC progress</button><button id="vaultBtn">Sync to vault</button></div>
-        <p class="hint"><strong>Load PC progress:</strong> in your vault, open <strong>Karaoke Top-Level</strong>, then <strong>Karaoke Practice data</strong>. Pick <strong>PC</strong>. You can pick it together with the song list.</p>
+        <p class="hint"><strong>Load PC progress:</strong> in your vault, open <strong>Karaoke Top-Level</strong>, then <strong>Karaoke Coach data</strong>. Pick <strong>PC</strong>. You can pick it together with the song list.</p>
         <p class="hint"><strong>Sync to vault:</strong> saves this iPad's progress for the PC. Obsidian opens for a moment.</p>
       </div>
       <div>
@@ -97,7 +98,7 @@ rep('<div id="advanced">', '''<div id="ipad">
 
 <div id="voiceDlg" role="dialog" aria-modal="true" aria-label="Add voice note">
   <div id="voiceBox">
-    <p><strong>Step 2.</strong> Did you save the sound file in your vault's <strong>Attachments</strong> › <strong>Karaoke Practice</strong> folder?</p>
+    <p><strong>Step 2.</strong> Did you save the sound file in your vault's <strong>Attachments</strong> › <strong>Karaoke Coach</strong> folder?</p>
     <p class="hint">Obsidian opens for a moment and adds the note. Then come back here.</p>
     <div class="row"><button id="voiceAdd" class="big">Add to song note</button><button id="voiceCancel">Not now</button></div>
   </div>
@@ -106,15 +107,15 @@ rep('<div id="advanced">', '''<div id="ipad">
 <div id="advanced">''')
 
 # ---- texts that talk about the PC pop-up helper ----
-rep("toast(blockedErr ? 'The ' + which + ' video blocks playing outside YouTube. Install the Karaoke Practice Helper to play it in a pop-up.' : 'The ' + which + ' video could not load. Try another link.');",
+rep("toast(blockedErr ? 'The ' + which + ' video blocks playing outside YouTube. Install the Karaoke Coach Helper to play it in a pop-up.' : 'The ' + which + ' video could not load. Try another link.');",
     "if (blockedErr) { popNeed[role] = true; showPopWarn(); return; }\n  toast('The ' + which + ' video could not load. Try another link.');")
-rep("if (pop) heard('The ' + (role === 'k' ? 'karaoke' : 'original') + ' video blocks playing outside YouTube. Install the Karaoke Practice Helper to play it in a pop-up. See \"Helper setup\" in the Karaoke Practice folder.');",
+rep("if (pop) heard('The ' + (role === 'k' ? 'karaoke' : 'original') + ' video blocks playing outside YouTube. Install the Karaoke Coach Helper to play it in a pop-up. See \"Helper setup\" in the Karaoke Coach folder.');",
     "if (pop) heard('The ' + (role === 'k' ? 'karaoke' : 'original') + ' video blocks playing outside YouTube. Pick a playable version on the right.');")
 rep("embedding: ' + (extOk ? 'playing in the pop-up' : 'install the helper to play');",
     "embedding: pick a playable version';")
-rep(" · needs pop-up helper", " · blocked here", count=2)
-rep("'Needs pop-up'", "'Blocked here'")
-rep('> Needs pop-up</label>', '> Blocked here</label>')
+rep(" · opens in pop-up", " · blocked here", count=2)
+rep("'Opens in pop-up'", "'Blocked here'")
+rep('> Opens in pop-up</label>', '> Blocked here</label>')
 rep("toast('Voice commands need Chrome.');", "toast('Voice commands are not available in this browser.');")
 rep("toast('Microphone blocked. Allow it in Chrome to use voice commands.');", "toast('Microphone blocked. Allow it in Settings, then Safari, to use voice commands.');")
 rep("toast('Microphone not available. Allow it in the browser and try again.');", "toast('Microphone not available. Allow it in Settings, then Safari, and try again.');")
@@ -131,7 +132,7 @@ rep("""  const b64 = await new Promise(res => { const fr = new FileReader(); fr.
     if (!r.ok) throw new Error(await r.text());
     recBlob = null; $('recPreview').style.display = 'none'; toast('Voice note saved to your vault.'); loadNote();
   } catch (e) { toast('Voice note not saved. ' + (e.message || '')); }""",
-    """  heard('Step 1: choose Save to Files. Open your vault, then Attachments, then Karaoke Practice. Tap Save.');
+    """  heard('Step 1: choose Save to Files. Open your vault, then Attachments, then Karaoke Coach. Tap Save.');
   window.kpIpad.saveVoice(recBlob, song.path, recPrefix, () => { recBlob = null; $('recPreview').style.display = 'none'; loadNote(); });""")
 rep("heard('Voice note ready. Say \"save note\" or press Save voice note in Notes.');",
     "heard('Voice note ready. Tap Save voice note in Notes.');")
@@ -179,7 +180,7 @@ rep("""  const s = document.createElement('script'); s.src = 'https://www.youtub
   };
   $('pcBtn').onclick = () => $('listFile').click();
   const syncView = () => {
-    $('syncState').textContent = (S.pcDate ? 'PC progress from ' + S.pcDate.replace('T', ' ').slice(0, 16) + '. ' : 'No PC progress loaded yet. ') +
+    $('pcSyncState').textContent = (S.pcDate ? 'PC progress from ' + S.pcDate.replace('T', ' ').slice(0, 16) + '. ' : 'No PC progress loaded yet. ') +
       (S.vaultSaved ? 'Last saved to vault ' + S.vaultSaved + '.' : 'Not saved to vault yet.') + (S.syncDirty ? ' New practice to save.' : '');
     $('vaultBtn').classList.toggle('go', !!S.syncDirty);
   };
