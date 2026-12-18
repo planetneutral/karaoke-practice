@@ -66,6 +66,11 @@
     location.href = u;   // must run in the same tap, before any wait
   }
 
+  function practiceSig(d) {
+    const songs = (d && d.songs) || {};
+    return JSON.stringify([Object.keys(songs).sort().map(k => [k, (songs[k].runs || []).map(r => r.id), (songs[k].spots || []).map(x => [x.id, x.reps, x.status, x.a, x.b])]),
+      (d.setlists || []).map(x => [x.id, x.mod]), Object.keys(d.gone || {}).length]);
+  }
   // ---------- the stand-in server ----------
   window.fetch = function (input, init) {
     const url = typeof input === 'string' ? input : input.url;
@@ -87,7 +92,10 @@
         if (p === '/api/sync' && method === 'POST') {
           // Kept here; the "Sync to vault" tap sends it to the vault as iPad.md.
           try { localStorage.setItem('kp-out', typeof body === 'string' ? body : JSON.stringify(body)); } catch {}
-          S.syncDirty = true; saveS(); window.dispatchEvent(new Event('kp-sync-dirty'));
+          // Only real practice counts: kept runs, spots, and setlists. Opening a song does not.
+          const sig = practiceSig(body);
+          if (S.mergeQuiet) { S.mergeQuiet = false; if (!S.syncDirty) S.sentSig = sig; saveS(); }
+          if (sig !== S.sentSig) { S.syncDirty = true; saveS(); window.dispatchEvent(new Event('kp-sync-dirty')); }
           return json({ ok: true });
         }
         if (p === '/api/sync') {
@@ -164,9 +172,22 @@
       const z = n => String(n).padStart(2, '0'), n = new Date();
       const stamp = n.getFullYear() + '-' + z(n.getMonth() + 1) + '-' + z(n.getDate()) + ' ' + z(n.getHours()) + ':' + z(n.getMinutes());
       const md = '---\nupdated: ' + stamp + '\n---\nKaraoke Coach data from the iPad. Written by the app. Do not edit.\n\n```json\n' + JSON.stringify(d) + '\n```\n';
-      S.vaultSaved = stamp; saveS();
+      S.vaultSaved = stamp; S.sentSig = practiceSig(d); saveS();
       location.href = 'obsidian://new?vault=' + encodeURIComponent(S.vault) + '&file=' + encodeURIComponent(SYNC_DIR + 'iPad') +
         '&overwrite=true&silent=true&content=' + encodeURIComponent(md);
+    },
+    // Reads "Karaoke Coach for iPad" (songs + ranking + practice data), or the older single files.
+    loadAny(text) {
+      const blocks = [...text.matchAll(/```json\s*\r?\n([\s\S]*?)\r?\n```/g)].map(x => { try { return JSON.parse(x[1]); } catch { return undefined; } });
+      const songs = blocks.find(b => Array.isArray(b) && b.length && typeof b[0] === 'object');
+      const rank = blocks.find(b => Array.isArray(b) && (!b.length || typeof b[0] === 'string'));
+      const pc = blocks.find(b => b && !Array.isArray(b) && typeof b.songs === 'object');
+      const date = (text.match(/^updated:\s*(.+)$/m) || [])[1] || '';
+      const out = { songs: 0, pc: 0 };
+      if (songs) { S.list = songs; if (rank) S.ranking = rank; S.listDate = date.replace('T', ' ').slice(0, 16) || new Date().toISOString().slice(0, 10); S.noLink = false; out.songs = songs.length; }
+      if (pc) { localStorage.setItem('kp-pc', JSON.stringify(pc)); S.pcDate = date; S.mergeQuiet = true; out.pc = Object.keys(pc.songs).length; }
+      if (!songs && !pc) throw new Error('not a Karaoke Coach file');
+      saveS(); return out;
     },
     loadListFile(text) {
       const blocks = [...text.matchAll(/```json\s*\n([\s\S]*?)\n```/g)].map(x => JSON.parse(x[1]));

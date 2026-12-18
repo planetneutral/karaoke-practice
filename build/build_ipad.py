@@ -40,6 +40,9 @@ rep('html{scroll-behavior:smooth}',
     '*{-webkit-tap-highlight-color:transparent}\nbutton{touch-action:manipulation}\n'
     'body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}\n'
     'input,select,textarea{font-size:calc(20px*var(--fs))}\n'
+    '#ipadTop .banner{margin:14px 24px 0;padding:16px 20px;border:2px solid var(--warn);border-radius:14px;background:var(--panel);font-size:calc(22px*var(--fs))}\n'
+    '#ipadTop .banner p{margin:0 0 10px}#ipadTop .guide ol{margin:8px 0 0;padding-left:28px}#ipadTop .guide li{margin:0 0 18px;line-height:1.6}\n'
+    '#ipadTop .guide li.done{opacity:.75}#ipadTop input{max-width:360px;display:inline-block}\n'
     '#qsRow{flex-wrap:wrap;row-gap:6px}#qs{flex:1 1 220px;min-width:0}#qsRow a{flex-shrink:0}\n'
     '@media(max-width:1500px){header{grid-template-columns:auto minmax(0,1fr)}#hdrRight{grid-column:1/-1;justify-content:flex-start}}\n'
     '#ipad{padding:0 24px 20px;max-width:1900px;margin:auto;scroll-margin-top:100px}\n'
@@ -61,6 +64,9 @@ rep("syncInfo = j.other ? 'iPad data from ' + (j.updated || 'the vault') : 'No i
     "syncInfo = j.other ? 'PC data from ' + (j.updated || 'the vault') : 'No PC data loaded yet';")
 rep("toast('Merged practice from your iPad.')", "toast('Merged practice from your PC.')")
 
+# ---- top of page: first-run guide and banners ----
+rep('</header>', '</header>\n<div id="ipadTop"></div>')
+
 # ---- iPad setup area and voice-note dialog, above Advanced search ----
 rep('<div id="advanced">', '''<div id="ipad">
   <section>
@@ -68,18 +74,17 @@ rep('<div id="advanced">', '''<div id="ipad">
     <div id="installTip" style="display:none"><strong>Tip:</strong> tap Share, then <strong>Add to Home Screen</strong>. It then opens like an app.</div>
     <div class="grid">
       <div>
-        <strong>Song list</strong>
+        <strong>Songs and progress from the PC</strong>
         <p class="hint" id="listInfo"></p>
-        <button id="listBtn">Load song list</button>
+        <button id="listBtn" class="big">Update from PC</button>
         <input type="file" id="listFile" multiple style="display:none">
-        <p class="hint">Open your vault, then <strong>Karaoke Top-Level</strong>. Pick <strong>Karaoke Coach song list</strong>. Load it again after you add songs on the PC.</p>
+        <p class="hint">In your vault, open <strong>Karaoke Top-Level</strong>. Pick <strong>Karaoke Coach for iPad</strong>. Do this after you add songs or practice on the PC.</p>
       </div>
       <div>
-        <strong>Shared progress with the PC</strong>
+        <strong>Send this iPad's practice to the PC</strong>
         <p class="hint" id="pcSyncState"></p>
-        <div class="row"><button id="pcBtn">Load PC progress</button><button id="vaultBtn">Sync to vault</button></div>
-        <p class="hint"><strong>Load PC progress:</strong> in your vault, open <strong>Karaoke Top-Level</strong>, then <strong>Karaoke Coach data</strong>. Pick <strong>PC</strong>. You can pick it together with the song list.</p>
-        <p class="hint"><strong>Sync to vault:</strong> saves this iPad's progress for the PC. Obsidian opens for a moment.</p>
+        <button id="vaultBtn" class="big">Send to PC</button>
+        <p class="hint">Saves it in your vault. Obsidian opens for a moment, then come back here.</p>
       </div>
       <div>
         <strong>YouTube key</strong>
@@ -154,7 +159,7 @@ rep('<label><input type="checkbox" id="histTw"> Post new bests to Twitch chat</l
 
 # ---- no Streamer.bot or OBS link on iPad ----
 rep("if (!rec.k) { toast('This note has no karaoke video link yet.'); return; }",
-    "if (!rec.k) { toast('No karaoke link for this song in your saved song list. Reload the song list in iPad setup (bottom of the page).'); return; }")
+    "if (!rec.k) { window.kpIpad.S.noLink = true; window.kpIpad.saveS(); window.kpIpad.topView(); toast('This song has no karaoke link in your song list. Tap Update from PC at the top.'); return; }")
 rep('renderInbox(); sbConnect(); pollCheck();', 'renderInbox(); pollCheck();')
 
 # ---- iPad extras: setup area, install tip, "tap the video once" hint ----
@@ -168,24 +173,60 @@ rep("""  const s = document.createElement('script'); s.src = 'https://www.youtub
   $('listBtn').onclick = () => $('listFile').click();
   $('listFile').onchange = async () => {
     const fs = [...$('listFile').files]; $('listFile').value = ''; if (!fs.length) return;
-    const said = [];
+    const said = []; let ok = false;
     for (const f of fs) {
-      const text = await f.text();
       try {
-        if (K.isPcData(text)) said.push('PC progress for ' + K.loadPcData(text) + ' songs loaded.');
-        else said.push(K.loadListFile(text) + ' songs loaded.');
-      } catch { said.push('"' + f.name + '" is not the song list or PC progress.'); }
+        const r = K.loadAny(await f.text()); ok = true;
+        if (r.songs) said.push(r.songs + ' songs loaded.');
+        if (r.pc) said.push('Practice for ' + r.pc + ' songs merged.');
+      } catch { said.push('"' + f.name.replace(/\\.md$/i, '') + '" is not a Karaoke Coach file. Pick "Karaoke Coach for iPad".'); }
     }
-    toast(said.join(' ')); if (said.some(x => /loaded/.test(x))) setTimeout(() => location.reload(), 1200);
+    toast(said.join(' ')); if (ok) setTimeout(() => location.reload(), 1400);
   };
-  $('pcBtn').onclick = () => $('listFile').click();
   const syncView = () => {
     $('pcSyncState').textContent = (S.pcDate ? 'PC progress from ' + S.pcDate.replace('T', ' ').slice(0, 16) + '. ' : 'No PC progress loaded yet. ') +
       (S.vaultSaved ? 'Last saved to vault ' + S.vaultSaved + '.' : 'Not saved to vault yet.') + (S.syncDirty ? ' New practice to save.' : '');
     $('vaultBtn').classList.toggle('go', !!S.syncDirty);
   };
-  syncView(); window.addEventListener('kp-sync-dirty', syncView);
-  $('vaultBtn').onclick = () => { S.syncDirty = false; K.saveToVault(JSON.parse(syncPayload())); syncView(); };
+  const sendToPc = () => { S.syncDirty = false; S.sendLater = 0; K.saveToVault(JSON.parse(syncPayload())); syncView(); topView(); };
+  window.addEventListener('kp-sync-dirty', () => { S.sendLater = 0; syncView(); topView(); });
+  $('vaultBtn').onclick = sendToPc;
+  // ---- the top of the page: first-run guide, old song list, unsent practice ----
+  const listAge = () => { const d = new Date(String(S.listDate || '').replace(' ', 'T')); return isNaN(d) ? 0 : (Date.now() - d) / 864e5; };
+  const nice = d => { const x = new Date(String(d).replace(' ', 'T')); return isNaN(x) ? d : x.toLocaleDateString(undefined, { month: 'long', day: 'numeric' }); };
+  function topView() {
+    const box = $('ipadTop');
+    if (!S.list.length || (!S.ytKey && !S.keySkipped)) {
+      const one = !!S.list.length;
+      if (box.dataset.v === 'guide' + one) return;   // keep what is being typed
+      box.dataset.v = 'guide' + one;
+      box.innerHTML = `<section class="banner guide"><h2>Set up Karaoke Coach on this iPad</h2><ol>
+        <li class="${one ? 'done' : ''}"><strong>Get your songs from the PC.</strong> ${one ? '<span class="pill ok">Done ✓</span>' : '<button data-top="update" class="big">Update from PC</button>'}<br>In your vault, open <strong>Karaoke Top-Level</strong>, then pick <strong>Karaoke Coach for iPad</strong>.</li>
+        <li><strong>Check your vault name.</strong> It must match the name in Obsidian.<br><input id="gVault" value="${esc(S.vault)}" autocapitalize="off"> <button data-top="vault">Looks right</button></li>
+        <li><strong>Optional: add a YouTube key</strong> to search YouTube for songs not in your vault.<br><input id="gKey" type="password" placeholder="Paste your key here" autocomplete="off" autocapitalize="off" spellcheck="false"> <button data-top="key">Save key</button> <button data-top="skip">Skip for now</button></li>
+      </ol></section>`;
+      return;
+    }
+    let v = '', html = '';
+    if (S.noLink || listAge() >= 7) {
+      v = 'old'; html = `<section class="banner"><p>Your song list is from <strong>${esc(nice(S.listDate))}</strong>. Tap to get the newest one from the PC.</p><button data-top="update" class="big">Update from PC</button></section>`;
+    } else if (S.syncDirty && !S.sendLater && !playing()) {
+      v = 'send'; html = `<section class="banner"><p>You have new practice on this iPad. Send it to the PC?</p><div class="row"><button data-top="send" class="big">Send to PC</button><button data-top="later">Later</button></div></section>`;
+    }
+    if (box.dataset.v !== v) { box.dataset.v = v; box.innerHTML = html; }
+  }
+  $('ipadTop').onclick = e => {
+    const b = e.target.closest('button[data-top]'); if (!b) return;
+    const k = b.dataset.top;
+    if (k === 'update') $('listFile').click();
+    else if (k === 'send') sendToPc();
+    else if (k === 'later') { S.sendLater = 1; K.saveS(); topView(); }
+    else if (k === 'vault') { S.vault = $('gVault').value.trim() || 'ObsidiVault'; $('vaultName').value = S.vault; K.saveS(); toast('Vault name saved: ' + S.vault + '.'); }
+    else if (k === 'key') { const v = $('gKey').value.trim(); if (!v) { toast('Paste the key first, or tap Skip for now.'); return; } S.ytKey = v; K.saveS(); keyView(); toast('YouTube key saved on this iPad.'); topView(); }
+    else if (k === 'skip') { S.keySkipped = true; K.saveS(); toast('Skipped. You can add a key later in iPad setup.'); topView(); }
+  };
+  window.kpIpad.topView = topView;
+  syncView(); setTimeout(topView, 0); setInterval(topView, 5000);
   const keyView = () => { $('keySet').style.display = S.ytKey ? '' : 'none'; $('keyAsk').style.display = S.ytKey ? 'none' : ''; $('ytKey').value = ''; };
   keyView();
   $('keySave').onclick = () => { const v = $('ytKey').value.trim(); if (!v) { toast('Paste the key first.'); return; } S.ytKey = v; K.saveS(); keyView(); toast('YouTube key saved on this iPad.'); };
@@ -195,7 +236,6 @@ rep("""  const s = document.createElement('script'); s.src = 'https://www.youtub
   $('vaultName').onchange = () => { S.vault = $('vaultName').value.trim() || 'ObsidiVault'; K.saveS(); };
   const standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
   if (!standalone) $('installTip').style.display = '';
-  if (!S.list.length) setTimeout(() => { heard('Start in iPad setup at the bottom: load your song list.'); }, 1500);
   // iPad will not start a video that was never tapped. Says what to do.
   $('playBtn').addEventListener('click', () => setTimeout(() => {
     if (song && !playing() && !waiting) heard('iPad needs one tap on the video itself to start it. Tap the video once.');
