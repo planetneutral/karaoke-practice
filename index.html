@@ -43,6 +43,9 @@ header{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:18px;align
 #qsWrap{position:relative;max-width:760px;width:100%}
 #qsRow{display:flex;gap:12px;align-items:center}
 #qsRow a{white-space:nowrap;font-size:18px}
+#qsRow{flex-wrap:wrap;row-gap:6px}
+#qs{flex:1 1 220px;min-width:0}
+#qsRow a{flex-shrink:0}
 #qsPanel{position:absolute;left:0;right:0;top:calc(100% + 6px);background:var(--panel);border:2px solid var(--line);border-radius:14px;max-height:70vh;overflow:auto;display:none;box-shadow:0 12px 40px #000a}
 #qsPanel.open{display:block}
 .qsHead{padding:10px 16px;font-weight:700;color:var(--acc2);border-top:1px solid var(--line)}
@@ -131,6 +134,7 @@ html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 button{touch-action:manipulation}
 body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 input,select,textarea{font-size:20px}
+#qsRow{flex-wrap:wrap;row-gap:6px}#qs{flex:1 1 220px;min-width:0}#qsRow a{flex-shrink:0}
 #ipad{padding:0 24px 20px;max-width:1900px;margin:auto;scroll-margin-top:100px}
 #ipad .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
 #installTip{border:2px dashed var(--warn);border-radius:12px;padding:10px 14px;margin-bottom:12px}
@@ -170,6 +174,14 @@ input,select,textarea{font-size:20px}
 .runScore{font-size:64px;font-weight:700;line-height:1.1;color:var(--ok)}
 table.hist td,table.hist th{padding:8px}
 svg.spark{width:100%;height:auto;margin-top:10px;background:#0e0b13;border-radius:10px}
+#repertoire{padding:0 24px;max-width:1900px;margin:auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;scroll-margin-top:100px}
+@media(max-width:1300px){#repertoire{grid-template-columns:minmax(0,1fr)}}
+#repertoire section:last-child{grid-column:1/-1}
+.repList{list-style:none;padding:0;margin:8px 0}
+.repList li{border-top:1px solid var(--line);padding:10px 0;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center}
+#repBody details{border-top:2px solid var(--line);padding:8px 0}
+#setBar{border:3px solid var(--warn);border-radius:14px;padding:10px 16px;margin:0 0 10px}
+#setBar p{margin:6px 0}
 </style>
 </head>
 <body>
@@ -178,6 +190,7 @@ svg.spark{width:100%;height:auto;margin-top:10px;background:#0e0b13;border-radiu
   <div id="qsWrap">
     <div id="qsRow">
       <input id="qs" placeholder="Find a song: vault, then YouTube" autocomplete="off" aria-label="Find a song">
+      <a href="#repertoire">Repertoire</a>
       <a href="#advanced" id="advLink">Advanced search</a>
     </div>
     <div id="qsPanel"></div>
@@ -192,6 +205,7 @@ svg.spark{width:100%;height:auto;margin-top:10px;background:#0e0b13;border-radiu
 <div id="practice">
   <div>
     <div id="songName">Pick a song to start</div>
+    <div id="setBar" style="display:none"></div>
     <div class="stage" id="stage">
       <div><div class="vid live" id="kWrap"><div id="kPlayer"></div></div><div class="vlabel">Karaoke</div></div>
       <div><div class="vid" id="oWrap"><div id="oPlayer"></div></div><div class="vlabel">Original</div></div>
@@ -318,6 +332,27 @@ svg.spark{width:100%;height:auto;margin-top:10px;background:#0e0b13;border-radiu
   </div>
 </div>
 
+<div id="repertoire">
+  <section>
+    <h2>Today's plan</h2>
+    <p class="hint">Built from your run history. Short, and ends on a win.</p>
+    <ol id="coachList" class="repList"></ol>
+    <div class="row"><button id="coachNew">Another plan</button><button id="coachAll">Make it a setlist</button></div>
+  </section>
+  <section>
+    <h2>Setlist rehearsal</h2>
+    <p class="hint">Practice a stream night in order. Each song plays from the top at full speed. The next one starts after a 10-second break.</p>
+    <div class="row"><label class="hint">Setlist <select id="setPick"></select></label><button id="setNew">New setlist</button><button id="setDel">Delete</button></div>
+    <label class="hint" style="display:block;margin-top:10px">Name<input id="setName"></label>
+    <ol id="setItems" class="repList"></ol>
+    <div class="row"><button id="setAddCur">Add the open song</button><button class="big" id="setGo">Rehearse from the top</button></div>
+  </section>
+  <section>
+    <h2>Repertoire</h2>
+    <div id="repBody"><p class="hint">Loading your vault list…</p></div>
+  </section>
+</div>
+
 <div id="ipad">
   <section>
     <h2>iPad setup</h2>
@@ -416,6 +451,7 @@ svg.spark{width:100%;height:auto;margin-top:10px;background:#0e0b13;border-radiu
   S.vault = S.vault || 'ObsidiVault'; S.list = S.list || []; S.ranking = S.ranking || []; S.practice = S.practice || {}; S.notes = S.notes || {};
   const saveS = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { alert('This iPad is out of space for Karaoke Practice data.'); } };
   const SONGS_DIR = 'Karaoke Top-Level/Songs/';
+  const SYNC_DIR = 'Karaoke Top-Level/Karaoke Practice data/';
   const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: { 'Content-Type': 'application/json' } });
   const fail = (msg, status = 500) => new Response(msg, { status, headers: { 'Content-Type': 'text/plain' } });
   const realFetch = window.fetch.bind(window);
@@ -493,6 +529,16 @@ svg.spark{width:100%;height:auto;margin-top:10px;background:#0e0b13;border-radiu
           if (method === 'POST') return json({ ok: true });     // the page already keeps its data on this iPad
           return json(JSON.parse(localStorage.getItem('kp-data') || '{}'));
         }
+        if (p === '/api/sync' && method === 'POST') {
+          // Kept here; the "Sync to vault" tap sends it to the vault as iPad.md.
+          try { localStorage.setItem('kp-out', typeof body === 'string' ? body : JSON.stringify(body)); } catch {}
+          S.syncDirty = true; saveS(); window.dispatchEvent(new Event('kp-sync-dirty'));
+          return json({ ok: true });
+        }
+        if (p === '/api/sync') {
+          let other = null; try { other = JSON.parse(localStorage.getItem('kp-pc') || 'null'); } catch {}
+          return json({ other, updated: S.pcDate || '' });
+        }
         if (p === '/api/songs') return json(S.list);
         if (p === '/api/ranking') return json(S.ranking);
         if (p === '/api/embedstatus') return json({ running: false });
@@ -545,6 +591,25 @@ svg.spark{width:100%;height:auto;margin-top:10px;background:#0e0b13;border-radiu
         const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; a.click(); step2();
       }
     },
+    // PC.md from the vault: the PC's practice data. Kept apart; the page merges it in.
+    isPcData(text) { return /^updated:/m.test(text) && /Karaoke Practice data/i.test(text) && /"songs"\s*:\s*\{/.test(text); },
+    loadPcData(text) {
+      const m = text.match(/```json\s*\n([\s\S]*?)\n```/); const d = JSON.parse(m ? m[1] : text);
+      if (!d || typeof d.songs !== 'object' || Array.isArray(d.songs)) throw new Error('not practice data');
+      localStorage.setItem('kp-pc', JSON.stringify(d));
+      S.pcDate = (text.match(/^updated:\s*(.+)$/m) || [])[1] || ''; saveS();
+      return Object.keys(d.songs).length;
+    },
+    // Writes this iPad's practice data to the vault as iPad.md, through the Obsidian app. Must run inside a tap.
+    saveToVault(data) {
+      const d = Object.assign({}, data); delete d.inbox;
+      const z = n => String(n).padStart(2, '0'), n = new Date();
+      const stamp = n.getFullYear() + '-' + z(n.getMonth() + 1) + '-' + z(n.getDate()) + ' ' + z(n.getHours()) + ':' + z(n.getMinutes());
+      const md = '---\nupdated: ' + stamp + '\n---\nKaraoke Practice data from the iPad. Written by the app. Do not edit.\n\n```json\n' + JSON.stringify(d) + '\n```\n';
+      S.vaultSaved = stamp; saveS();
+      location.href = 'obsidian://new?vault=' + encodeURIComponent(S.vault) + '&file=' + encodeURIComponent(SYNC_DIR + 'iPad') +
+        '&overwrite=true&silent=true&content=' + encodeURIComponent(md);
+    },
     loadListFile(text) {
       const blocks = [...text.matchAll(/```json\s*\n([\s\S]*?)\n```/g)].map(x => JSON.parse(x[1]));
       const first = blocks.length ? blocks[0] : JSON.parse(text);
@@ -591,6 +656,8 @@ async function loadData() {
 }
 let saveT;
 function save() {
+  try { stampOpenSong(); } catch {}
+  try { pushSync(); } catch {}
   clearTimeout(saveT);
   saveT = setTimeout(async () => {
     const body = JSON.stringify(data, null, 1);
@@ -990,8 +1057,8 @@ $('spots').onclick = e => {
   else if (act === 'b-') s.b = Math.max(s.a + 0.5, +(s.b - 0.5).toFixed(1));
   else if (act === 'b+') s.b = +(s.b + 0.5).toFixed(1);
   else if (act === 'del') {
-    const i = song.spots.indexOf(s); song.spots.splice(i, 1); if (loopId === id) loopId = null;
-    toast('Deleted "' + s.name + '".', () => { song.spots.splice(i, 0, s); save(); renderSpots(); });
+    const i = song.spots.indexOf(s), sk = song.key; song.spots.splice(i, 1); markGone(sk, 'spot', s.id); if (loopId === id) loopId = null;
+    toast('Deleted "' + s.name + '".', () => { unGone(sk, 'spot', s.id); song.spots.splice(i, 0, s); save(); renderSpots(); });
   }
   save(); renderSpots();
 };
@@ -1117,7 +1184,7 @@ $('advLink').onclick = () => { if ($('qs').value.trim()) { $('fText').value = $(
 function openVault(v) {
   const key = 'vault:' + v.path;
   const rec = data.songs[key] || (data.songs[key] = { key, path: v.path, title: v.title, offset: 0, spots: [], rate: 1 });
-  rec.artist = v.artist; rec.creator = v.creator; rec.k = rec.kChosen || ytId(v.video) || rec.k; rec.o = rec.oChosen || rec.o || ytId(v.audio);
+  rec.title = v.title || rec.title; rec.artist = v.artist; rec.creator = v.creator; rec.k = rec.kChosen || ytId(v.video) || rec.k; rec.o = rec.oChosen || rec.o || ytId(v.audio);
   if (!rec.k) { toast('No karaoke link for this song in your saved song list. Reload the song list in iPad setup (bottom of the page).'); return; }
   openSong(rec);
 }
@@ -1259,7 +1326,9 @@ function renderAdv() {
     <td class="num">${r.spots || ''}</td><td class="num">${r.open || ''}</td><td class="num">${r.reps || ''}</td>
     <td>${r.used ? new Date(r.used).toLocaleDateString() : ''}</td><td class="num">${r.best >= 0 ? r.best : ''}</td><td class="num">${r.last >= 0 ? r.last + (r.lastRate < 0.999 ? ' <span class="hint">at ' + Math.round(r.lastRate * 100) + '%</span>' : '') : ''}</td><td>${esc(r.plays)}</td></tr>`).join('');
   advRows = rows;
+  clearTimeout(repT); repT = setTimeout(() => { try { renderRep(); } catch (e) { console.error(e); } }, 300);
 }
+let repT;
 ['fText', 'fArtist', 'fStatus', 'fChannel', 'fWhen', 'fSort', 'fDir', 'fHasSpots', 'fOpen', 'fNotes', 'fOrig', 'fOutside', 'fBlocked'].forEach(id => $(id).addEventListener(id === 'fText' ? 'input' : 'change', renderAdv));
 $('fClear').onclick = () => { ['fText', 'fArtist', 'fStatus', 'fChannel', 'fWhen'].forEach(id => $(id).value = ''); ['fHasSpots', 'fOpen', 'fNotes', 'fOrig', 'fOutside', 'fBlocked'].forEach(id => $(id).checked = false); renderAdv(); };
 $('advHead').onclick = e => {
@@ -2049,6 +2118,7 @@ function finishRun() {
   s.runs.push(rec); save();
   runResult = { rec, s, praise: praiseFor(rec, before), noted: false };
   renderRunCard(); renderHistory(); renderAdv();
+  if (reh) rehSongDone(rec);
   if (runResult.praise.best && cfg().twitchBest && sbOk) sbSay('New personal best on ' + s.title + ': ' + rec.score + ' at ' + speedTxt(rec.rate).toLowerCase() + '!');
 }
 
@@ -2100,7 +2170,7 @@ async function noteRun() {
 $('runBox').onclick = e => {
   const id = e.target.closest('button')?.id; if (!runResult) return;
   const { rec, s } = runResult;
-  if (id === 'runDrop') { s.runs = s.runs.filter(x => x !== rec); save(); runResult = null; renderRunCard(); renderHistory(); renderAdv(); toast('Not kept. It is out of your history.'); }
+  if (id === 'runDrop') { markGone(s.key, 'run', rec.id); s.runs = s.runs.filter(x => x !== rec); save(); runResult = null; renderRunCard(); renderHistory(); renderAdv(); toast('Not kept. It is out of your history.'); }
   else if (id === 'runClose') { noteRun(); runResult = null; renderRunCard(); }
   else if (id === 'runSpots') {
     const T = timedLines(), byI = {}; T.forEach(l => byI[l.i] = l);
@@ -2135,9 +2205,9 @@ function sparkline(R2) {
 $('histBody').onclick = e => {
   const b = e.target.closest('[data-del]'); if (!b || !song) return;
   const id = +b.dataset.del, i = song.runs.findIndex(r => r.id === id); if (i < 0) return;
-  const [gone] = song.runs.splice(i, 1); const s = song;
+  const [gone] = song.runs.splice(i, 1); const s = song; markGone(s.key, 'run', gone.id);
   save(); renderHistory(); renderAdv();
-  toast('Run deleted.', () => { s.runs.splice(i, 0, gone); save(); renderHistory(); renderAdv(); });
+  toast('Run deleted.', () => { unGone(s.key, 'run', gone.id); s.runs.splice(i, 0, gone); save(); renderHistory(); renderAdv(); });
 };
 $('histMic').onchange = async e => {
   if (e.target.checked) { if (!(await micOn())) { e.target.checked = false; return; } }
@@ -2151,10 +2221,274 @@ $('histTw').onchange = e => { cfg().twitchBest = e.target.checked; save(); };
 ['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, () => { if (mic?.ctx?.state === 'suspended') mic.ctx.resume(); }));
 async function restoreMicScore() { if (cfg().micScore) await micOn(); }
 
+// ---------- repertoire, session coach and setlist rehearsal ----------
+const DAY = 864e5;
+const READY_BEST = 85, READY_TWO = 80, FADE_DAYS = 30, FADE_DROP = 15;
+const isKPG = s => /kpg|proving/i.test(s || ''), isActive = s => /active/i.test(s || '');
+function songInfo(v) {
+  const d = data.songs['vault:' + v.path];
+  const runs = [...(d?.runs || [])].sort((a, b) => a.id - b.id);
+  const full = runs.filter(r => r.rate >= 0.999);
+  const best = full.reduce((m, r) => Math.max(m, r.score), -1);
+  const last = runs[runs.length - 1];
+  const lastAct = Math.max(d?.used || 0, last?.id || 0);
+  const open = (d?.spots || []).filter(s => s.status !== 'Mastered').length;
+  const lastTwo = full.slice(-2);
+  const ready = isKPG(v.status) && (best >= READY_BEST || (lastTwo.length === 2 && lastTwo.every(r => r.score >= READY_TWO)));
+  const days = lastAct ? Math.floor((Date.now() - lastAct) / DAY) : null;
+  const dropped = full.length >= 2 && full[full.length - 1].score <= best - FADE_DROP;
+  const fading = isActive(v.status) && !!lastAct && (days > FADE_DAYS || dropped);
+  return { v, d, runs, full, best, last, lastAct, days, open, ready, fading, dropped, has: !!lastAct || runs.length > 0 };
+}
+function repGroups() {
+  const all = vaultSongs.map(songInfo);
+  const g = {
+    ready: all.filter(x => x.ready).sort((a, b) => b.best - a.best),
+    fading: all.filter(x => x.fading).sort((a, b) => (b.days || 0) - (a.days || 0)),
+    working: all.filter(x => isKPG(x.v.status) && x.has && !x.ready).sort((a, b) => b.lastAct - a.lastAct),
+    strong: all.filter(x => isActive(x.v.status) && x.has && !x.fading).sort((a, b) => b.best - a.best),
+    fresh: all.filter(x => isKPG(x.v.status) && !x.has).sort((a, b) => a.v.title.localeCompare(b.v.title)),
+  };
+  g.untouched = all.filter(x => isActive(x.v.status) && !x.has).length;
+  return g;
+}
+const REP = [
+  ['ready', 'Ready to activate', 'KPG songs with a full-speed run of ' + READY_BEST + '+, or two in a row of ' + READY_TWO + '+.'],
+  ['fading', 'Fading', 'Active songs not sung here in ' + FADE_DAYS + '+ days, or ' + FADE_DROP + '+ below their best.'],
+  ['working', 'Working on', 'KPG songs you have started here.'],
+  ['strong', 'Holding strong', 'Active songs sung here recently.'],
+  ['fresh', 'Not started yet (KPG)', 'KPG songs with no practice here yet.'],
+];
+let repOpen = { ready: true, fading: true, working: true, strong: false, fresh: false };
+function repRow(x, kind) {
+  const meta = [x.v.artist, x.best >= 0 ? 'best ' + x.best : '', x.last ? 'last ' + x.last.score + (x.last.rate < 0.999 ? ' at ' + Math.round(x.last.rate * 100) + '%' : '') : '',
+    x.days != null ? (x.days === 0 ? 'today' : x.days === 1 ? 'yesterday' : x.days + ' days ago') : '', x.open ? x.open + ' spots open' : '', x.dropped && kind === 'fading' ? 'below your best' : ''].filter(Boolean).join(' · ');
+  return `<li><div><strong>${esc(x.v.title)}</strong><div class="hint">${esc(meta)}</div></div><div class="row small">
+    <button data-open="${esc(x.v.path)}">Open</button><button data-addset="${esc(x.v.path)}">+ Setlist</button>
+    ${kind === 'ready' ? `<button data-act="${esc(x.v.title)}">Copy "activate:"</button>` : ''}</div></li>`;
+}
+function renderRep() {
+  if (!$('repBody')) return;
+  const g = repGroups();
+  $('repBody').innerHTML = REP.map(([k, name, rule]) => {
+    const list = g[k], shown = k === 'fresh' ? list.slice(0, 60) : list;
+    return `<details data-g="${k}" ${repOpen[k] ? 'open' : ''}><summary>${esc(name)} <span class="pill">${list.length}</span></summary><p class="hint">${esc(rule)}</p>
+      ${list.length ? `<ul class="repList">${shown.map(x => repRow(x, k)).join('')}</ul>${list.length > shown.length ? '<p class="hint">Showing the first ' + shown.length + '. Use Advanced search for the rest.</p>' : ''}` : '<p class="hint">None right now.</p>'}</details>`;
+  }).join('') + `<p class="hint">${g.untouched} Active songs have no practice here yet. They are not counted as fading.</p>`;
+  renderCoach(g); renderSetlist();
+}
+function openByKey(key) {
+  if (key.startsWith('vault:')) { const v = vaultSongs.find(s => s.path === key.slice(6)); if (v) { openVault(v); return true; } }
+  else if (data.songs[key]) { openSong(data.songs[key]); return true; }
+  toast('That song is not in your vault list any more.'); return false;
+}
+async function copyText(t) { try { await navigator.clipboard.writeText(t); toast('Copied: ' + t + '. Paste it to Claude.'); } catch { toast('Copy this to Claude: ' + t); } }
+$('repBody').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.open) openByKey('vault:' + b.dataset.open);
+  else if (b.dataset.addset) addToSet('vault:' + b.dataset.addset);
+  else if (b.dataset.act) copyText('activate: ' + b.dataset.act);
+};
+$('repBody').addEventListener('toggle', e => { const d = e.target.closest('details'); if (d) repOpen[d.dataset.g] = d.open; }, true);
+
+// ----- session coach: a short plan for today, built from your history -----
+let coachSeed = 0;
+function pickN(list, n, seed) { const a = [...list]; for (let i = 0; i < seed % Math.max(1, a.length); i++) a.push(a.shift()); return a.slice(0, n); }
+function renderCoach(g) {
+  g = g || repGroups();
+  const steps = [];
+  const warm = pickN([...g.strong, ...g.ready].filter(x => x.best >= 0).sort((a, b) => b.best - a.best), 1, coachSeed)[0];
+  if (warm) steps.push({ x: warm, what: 'Warm up', why: 'A song you sing well. Your best is ' + warm.best + '.', how: 'run' });
+  const pol = pickN([...g.working].filter(x => x.open > 0 || x.best < READY_BEST).sort((a, b) => b.open - a.open || b.lastAct - a.lastAct), 1, coachSeed)[0];
+  if (pol) steps.push({ x: pol, what: 'Polish', why: pol.open ? pol.open + ' spots to polish. Guided practice takes them slow, then up to speed.' : 'Guided practice to lift your best' + (pol.best >= 0 ? ' of ' + pol.best : '') + '.', how: 'guide' });
+  pickN(g.fading, 2, coachSeed).forEach(x => steps.push({ x, what: 'Refresh', why: x.dropped ? 'A bit below your best of ' + x.best + '. One full run brings it back.' : 'Last sung here ' + x.days + ' days ago. One full run keeps it fresh.', how: 'run' }));
+  const push = pickN(g.ready, 1, coachSeed)[0];
+  if (push) steps.push({ x: push, what: 'Activate', why: 'Ready: best ' + push.best + '. Sing it once at full speed, then activate it.', how: 'activate' });
+  if (steps.length < 3) pickN(g.fresh, 3 - steps.length, coachSeed + Math.floor(Date.now() / DAY)).forEach(x => steps.push({ x, what: 'Start', why: 'A KPG song with no practice yet. Try a full run at 85% to get a first score.', how: 'run' }));
+  $('coachList').innerHTML = steps.length ? steps.map((s, i) => `<li><div><span class="pill ok">${i + 1}. ${esc(s.what)}</span> <strong>${esc(s.x.v.title)}</strong><div class="hint">${esc(s.why)}</div></div>
+    <div class="row small"><button data-cgo="${esc(s.x.v.path)}" data-how="${s.how}">${s.how === 'guide' ? 'Open + guided practice' : 'Open'}</button>${s.how === 'activate' ? `<button data-act="${esc(s.x.v.title)}">Copy "activate:"</button>` : ''}<button data-addset="${esc(s.x.v.path)}">+ Setlist</button></div></li>`).join('')
+    : '<li class="hint">Your vault list is still loading.</li>';
+  $('coachAll').style.display = steps.length > 1 ? '' : 'none';
+  coachSteps = steps;
+}
+let coachSteps = [];
+$('coachList').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.act) { copyText('activate: ' + b.dataset.act); return; }
+  if (b.dataset.addset) { addToSet('vault:' + b.dataset.addset); return; }
+  if (b.dataset.cgo && openByKey('vault:' + b.dataset.cgo) && b.dataset.how === 'guide') setTimeout(() => { if (!G) startGuide(); }, 600);
+};
+$('coachNew').onclick = () => { coachSeed++; renderCoach(); };
+$('coachAll').onclick = () => {
+  const name = "Today's plan " + today();
+  const set = { id: Date.now(), name, items: [...new Set(coachSteps.map(s => 'vault:' + s.x.v.path))] };
+  sets().push(set); data.curSet = set.id; setSave(set); renderSetlist(); toast('Made the setlist "' + name + '".');
+};
+
+// ----- setlists and rehearsal -----
+const sets = () => (data.setlists = data.setlists || []);
+function setSave(s) { if (s) s.mod = Date.now(); save(); }
+const curSet = () => sets().find(s => s.id === data.curSet) || null;
+function keyTitle(k) { if (k.startsWith('vault:')) { const v = vaultSongs.find(s => s.path === k.slice(6)); return v ? v.title : k.slice(6).split('/').pop().replace(/\.md$/, ''); } return data.songs[k]?.title || k; }
+function addToSet(key) {
+  let s = curSet();
+  if (!s) { s = { id: Date.now(), name: 'Setlist ' + (sets().length + 1), items: [] }; sets().push(s); data.curSet = s.id; }
+  if (s.items.includes(key)) { toast('Already in "' + s.name + '".'); return; }
+  s.items.push(key); setSave(s); renderSetlist(); toast('Added to "' + s.name + '" (' + s.items.length + ' songs).');
+}
+function renderSetlist() {
+  const s = curSet();
+  $('setPick').innerHTML = sets().map(x => `<option value="${x.id}" ${s && x.id === s.id ? 'selected' : ''}>${esc(x.name)} (${x.items.length})</option>`).join('') || '<option value="">No setlists yet</option>';
+  $('setName').value = s ? s.name : '';
+  $('setName').disabled = $('setDel').disabled = $('setGo').disabled = !s;
+  $('setItems').innerHTML = s && s.items.length ? s.items.map((k, i) => `<li><span><strong>${i + 1}.</strong> ${esc(keyTitle(k))}</span><span class="row small"><button data-mv="${i}" data-d="-1" aria-label="Move up" ${i ? '' : 'disabled'}>Up</button><button data-mv="${i}" data-d="1" aria-label="Move down" ${i < s.items.length - 1 ? '' : 'disabled'}>Down</button><button data-rm="${i}">Remove</button></span></li>`).join('')
+    : '<li class="hint">Add songs with "+ Setlist", or add the song that is open now.</li>';
+  $('setGo').disabled = !s || !s.items.length;
+}
+$('setPick').onchange = () => { data.curSet = +$('setPick').value || null; save(); renderSetlist(); };
+$('setNew').onclick = () => { const s = { id: Date.now(), name: 'Setlist ' + (sets().length + 1), items: [] }; sets().push(s); data.curSet = s.id; setSave(s); renderSetlist(); $('setName').focus(); };
+$('setName').onchange = () => { const s = curSet(); if (s) { s.name = $('setName').value.trim() || s.name; setSave(s); renderSetlist(); } };
+$('setDel').onclick = () => { const s = curSet(); if (!s) return; const i = sets().indexOf(s); sets().splice(i, 1); (data.gone = data.gone || {})['set|' + s.id] = Date.now(); data.curSet = sets()[0]?.id || null; save(); renderSetlist(); toast('Deleted "' + s.name + '".', () => { delete data.gone['set|' + s.id]; sets().splice(i, 0, s); data.curSet = s.id; setSave(s); renderSetlist(); }); };
+$('setAddCur').onclick = () => { if (!song) { toast('Open a song first.'); return; } addToSet(song.key); };
+$('setItems').onclick = e => {
+  const b = e.target.closest('button'), s = curSet(); if (!b || !s) return;
+  if (b.dataset.rm != null) { const i = +b.dataset.rm, [k] = s.items.splice(i, 1); toast('Removed ' + keyTitle(k) + '.', () => { s.items.splice(i, 0, k); setSave(s); renderSetlist(); }); }
+  else if (b.dataset.mv != null) { const i = +b.dataset.mv, j = i + +b.dataset.d; [s.items[i], s.items[j]] = [s.items[j], s.items[i]]; }
+  setSave(s); renderSetlist();
+};
+
+// Rehearsal: each song from the top, at full speed. When a song ends, the next one starts after a short break.
+let reh = null;
+const BREAK = 10;
+$('setGo').onclick = () => { const s = curSet(); if (!s || !s.items.length) return; reh = { set: s, i: 0, results: [], started: Date.now() }; rehStart(); };
+function rehStart() {
+  clearInterval(reh.cd); reh.waiting = false; reh.endSeen = false;
+  const k = reh.set.items[reh.i];
+  if (!openByKey(k)) { reh.results.push({ title: keyTitle(k), skipped: true }); rehNext(); return; }
+  reh.song = song; setRate(1); renderReh();
+  let tries = 0;
+  const go = setInterval(() => {
+    tries++;
+    if (!reh || reh.song !== song) { clearInterval(go); return; }
+    if (kReady && kp && (kp.getDuration?.() > 0 || tries > 30)) {
+      clearInterval(go);
+      const L = timedLines(); seekK(L.length ? Math.max(0, L[0].s - 5) : 0); setRate(1); play();
+      heard('Setlist: song ' + (reh.i + 1) + ' of ' + reh.set.items.length + '. Sing it through.');
+    }
+  }, 500);
+}
+function rehSongDone(rec) {
+  if (!reh || reh.waiting || reh.song !== song) return;
+  reh.results.push({ title: song.title, score: rec ? rec.score : null, rate: rec ? rec.rate : rate, good: rec?.good, total: rec?.total });
+  reh.waiting = true;
+  if (reh.i >= reh.set.items.length - 1) { rehFinish(); return; }
+  let n = BREAK; reh.count = n; renderReh();
+  reh.cd = setInterval(() => { if (!reh) return; if (reh.paused) return; n--; reh.count = n; renderReh(); if (n <= 0) rehNext(); }, 1000);
+}
+function rehNext() { clearInterval(reh.cd); reh.i++; reh.paused = false; if (reh.i < reh.set.items.length) rehStart(); else rehFinish(); }
+function rehFinish() {
+  clearInterval(reh.cd); pause();
+  const R2 = reh.results.filter(r => r.score != null);
+  const avg = R2.length ? Math.round(R2.reduce((a, r) => a + r.score, 0) / R2.length) : null;
+  const top = R2.reduce((m, r) => !m || r.score > m.score ? r : m, null);
+  reh.summary = { songs: reh.results.length, scored: R2.length, avg, top, mins: Math.round((Date.now() - reh.started) / 60000) };
+  reh.done = true; renderReh();
+}
+// Ends of songs: a scored run, or the video ending without a full run.
+setInterval(() => { if (reh && !reh.waiting && !reh.done && reh.song === song && kp?.getPlayerState?.() === 0 && !reh.endSeen) { reh.endSeen = true; setTimeout(() => rehSongDone(null), 300); } }, 500);
+function renderReh() {
+  const bar = $('setBar');
+  if (!reh) { bar.style.display = 'none'; return; }
+  bar.style.display = '';
+  const n = reh.set.items.length;
+  if (reh.done) {
+    const s = reh.summary;
+    bar.innerHTML = `<div class="row" style="justify-content:space-between"><strong>Setlist done: ${esc(reh.set.name)}</strong><button id="rehClose" class="small">Close</button></div>
+      <p class="gOk">${s.songs} songs in ${s.mins} minutes.${s.avg != null ? ' Average score ' + s.avg + '.' : ''}${s.top ? ' Strongest: ' + esc(s.top.title) + ' (' + s.top.score + ').' : ''}</p>
+      <ol>${reh.results.map(r => `<li>${esc(r.title)}: ${r.skipped ? 'skipped' : r.score != null ? '<strong>' + r.score + '</strong> at ' + Math.round(r.rate * 100) + '%' : 'sung, not a full run'}</li>`).join('')}</ol>`;
+    return;
+  }
+  const next = reh.i < n - 1 ? keyTitle(reh.set.items[reh.i + 1]) : '';
+  bar.innerHTML = `<div class="row" style="justify-content:space-between"><strong>${esc(reh.set.name)}: song ${reh.i + 1} of ${n}</strong>
+    <span class="row small">${reh.waiting ? `<button id="rehPause">${reh.paused ? 'Resume' : 'Hold'}</button>` : ''}${next ? '<button id="rehSkip">Next song</button>' : ''}<button id="rehStop">Stop setlist</button></span></div>
+    ${reh.waiting ? `<p class="gSay">Next: ${esc(next)} in ${reh.count} s${reh.paused ? ' (held)' : ''}</p>` : next ? `<p class="hint">Next up: ${esc(next)}</p>` : '<p class="hint">Last song.</p>'}`;
+}
+$('setBar').onclick = e => {
+  const id = e.target.closest('button')?.id; if (!reh) return;
+  if (id === 'rehStop') { clearInterval(reh.cd); pause(); reh.results.length ? rehFinish() : (reh = null, renderReh()); }
+  else if (id === 'rehSkip') { if (!reh.waiting) reh.results.push({ title: song?.title || '', score: null, rate }); rehNext(); }
+  else if (id === 'rehPause') { reh.paused = !reh.paused; renderReh(); }
+  else if (id === 'rehClose') { reh = null; renderReh(); }
+};
+
+// ---------- shared progress with the iPad app (through the vault) ----------
+// Each app writes its own data file in the vault and merges the other's. Same rules on both:
+// runs and spots join by id (newer spot change wins), deletions are remembered in data.gone,
+// other song fields come from whichever copy changed last (song.mod).
+const SYNC_SKIP = ['inbox', 'settings', 'curSet'];
+const SONG_FIELDS = ['title', 'artist', 'creator', 'path', 'k', 'o', 'kChosen', 'oChosen', 'offset', 'synced', 'rate', 'lrc', 'pages', 'pageMode', 'guided'];
+const goneMap = () => (data.gone = data.gone || {});
+function markGone(songKey, kind, id) { goneMap()[songKey + '|' + kind + '|' + id] = Date.now(); }
+function unGone(songKey, kind, id) { delete goneMap()[songKey + '|' + kind + '|' + id]; }
+let spotSig = {};
+function stampOpenSong() {
+  if (!song) return;
+  song.mod = Date.now();
+  (song.spots || []).forEach(s => { const { t, ...rest } = s; const sig = JSON.stringify(rest); const k = song.key + '|' + s.id; if (spotSig[k] !== sig) { if (spotSig[k] !== undefined || !s.t) s.t = Date.now(); spotSig[k] = sig; } });
+}
+function mergeData(local, remote) {
+  if (!remote || typeof remote !== 'object') return false;
+  const before = JSON.stringify([local.songs, local.setlists, local.rankReview, local.gone]);
+  const gone = local.gone = local.gone || {};
+  Object.entries(remote.gone || {}).forEach(([k, v]) => { if (!(gone[k] >= v)) gone[k] = v; });
+  local.songs = local.songs || {};
+  Object.entries(remote.songs || {}).forEach(([key, R]) => {
+    const L = local.songs[key];
+    if (!L) { local.songs[key] = JSON.parse(JSON.stringify(R)); return; }
+    const newer = (R.mod || 0) > (L.mod || 0);
+    if (newer) SONG_FIELDS.forEach(f => { if (R[f] !== undefined) L[f] = R[f]; });
+    L.used = Math.max(L.used || 0, R.used || 0) || L.used;
+    const runs = new Map((L.runs || []).map(r => [r.id, r]));
+    (R.runs || []).forEach(r => { if (!runs.has(r.id)) runs.set(r.id, r); });
+    L.runs = [...runs.values()].sort((a, b) => a.id - b.id);
+    const spots = new Map((L.spots || []).map(s => [s.id, s]));
+    (R.spots || []).forEach(s => { const m = spots.get(s.id); if (!m || (s.t || 0) > (m.t || 0)) spots.set(s.id, s); });
+    L.spots = [...spots.values()];
+    L.mod = Math.max(L.mod || 0, R.mod || 0);
+  });
+  // Deletions from either side.
+  Object.entries(local.songs).forEach(([key, S]) => {
+    if (S.runs) S.runs = S.runs.filter(r => !gone[key + '|run|' + r.id]);
+    if (S.spots) S.spots = S.spots.filter(s => !gone[key + '|spot|' + s.id]);
+  });
+  const sl = new Map((local.setlists || []).map(s => [s.id, s]));
+  (remote.setlists || []).forEach(s => { const m = sl.get(s.id); if (!m || (s.mod || 0) > (m.mod || 0)) sl.set(s.id, s); });
+  local.setlists = [...sl.values()].filter(s => !gone['set|' + s.id]).sort((a, b) => a.id - b.id);
+  if (remote.rankReview && (!local.rankReview || remote.rankReview.date > local.rankReview.date)) local.rankReview = remote.rankReview;
+  return JSON.stringify([local.songs, local.setlists, local.rankReview, local.gone]) !== before;
+}
+function syncPayload() { const o = {}; Object.keys(data).forEach(k => { if (!SYNC_SKIP.includes(k)) o[k] = data[k]; }); return JSON.stringify(o); }
+let syncT, lastSyncPull = 0, syncInfo = '';
+function pushSync() { clearTimeout(syncT); syncT = setTimeout(() => fetch('/api/sync', { method: 'POST', body: syncPayload() }).catch(() => {}), 4000); }
+async function pullSync(quiet) {
+  lastSyncPull = Date.now();
+  try {
+    const r = await fetch('/api/sync'); if (!r.ok) return;
+    const j = await r.json();
+    syncInfo = j.other ? 'iPad data from ' + (j.updated || 'the vault') : 'No iPad data in the vault yet';
+    if (j.other && mergeData(data, j.other)) {
+      if (song) song = data.songs[song.key] || song;
+      save(); renderSpots(); renderHistory(); renderAdv(); renderSetlist();
+      if (!quiet) toast('Merged practice from your iPad.');
+    }
+  } catch {}
+}
+addEventListener('focus', () => { if (Date.now() - lastSyncPull > 20000) pullSync(false); });
+
 // ---------- start ----------
 renderSpeeds(); layout(); sbShow(); renderSpots(); renderTiming(); renderVoice(); renderGuide();
 (async () => {
-  await loadData(); renderHistory(); restoreMicScore(); await loadVault(false); await loadRanking(); renderRank(); renderInbox(); pollCheck();
+  await loadData(); await pullSync(true); renderHistory(); restoreMicScore(); await loadVault(false); await loadRanking(); renderRank(); renderInbox(); pollCheck();
   const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; document.body.appendChild(s);
 })();
 {

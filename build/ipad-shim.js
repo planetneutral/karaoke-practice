@@ -6,6 +6,7 @@
   S.vault = S.vault || 'ObsidiVault'; S.list = S.list || []; S.ranking = S.ranking || []; S.practice = S.practice || {}; S.notes = S.notes || {};
   const saveS = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { alert('This iPad is out of space for Karaoke Practice data.'); } };
   const SONGS_DIR = 'Karaoke Top-Level/Songs/';
+  const SYNC_DIR = 'Karaoke Top-Level/Karaoke Practice data/';
   const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: { 'Content-Type': 'application/json' } });
   const fail = (msg, status = 500) => new Response(msg, { status, headers: { 'Content-Type': 'text/plain' } });
   const realFetch = window.fetch.bind(window);
@@ -83,6 +84,16 @@
           if (method === 'POST') return json({ ok: true });     // the page already keeps its data on this iPad
           return json(JSON.parse(localStorage.getItem('kp-data') || '{}'));
         }
+        if (p === '/api/sync' && method === 'POST') {
+          // Kept here; the "Sync to vault" tap sends it to the vault as iPad.md.
+          try { localStorage.setItem('kp-out', typeof body === 'string' ? body : JSON.stringify(body)); } catch {}
+          S.syncDirty = true; saveS(); window.dispatchEvent(new Event('kp-sync-dirty'));
+          return json({ ok: true });
+        }
+        if (p === '/api/sync') {
+          let other = null; try { other = JSON.parse(localStorage.getItem('kp-pc') || 'null'); } catch {}
+          return json({ other, updated: S.pcDate || '' });
+        }
         if (p === '/api/songs') return json(S.list);
         if (p === '/api/ranking') return json(S.ranking);
         if (p === '/api/embedstatus') return json({ running: false });
@@ -134,6 +145,25 @@
       } else {
         const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; a.click(); step2();
       }
+    },
+    // PC.md from the vault: the PC's practice data. Kept apart; the page merges it in.
+    isPcData(text) { return /^updated:/m.test(text) && /Karaoke Practice data/i.test(text) && /"songs"\s*:\s*\{/.test(text); },
+    loadPcData(text) {
+      const m = text.match(/```json\s*\n([\s\S]*?)\n```/); const d = JSON.parse(m ? m[1] : text);
+      if (!d || typeof d.songs !== 'object' || Array.isArray(d.songs)) throw new Error('not practice data');
+      localStorage.setItem('kp-pc', JSON.stringify(d));
+      S.pcDate = (text.match(/^updated:\s*(.+)$/m) || [])[1] || ''; saveS();
+      return Object.keys(d.songs).length;
+    },
+    // Writes this iPad's practice data to the vault as iPad.md, through the Obsidian app. Must run inside a tap.
+    saveToVault(data) {
+      const d = Object.assign({}, data); delete d.inbox;
+      const z = n => String(n).padStart(2, '0'), n = new Date();
+      const stamp = n.getFullYear() + '-' + z(n.getMonth() + 1) + '-' + z(n.getDate()) + ' ' + z(n.getHours()) + ':' + z(n.getMinutes());
+      const md = '---\nupdated: ' + stamp + '\n---\nKaraoke Practice data from the iPad. Written by the app. Do not edit.\n\n```json\n' + JSON.stringify(d) + '\n```\n';
+      S.vaultSaved = stamp; saveS();
+      location.href = 'obsidian://new?vault=' + encodeURIComponent(S.vault) + '&file=' + encodeURIComponent(SYNC_DIR + 'iPad') +
+        '&overwrite=true&silent=true&content=' + encodeURIComponent(md);
     },
     loadListFile(text) {
       const blocks = [...text.matchAll(/```json\s*\n([\s\S]*?)\n```/g)].map(x => JSON.parse(x[1]));

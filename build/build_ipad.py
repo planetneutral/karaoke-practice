@@ -40,6 +40,7 @@ rep('html{scroll-behavior:smooth}',
     '*{-webkit-tap-highlight-color:transparent}\nbutton{touch-action:manipulation}\n'
     'body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}\n'
     'input,select,textarea{font-size:20px}\n'
+    '#qsRow{flex-wrap:wrap;row-gap:6px}#qs{flex:1 1 220px;min-width:0}#qsRow a{flex-shrink:0}\n'
     '#ipad{padding:0 24px 20px;max-width:1900px;margin:auto;scroll-margin-top:100px}\n'
     '#ipad .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}\n'
     '#installTip{border:2px dashed var(--warn);border-radius:12px;padding:10px 14px;margin-bottom:12px}\n'
