@@ -43,6 +43,7 @@ rep('html{scroll-behavior:smooth}',
     '#ipadTop .banner{margin:14px 24px 0;padding:16px 20px;border:2px solid var(--warn);border-radius:14px;background:var(--panel);font-size:calc(22px*var(--fs))}\n'
     '#ipadTop .banner p{margin:0 0 10px}#ipadTop .guide ol{margin:8px 0 0;padding-left:28px}#ipadTop .guide li{margin:0 0 18px;line-height:1.6}\n'
     '#ipadTop .guide li.done{opacity:.75}#ipadTop input{max-width:360px;display:inline-block}\n'
+    'body:not(.home) #ipad,body:not(.home) #ipadTop .guide{display:none}\n'
     '#qsRow{flex-wrap:wrap;row-gap:6px}#qs{flex:1 1 220px;min-width:0}#qsRow a{flex-shrink:0}\n'
     '@media(max-width:1500px){header{grid-template-columns:auto minmax(0,1fr)}#hdrRight{grid-column:1/-1;justify-content:flex-start}}\n'
     '#ipad{padding:0 24px 20px;max-width:1900px;margin:auto;scroll-margin-top:100px}\n'
@@ -55,7 +56,13 @@ rep('html{scroll-behavior:smooth}',
 
 # ---- header: Setup instead of the Streamer.bot light ----
 rep('<span id="sbState" class="pill" title="Streamer.bot link">Streamer.bot: not connected</span>',
-    '<span id="sbState" style="display:none"></span><a href="#ipad" id="setupLink" class="pill go">iPad setup</a>')
+    '<span id="sbState" style="display:none"></span>')
+rep('    <button id="cmdBtn">Voice and key commands</button>\n  </div>',
+    '    <button id="cmdBtn">Voice and key commands</button>\n    <a href="#ipad" id="setupLink" class="pill go">iPad setup</a>\n  </div>')
+# ---- PC-only parts of Home and the song tabs ----
+rep('<button role="tab" data-tab="stream">', '<button role="tab" data-tab="stream" style="display:none">')
+rep('<button id="hStop">Stop Karaoke Coach</button>', '<button id="hStop" style="display:none">Stop Karaoke Coach</button>')
+rep("toast('Karaoke Coach stopped. Double-click Start Karaoke Coach to restart.')", "toast('Could not save on this iPad. Close and reopen the app.')")
 
 # ---- Chat notes are a PC stream feature ----
 rep('    <section>\n      <h2>Chat notes', '    <section style="display:none">\n      <h2>Chat notes')
@@ -226,6 +233,8 @@ rep("""  const s = document.createElement('script'); s.src = 'https://www.youtub
     else if (k === 'skip') { S.keySkipped = true; K.saveS(); toast('Skipped. You can add a key later in iPad setup.'); topView(); }
   };
   window.kpIpad.topView = topView;
+  $('setupLink').addEventListener('click', e => { e.preventDefault(); if (!document.body.classList.contains('home')) goHome(); setTimeout(() => $('ipad').scrollIntoView({ behavior: 'smooth' }), 50); });
+  if (localStorage.getItem('kc-tab') === 'stream') localStorage.setItem('kc-tab', 'lyrics');
   syncView(); setTimeout(topView, 0); setInterval(topView, 5000);
   const keyView = () => { $('keySet').style.display = S.ytKey ? '' : 'none'; $('keyAsk').style.display = S.ytKey ? 'none' : ''; $('ytKey').value = ''; };
   keyView();
