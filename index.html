@@ -217,6 +217,7 @@ svg.spark{width:100%;height:auto;margin-top:10px;background:#0e0b13;border-radiu
         <button id="backBtn">Back 5 s</button>
         <button class="big" id="srcBtn">Hear original</button>
         <span id="srcBadge" class="pill">Hearing karaoke</span>
+        <span id="pitchPill" class="pill" style="display:none">Pitch: …</span>
         <span id="popWarn" class="pill warn" style="display:none"></span>
       </div>
       <div class="row">
@@ -362,8 +363,15 @@ svg.spark{width:100%;height:auto;margin-top:10px;background:#0e0b13;border-radiu
         <strong>Song list</strong>
         <p class="hint" id="listInfo"></p>
         <button id="listBtn">Load song list</button>
-        <input type="file" id="listFile" style="display:none">
+        <input type="file" id="listFile" multiple style="display:none">
         <p class="hint">Open your vault, then <strong>Karaoke Top-Level</strong>. Pick <strong>Karaoke Practice song list</strong>. Load it again after you add songs on the PC.</p>
+      </div>
+      <div>
+        <strong>Shared progress with the PC</strong>
+        <p class="hint" id="syncState"></p>
+        <div class="row"><button id="pcBtn">Load PC progress</button><button id="vaultBtn">Sync to vault</button></div>
+        <p class="hint"><strong>Load PC progress:</strong> in your vault, open <strong>Karaoke Top-Level</strong>, then <strong>Karaoke Practice data</strong>. Pick <strong>PC</strong>. You can pick it together with the song list.</p>
+        <p class="hint"><strong>Sync to vault:</strong> saves this iPad's progress for the PC. Obsidian opens for a moment.</p>
       </div>
       <div>
         <strong>YouTube key</strong>
@@ -592,9 +600,12 @@ svg.spark{width:100%;height:auto;margin-top:10px;background:#0e0b13;border-radiu
       }
     },
     // PC.md from the vault: the PC's practice data. Kept apart; the page merges it in.
-    isPcData(text) { return /^updated:/m.test(text) && /Karaoke Practice data/i.test(text) && /"songs"\s*:\s*\{/.test(text); },
+    isPcData(text) {
+      const m = text.match(/```json\s*\r?\n([\s\S]*?)\r?\n```/); if (!m) return false;
+      try { const d = JSON.parse(m[1]); return !!d && !Array.isArray(d) && typeof d.songs === 'object'; } catch { return false; }
+    },
     loadPcData(text) {
-      const m = text.match(/```json\s*\n([\s\S]*?)\n```/); const d = JSON.parse(m ? m[1] : text);
+      const m = text.match(/```json\s*\r?\n([\s\S]*?)\r?\n```/); const d = JSON.parse(m ? m[1] : text);
       if (!d || typeof d.songs !== 'object' || Array.isArray(d.songs)) throw new Error('not practice data');
       localStorage.setItem('kp-pc', JSON.stringify(d));
       S.pcDate = (text.match(/^updated:\s*(.+)$/m) || [])[1] || ''; saveS();
@@ -1544,7 +1555,10 @@ $('cmdDlg').onclick = e => { if (e.target.id === 'cmdDlg') closeCmds(); };
 function statusNow() {
   const s = spotNow();
   return { song: song?.title || '', artist: song?.artist || '', spot: s?.name || '', loops: s ? (s.reps || 0) : 0,
-           speed: Math.round(rate * 100), source: mode === 'k' ? 'Karaoke' : 'Original' };
+           speed: Math.round(rate * 100), source: mode === 'k' ? 'Karaoke' : 'Original',
+           best: (song?.runs || []).filter(r => r.rate >= 0.999).reduce((m, r) => Math.max(m, r.score), -1), runs: (song?.runs || []).length, cheers: song?.cheers || 0,
+           cheer: lastCheer && Date.now() - lastCheer.at < 8000 ? lastCheer : null,
+           newBest: runResult?.praise?.best && runResult.s === song && Date.now() - runResult.rec.id < 15000 ? runResult.rec.score : null };
 }
 let lastStatus = '';
 setInterval(() => {
@@ -1594,6 +1608,29 @@ function practiceLine() {
     (s ? ' | Looping: ' + s.name + ' (' + (s.reps || 0) + ' times)' : '') +
     ' | Speed ' + Math.round(rate * 100) + '% | Hearing ' + (mode === 'k' ? 'karaoke' : 'original');
 }
+// Viewers follow and cheer progress. !progress: the song's runs and best. !cheer: a cheer shown in the app and on the overlay.
+let lastProgress = 0, lastCheer = null;
+const cheerTimes = {};
+function progressLine() {
+  if (!song) return 'Not practicing a song right now.';
+  const runs = song.runs || [], full = runs.filter(r => r.rate >= 0.999);
+  const best = full.reduce((m, r) => Math.max(m, r.score), -1), last = runs[runs.length - 1];
+  const sp = song.spots || [], done = sp.filter(x => x.status === 'Mastered').length;
+  let t = song.title + ': ';
+  t += runs.length ? runs.length + ' scored run' + (runs.length > 1 ? 's' : '') + (best >= 0 ? ', best ' + best + ' at full speed' : '') + ', last ' + last.score + ' at ' + Math.round(last.rate * 100) + '%' : 'no scored runs yet. This is the beginning';
+  if (sp.length) t += ' | Spots: ' + done + ' of ' + sp.length + ' mastered';
+  return t + '. Cheer with !cheer';
+}
+function onCheer(name, login, msg) {
+  if (!song) return;
+  if (Date.now() - (cheerTimes[login] || 0) < NOTE_WAIT) return;
+  cheerTimes[login] = Date.now();
+  msg = String(msg || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+  song.cheers = (song.cheers || 0) + 1; save();
+  lastCheer = { name, msg, at: Date.now(), n: song.cheers };
+  toast('@' + name + ' cheers you on' + (msg ? ': "' + msg + '"' : '!'));
+  sbSay('Cheer sent, thanks @' + name + '! That is cheer #' + song.cheers + ' for ' + song.title + '.');
+}
 function onChat(d) {
   const text = String(d.text ?? d.message?.message ?? '').trim();
   const name = String(d.user?.name || d.message?.displayName || d.user?.login || d.message?.username || 'someone');
@@ -1602,6 +1639,12 @@ function onChat(d) {
     if (Date.now() - lastPractice < PRACTICE_WAIT) return;
     lastPractice = Date.now(); sbSay(practiceLine()); return;
   }
+  if (/^!progress\b/i.test(text)) {
+    if (Date.now() - lastProgress < PRACTICE_WAIT) return;
+    lastProgress = Date.now(); sbSay(progressLine()); return;
+  }
+  const c = text.match(/^!cheer\b\s*([\s\S]*)/i);
+  if (c) { onCheer(name, login, c[1]); return; }
   const m = text.match(/^!note\s+([\s\S]+)/i);
   if (!m) return;
   if (Date.now() - (noteTimes[login] || 0) < NOTE_WAIT) return;
@@ -1705,7 +1748,7 @@ async function micOn() {
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: false } });
     const ctx = new (window.AudioContext || window.webkitAudioContext)();
-    const an = ctx.createAnalyser(); an.fftSize = 1024;
+    const an = ctx.createAnalyser(); an.fftSize = 2048;
     ctx.createMediaStreamSource(stream).connect(an);
     mic = { ctx, an, stream, buf: new Float32Array(an.fftSize), thr: 0.02, floor: 0.005 };
     return true;
@@ -2059,7 +2102,7 @@ function runUnits() {
   return { kind: 'part', list };
 }
 function micScoring() { return !!(cfg().micScore && mic); }
-function newRun(U) { return { U, seen: new Set(), rough: [], minRate: rate, samples: [], song, startedAt: Date.now() }; }
+function newRun(U) { return { U, seen: new Set(), rough: [], minRate: rate, samples: [], pitch: [], song, startedAt: Date.now() }; }
 
 setInterval(() => {
   if (!song || !kReady) { runPrevT = null; return; }
@@ -2078,7 +2121,7 @@ setInterval(() => {
     else {
       if (runPrevT != null && t >= runPrevT && t - runPrevT < 2) L.forEach(u => { if (u.s > runPrevT - 0.05 && u.s <= t) run.seen.add(u.i); });
       run.minRate = Math.min(run.minRate, rate);
-      if (mic) run.samples.push([t - MIC_LAG * rate, micLevel()]);
+      if (mic) { run.samples.push([t - MIC_LAG * rate, micLevel()]); if (cfg().micScore) run.pitch.push([t - MIC_LAG * rate, pitchNow]); }
       const dur = kp?.getDuration?.() || 0;
       if (t >= last.e - 0.3 || (dur && t >= dur - 0.6)) finishRun();
     }
@@ -2114,9 +2157,11 @@ function finishRun() {
     polish: good.map((g, i) => g ? -1 : i).filter(i => i >= 0)
   };
   const s = r.song; s.runs = s.runs || [];
+  let ps = null;
+  if (r.U.kind === 'line' && r.pitch.length) { ps = pitchStats(r.pitch, L, s.pitchRef); if (ps) { rec.steady = ps.steady; if (ps.match != null) rec.pitch = ps.match; } }
   const before = [...s.runs];
   s.runs.push(rec); save();
-  runResult = { rec, s, praise: praiseFor(rec, before), noted: false };
+  runResult = { rec, s, praise: praiseFor(rec, before), noted: false, con: ps?.con || null, bestLine: ps?.bestLine ?? null };
   renderRunCard(); renderHistory(); renderAdv();
   if (reh) rehSongDone(rec);
   if (runResult.praise.best && cfg().twitchBest && sbOk) sbSay('New personal best on ' + s.title + ': ' + rec.score + ' at ' + speedTxt(rec.rate).toLowerCase() + '!');
@@ -2158,8 +2203,9 @@ function renderRunCard() {
     <p><strong>${rec.good} of ${rec.total} ${unitName}</strong> ${rec.method === 'mic' ? 'on time' : 'smooth'}.</p>
     ${praise.lines.map(l => `<p class="gOk">${esc(l)}</p>`).join('')}
     <p>Best streak: ${esc(streakText(rec, s))}.</p>
+    ${pitchCard(rec, s)}
     ${polish.length ? `<p class="hint">Next to polish: ${polish.map(t => '"' + esc(t) + '"').join(', ')}${rec.polish.length > 3 ? ' and ' + (rec.polish.length - 3) + ' more' : ''}.</p>` : ''}
-    <div class="row">${rec.unit === 'line' && rec.polish.length ? '<button id="runSpots">Make spots to polish</button>' : ''}<button id="runDrop">Don't keep this one</button><button id="runClose">Close</button></div>`;
+    <div class="row">${runResult.con ? '<button id="runRef">' + (s.pitchRef ? 'Make this my pitch reference' : 'Use as my pitch reference') + '</button>' : ''}${rec.unit === 'line' && rec.polish.length ? '<button id="runSpots">Make spots to polish</button>' : ''}<button id="runDrop">Don't keep this one</button><button id="runClose">Close</button></div>`;
 }
 async function noteRun() {
   const r = runResult; if (!r || r.noted || !cfg().noteRuns || !r.s.path || !r.s.runs.includes(r.rec)) return;
@@ -2172,6 +2218,7 @@ $('runBox').onclick = e => {
   const { rec, s } = runResult;
   if (id === 'runDrop') { markGone(s.key, 'run', rec.id); s.runs = s.runs.filter(x => x !== rec); save(); runResult = null; renderRunCard(); renderHistory(); renderAdv(); toast('Not kept. It is out of your history.'); }
   else if (id === 'runClose') { noteRun(); runResult = null; renderRunCard(); }
+  else if (id === 'runRef') { s.pitchRef = { runId: rec.id, at: rec.at, rate: rec.rate, bins: runResult.con }; save(); renderRunCard(); renderHistory(); toast('Pitch reference set. Later runs show how closely you match it.'); }
   else if (id === 'runSpots') {
     const T = timedLines(), byI = {}; T.forEach(l => byI[l.i] = l);
     let made = 0;
@@ -2190,8 +2237,8 @@ function renderHistory() {
   const speeds = [...new Set(R2.map(r => r.rate))].sort((a, b) => b - a);
   const bests = speeds.map(sp => `<span class="pill ok">${esc(speedTxt(sp))}: best ${bestOf(R2, sp)}</span>`).join(' ');
   box.innerHTML = `<div class="row">${bests}</div>${sparkline(R2)}
-    <table class="hist"><thead><tr><th>When</th><th>Speed</th><th>Score</th><th>Streak</th><th>How</th><th></th></tr></thead><tbody>
-    ${R2.map(r => `<tr><td>${esc(new Date(r.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}</td><td>${pctStr(r.rate)}</td><td class="num"><strong>${r.score}</strong> <span class="hint">(${r.good}/${r.total})</span></td><td class="num">${r.streak}</td><td>${r.method === 'mic' ? 'Mic' : 'Self'}</td><td><button class="small" data-del="${r.id}" aria-label="Delete this run">Delete</button></td></tr>`).join('')}
+    <table class="hist"><thead><tr><th>When</th><th>Speed</th><th>Score</th><th>Streak</th><th>How</th><th>Pitch</th><th></th></tr></thead><tbody>
+    ${R2.map(r => `<tr><td>${esc(new Date(r.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}</td><td>${pctStr(r.rate)}</td><td class="num"><strong>${r.score}</strong> <span class="hint">(${r.good}/${r.total})</span></td><td class="num">${r.streak}</td><td>${r.method === 'mic' ? 'Mic' : 'Self'}</td><td>${r.pitch != null ? 'match ' + r.pitch + '%' : r.steady != null ? 'steady ' + r.steady + '%' : ''}${song.pitchRef?.runId === r.id ? ' <span class="pill ok">reference</span>' : ''}</td><td><button class="small" data-del="${r.id}" aria-label="Delete this run">Delete</button></td></tr>`).join('')}
     </tbody></table>`;
 }
 function sparkline(R2) {
@@ -2426,7 +2473,7 @@ $('setBar').onclick = e => {
 // runs and spots join by id (newer spot change wins), deletions are remembered in data.gone,
 // other song fields come from whichever copy changed last (song.mod).
 const SYNC_SKIP = ['inbox', 'settings', 'curSet'];
-const SONG_FIELDS = ['title', 'artist', 'creator', 'path', 'k', 'o', 'kChosen', 'oChosen', 'offset', 'synced', 'rate', 'lrc', 'pages', 'pageMode', 'guided'];
+const SONG_FIELDS = ['title', 'artist', 'creator', 'path', 'k', 'o', 'kChosen', 'oChosen', 'offset', 'synced', 'rate', 'lrc', 'pages', 'pageMode', 'guided', 'pitchRef'];
 const goneMap = () => (data.gone = data.gone || {});
 function markGone(songKey, kind, id) { goneMap()[songKey + '|' + kind + '|' + id] = Date.now(); }
 function unGone(songKey, kind, id) { delete goneMap()[songKey + '|' + kind + '|' + id]; }
@@ -2475,16 +2522,101 @@ async function pullSync(quiet) {
   try {
     const r = await fetch('/api/sync'); if (!r.ok) return;
     const j = await r.json();
-    syncInfo = j.other ? 'iPad data from ' + (j.updated || 'the vault') : 'No iPad data in the vault yet';
+    syncInfo = j.other ? 'PC data from ' + (j.updated || 'the vault') : 'No PC data loaded yet';
     if (j.other && mergeData(data, j.other)) {
       if (song) song = data.songs[song.key] || song;
       save(); renderSpots(); renderHistory(); renderAdv(); renderSetlist();
-      if (!quiet) toast('Merged practice from your iPad.');
+      if (!quiet) toast('Merged practice from your PC.');
     }
   } catch {}
 }
 addEventListener('focus', () => { if (Date.now() - lastSyncPull > 20000) pullSync(false); });
 
+// ---------- pitch: live note, steadiness, and match to your own reference take ----------
+// The app cannot hear the singer on the record (YouTube audio is closed to the page), so pitch is judged
+// against a run you choose as your reference. Without one, it shows how steady your notes are.
+const NOTE = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+const BIN = 0.25;
+let pitchBuf = null;
+function detectPitch() {
+  if (!mic) return null;
+  const an = mic.an, sr = mic.ctx.sampleRate;
+  if (!pitchBuf || pitchBuf.length !== an.fftSize) pitchBuf = new Float32Array(an.fftSize);
+  an.getFloatTimeDomainData(pitchBuf);
+  const x = pitchBuf, W = Math.min(1024, x.length >> 1);
+  let e = 0; for (let i = 0; i < W; i++) e += x[i] * x[i];
+  if (Math.sqrt(e / W) < Math.max(mic.thr || 0.015, 0.01)) return null;
+  const tMin = Math.floor(sr / 1100), tMax = Math.min(x.length - W - 1, Math.floor(sr / 70));
+  const d = new Float32Array(tMax + 2); let run = 0, tau = -1;
+  for (let t = 1; t <= tMax + 1; t++) {
+    let s = 0; for (let i = 0; i < W; i++) { const v = x[i] - x[i + t]; s += v * v; }
+    run += s; d[t] = run ? s * t / run : 1;
+    if (t > tMin + 1 && tau < 0 && d[t - 1] < 0.15 && d[t - 1] <= d[t] && d[t - 1] <= d[t - 2]) tau = t - 1;
+  }
+  if (tau < 0) return null;
+  const a = d[tau - 1], b = d[tau], c = d[tau + 1], den = a - 2 * b + c;
+  const tt = den ? tau + (a - c) / (2 * den) : tau;
+  const f = sr / tt;
+  return f >= 70 && f <= 1100 ? 69 + 12 * Math.log2(f / 440) : null;
+}
+const noteName = m => NOTE[((Math.round(m) % 12) + 12) % 12] + (Math.floor(Math.round(m) / 12) - 1);
+const semiDiff = (a, b) => { let d = (a - b) % 12; if (d > 6) d -= 12; if (d < -6) d += 12; return Math.abs(d); };   // octave does not matter
+let pitchNow = null;
+setInterval(() => {
+  const pill = $('pitchPill');
+  if (!mic || !cfg().micScore) { pill.style.display = 'none'; pitchNow = null; return; }
+  pitchNow = detectPitch();
+  pill.style.display = '';
+  if (pitchNow == null) { pill.textContent = 'Pitch: …'; return; }
+  const c = Math.round((pitchNow - Math.round(pitchNow)) * 100);
+  pill.textContent = 'Pitch: ' + noteName(pitchNow) + ' ' + (c >= 0 ? '+' : '') + c + '¢';
+}, 50);
+// Contour of a run: for each line, the median note in each quarter-second from the line's start.
+function contour(samples, L) {
+  const out = {};
+  L.forEach(l => {
+    const bins = [];
+    for (let s = l.s; s < l.e - 0.05; s += BIN) {
+      const v = samples.filter(p => p[0] >= s && p[0] < s + BIN && p[1] != null).map(p => p[1]).sort((a, b) => a - b);
+      bins.push(v.length >= 2 ? +v[v.length >> 1].toFixed(2) : null);
+    }
+    if (bins.some(v => v != null)) out[l.i] = bins;
+  });
+  return out;
+}
+function pitchStats(samples, L, ref) {
+  const voiced = samples.filter(p => p[1] != null);
+  if (voiced.length < 40) return null;
+  let steady = 0;
+  voiced.forEach((p, k) => {
+    const near = voiced.slice(Math.max(0, k - 4), k + 5).filter(q => Math.abs(q[0] - p[0]) < 0.16).map(q => q[1]).sort((a, b) => a - b);
+    if (Math.abs(p[1] - near[near.length >> 1]) <= 0.35) steady++;
+  });
+  const con = contour(samples, L);
+  let match = null, both = 0, hit = 0, bestLine = null, bestPct = -1;
+  if (ref?.bins) {
+    Object.entries(con).forEach(([i, bins]) => {
+      const rb = ref.bins[i]; if (!rb) return;
+      let lb = 0, lh = 0;
+      bins.forEach((v, k) => { if (v != null && rb[k] != null) { lb++; if (semiDiff(v, rb[k]) <= 0.5) lh++; } });
+      both += lb; hit += lh;
+      if (lb >= 4 && lh / lb > bestPct) { bestPct = lh / lb; bestLine = +i; }
+    });
+    if (both >= 12) match = Math.round(100 * hit / both);
+  }
+  return { steady: Math.round(100 * steady / voiced.length), match, bestLine: bestPct >= 0.6 ? bestLine : null, con };
+}
+
+function pitchCard(rec, s) {
+  if (rec.steady == null) return '';
+  const prev = (s.runs || []).filter(r => r !== rec && r.pitch != null).reduce((m, r) => Math.max(m, r.pitch), -1);
+  const L = s.lrc?.lines || [], bl = runResult?.bestLine != null ? L[runResult.bestLine]?.text : '';
+  let h = '<p>Pitch: <strong>' + rec.steady + '%</strong> steady notes.</p>';
+  if (rec.pitch != null && (rec.pitch >= 50 || rec.pitch > prev)) h += '<p>Pitch match to your reference: <strong>' + rec.pitch + '%</strong>.' + (rec.pitch > prev && prev >= 0 ? ' <span class="gOk">Closest match yet!</span>' : '') + '</p>';
+  if (bl) h += '<p class="gOk">Best pitch line: "' + esc(bl.split(' ').slice(0, 6).join(' ')) + '…"</p>';
+  if (!s.pitchRef) h += '<p class="hint">Sang it the way you like? Make this run your pitch reference. Later runs are compared with it.</p>';
+  return h;
+}
 // ---------- start ----------
 renderSpeeds(); layout(); sbShow(); renderSpots(); renderTiming(); renderVoice(); renderGuide();
 (async () => {
@@ -2497,10 +2629,25 @@ renderSpeeds(); layout(); sbShow(); renderSpots(); renderTiming(); renderVoice()
   info();
   $('listBtn').onclick = () => $('listFile').click();
   $('listFile').onchange = async () => {
-    const f = $('listFile').files[0]; $('listFile').value = ''; if (!f) return;
-    try { const n = K.loadListFile(await f.text()); toast(n + ' songs loaded.'); setTimeout(() => location.reload(), 900); }
-    catch { toast('That file is not the song list. Pick "Karaoke Practice song list".'); }
+    const fs = [...$('listFile').files]; $('listFile').value = ''; if (!fs.length) return;
+    const said = [];
+    for (const f of fs) {
+      const text = await f.text();
+      try {
+        if (K.isPcData(text)) said.push('PC progress for ' + K.loadPcData(text) + ' songs loaded.');
+        else said.push(K.loadListFile(text) + ' songs loaded.');
+      } catch { said.push('"' + f.name + '" is not the song list or PC progress.'); }
+    }
+    toast(said.join(' ')); if (said.some(x => /loaded/.test(x))) setTimeout(() => location.reload(), 1200);
   };
+  $('pcBtn').onclick = () => $('listFile').click();
+  const syncView = () => {
+    $('syncState').textContent = (S.pcDate ? 'PC progress from ' + S.pcDate.replace('T', ' ').slice(0, 16) + '. ' : 'No PC progress loaded yet. ') +
+      (S.vaultSaved ? 'Last saved to vault ' + S.vaultSaved + '.' : 'Not saved to vault yet.') + (S.syncDirty ? ' New practice to save.' : '');
+    $('vaultBtn').classList.toggle('go', !!S.syncDirty);
+  };
+  syncView(); window.addEventListener('kp-sync-dirty', syncView);
+  $('vaultBtn').onclick = () => { S.syncDirty = false; K.saveToVault(JSON.parse(syncPayload())); syncView(); };
   const keyView = () => { $('keySet').style.display = S.ytKey ? '' : 'none'; $('keyAsk').style.display = S.ytKey ? 'none' : ''; $('ytKey').value = ''; };
   keyView();
   $('keySave').onclick = () => { const v = $('ytKey').value.trim(); if (!v) { toast('Paste the key first.'); return; } S.ytKey = v; K.saveS(); keyView(); toast('YouTube key saved on this iPad.'); };

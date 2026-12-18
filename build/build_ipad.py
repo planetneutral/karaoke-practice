@@ -56,6 +56,10 @@ rep('<span id="sbState" class="pill" title="Streamer.bot link">Streamer.bot: not
 # ---- Chat notes are a PC stream feature ----
 rep('    <section>\n      <h2>Chat notes', '    <section style="display:none">\n      <h2>Chat notes')
 
+rep("syncInfo = j.other ? 'iPad data from ' + (j.updated || 'the vault') : 'No iPad data in the vault yet';",
+    "syncInfo = j.other ? 'PC data from ' + (j.updated || 'the vault') : 'No PC data loaded yet';")
+rep("toast('Merged practice from your iPad.')", "toast('Merged practice from your PC.')")
+
 # ---- iPad setup area and voice-note dialog, above Advanced search ----
 rep('<div id="advanced">', '''<div id="ipad">
   <section>
@@ -66,8 +70,15 @@ rep('<div id="advanced">', '''<div id="ipad">
         <strong>Song list</strong>
         <p class="hint" id="listInfo"></p>
         <button id="listBtn">Load song list</button>
-        <input type="file" id="listFile" style="display:none">
+        <input type="file" id="listFile" multiple style="display:none">
         <p class="hint">Open your vault, then <strong>Karaoke Top-Level</strong>. Pick <strong>Karaoke Practice song list</strong>. Load it again after you add songs on the PC.</p>
+      </div>
+      <div>
+        <strong>Shared progress with the PC</strong>
+        <p class="hint" id="syncState"></p>
+        <div class="row"><button id="pcBtn">Load PC progress</button><button id="vaultBtn">Sync to vault</button></div>
+        <p class="hint"><strong>Load PC progress:</strong> in your vault, open <strong>Karaoke Top-Level</strong>, then <strong>Karaoke Practice data</strong>. Pick <strong>PC</strong>. You can pick it together with the song list.</p>
+        <p class="hint"><strong>Sync to vault:</strong> saves this iPad's progress for the PC. Obsidian opens for a moment.</p>
       </div>
       <div>
         <strong>YouTube key</strong>
@@ -155,10 +166,25 @@ rep("""  const s = document.createElement('script'); s.src = 'https://www.youtub
   info();
   $('listBtn').onclick = () => $('listFile').click();
   $('listFile').onchange = async () => {
-    const f = $('listFile').files[0]; $('listFile').value = ''; if (!f) return;
-    try { const n = K.loadListFile(await f.text()); toast(n + ' songs loaded.'); setTimeout(() => location.reload(), 900); }
-    catch { toast('That file is not the song list. Pick "Karaoke Practice song list".'); }
+    const fs = [...$('listFile').files]; $('listFile').value = ''; if (!fs.length) return;
+    const said = [];
+    for (const f of fs) {
+      const text = await f.text();
+      try {
+        if (K.isPcData(text)) said.push('PC progress for ' + K.loadPcData(text) + ' songs loaded.');
+        else said.push(K.loadListFile(text) + ' songs loaded.');
+      } catch { said.push('"' + f.name + '" is not the song list or PC progress.'); }
+    }
+    toast(said.join(' ')); if (said.some(x => /loaded/.test(x))) setTimeout(() => location.reload(), 1200);
   };
+  $('pcBtn').onclick = () => $('listFile').click();
+  const syncView = () => {
+    $('syncState').textContent = (S.pcDate ? 'PC progress from ' + S.pcDate.replace('T', ' ').slice(0, 16) + '. ' : 'No PC progress loaded yet. ') +
+      (S.vaultSaved ? 'Last saved to vault ' + S.vaultSaved + '.' : 'Not saved to vault yet.') + (S.syncDirty ? ' New practice to save.' : '');
+    $('vaultBtn').classList.toggle('go', !!S.syncDirty);
+  };
+  syncView(); window.addEventListener('kp-sync-dirty', syncView);
+  $('vaultBtn').onclick = () => { S.syncDirty = false; K.saveToVault(JSON.parse(syncPayload())); syncView(); };
   const keyView = () => { $('keySet').style.display = S.ytKey ? '' : 'none'; $('keyAsk').style.display = S.ytKey ? 'none' : ''; $('ytKey').value = ''; };
   keyView();
   $('keySave').onclick = () => { const v = $('ytKey').value.trim(); if (!v) { toast('Paste the key first.'); return; } S.ytKey = v; K.saveS(); keyView(); toast('YouTube key saved on this iPad.'); };

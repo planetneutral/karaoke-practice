@@ -147,9 +147,12 @@
       }
     },
     // PC.md from the vault: the PC's practice data. Kept apart; the page merges it in.
-    isPcData(text) { return /^updated:/m.test(text) && /Karaoke Practice data/i.test(text) && /"songs"\s*:\s*\{/.test(text); },
+    isPcData(text) {
+      const m = text.match(/```json\s*\r?\n([\s\S]*?)\r?\n```/); if (!m) return false;
+      try { const d = JSON.parse(m[1]); return !!d && !Array.isArray(d) && typeof d.songs === 'object'; } catch { return false; }
+    },
     loadPcData(text) {
-      const m = text.match(/```json\s*\n([\s\S]*?)\n```/); const d = JSON.parse(m ? m[1] : text);
+      const m = text.match(/```json\s*\r?\n([\s\S]*?)\r?\n```/); const d = JSON.parse(m ? m[1] : text);
       if (!d || typeof d.songs !== 'object' || Array.isArray(d.songs)) throw new Error('not practice data');
       localStorage.setItem('kp-pc', JSON.stringify(d));
       S.pcDate = (text.match(/^updated:\s*(.+)$/m) || [])[1] || ''; saveS();
