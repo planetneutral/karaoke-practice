@@ -28,7 +28,7 @@
   }
   const decode = t => { const x = document.createElement('textarea'); x.innerHTML = t; return x.value; };
   async function ytSearch(q, embeddableOnly, max) {
-    if (!S.ytKey) throw new Error('Add your YouTube key in iPad setup (bottom of the page) to search YouTube.');
+    if (!S.ytKey) throw new Error('Not in your vault. Paste a YouTube link in the search box instead.');
     const u = 'https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=' + (max || 15) +
       (embeddableOnly ? '&videoEmbeddable=true' : '') + '&q=' + encodeURIComponent(q) + '&key=' + encodeURIComponent(S.ytKey);
     const r = await realFetch(u); const j = await r.json().catch(() => ({}));
@@ -38,6 +38,7 @@
   const titleWords = t => String(t || '').toLowerCase().replace(/\(.*?\)|\[.*?\]/g, ' ').replace(/[^a-z0-9' ]/g, ' ').split(/\s+/).filter(w => w && !['the', 'a', 'an', 'and', 'of'].includes(w));
   // Same rules as the PC app: same song, karaoke words for karaoke, plays outside YouTube, your ranking first.
   async function alternatives(title, artist, role, exclude) {
+    if (!S.ytKey) return [];   // finding other versions needs a YouTube key; without one, show none
     const words = titleWords(title);
     const q = (role === 'k' ? `${artist} ${title} karaoke` : `${artist} ${title} official audio`).trim();
     const found = await ytSearch(q, true, 25);

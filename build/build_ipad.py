@@ -94,8 +94,8 @@ rep('<div id="advanced">', '''<div id="ipad">
         <p class="hint">Saves it in your vault. Obsidian opens for a moment, then come back here.</p>
       </div>
       <div>
-        <strong>YouTube key</strong>
-        <p class="hint">Turns on YouTube search and playable versions.</p>
+        <strong>YouTube key (optional)</strong>
+        <p class="hint">Only needed to search YouTube for songs not in your vault. Vault songs and pasted links work without it.</p>
         <div id="keySet" style="display:none"><p><span class="pill ok">YouTube key saved ✓</span></p><div class="row"><button id="keyReplace">Replace</button><button id="keyRemove">Remove</button></div></div>
         <div id="keyAsk"><input id="ytKey" type="password" placeholder="Paste your key here" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="row" style="margin-top:8px"><button id="keySave">Save key</button></div></div>
         <p class="hint">Kept only on this iPad. It is never shown again.</p>
@@ -158,7 +158,9 @@ rep("""  if (v.length) { renderQS(); return; }
   if (window.kpIpad.S.ytKey) await runSearch('yt'); else renderQS();""")
 rep("""'<div class="qsBtns hint">No vault match.</div>'""",
     """(vaultSongs.length ? '<div class="qsBtns hint">No match in your song list.</div>' : '<div class="qsBtns hint">Your song list is not loaded yet. <a href="#ipad">Load it in iPad setup</a>.</div>')""")
-rep('<button data-run="yt">Search YouTube</button>', '<button data-run="yt">Search YouTube here</button>')
+rep("""  else h += '<div class="qsHead">YouTube</div><div class="qsBtns"><button data-run="yt">Search YouTube</button></div>';""",
+    """  else if (window.kpIpad.S.ytKey) h += '<div class="qsHead">YouTube</div><div class="qsBtns"><button data-run="yt">Search YouTube here</button></div>';
+  else h += '<div class="qsHead">Not in your vault?</div><div class="qsBtns"><input id="qsPaste" placeholder="Paste a YouTube link" autocomplete="off" autocapitalize="off" spellcheck="false"><button data-paste="1" class="go">Open it</button></div><div class="qsBtns hint">Optional: a YouTube key in iPad setup lets you search YouTube here.</div>';""")
 rep("'obsidian://open?vault=ObsidiVault&file='", "'obsidian://open?vault=' + encodeURIComponent(window.kpIpad.S.vault) + '&file='")
 
 # ---- run history: Twitch posting is PC only ----
@@ -234,6 +236,15 @@ rep("""  const s = document.createElement('script'); s.src = 'https://www.youtub
     else if (k === 'skip') { S.keySkipped = true; K.saveS(); toast('Skipped. You can add a key later in iPad setup.'); topView(); }
   };
   window.kpIpad.topView = topView;
+  const openPasted = async raw => {
+    const id = ytId(raw || ''); if (!id) { toast('That is not a YouTube link. Copy the link from YouTube, then paste it here.'); return; }
+    let title = 'Pasted video';
+    try { const r = await fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + id)); if (r.ok) title = (await r.json()).title || title; } catch {}
+    $('qsPanel').classList.remove('open'); openOutside(id, title, '');
+  };
+  $('qsPanel').addEventListener('click', e => { if (e.target.closest('[data-paste]')) { e.stopPropagation(); openPasted(($('qsPaste') || {}).value); } }, true);
+  $('qsPanel').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'qsPaste') { e.preventDefault(); openPasted(e.target.value); } });
+  document.addEventListener('keydown', e => { if (e.target.id === 'qs' && e.key === 'Enter' && ytId($('qs').value.trim())) { e.preventDefault(); e.stopPropagation(); openPasted($('qs').value.trim()); } }, true);
   $('setupLink').addEventListener('click', e => { e.preventDefault(); if (!document.body.classList.contains('home')) goHome(); setTimeout(() => $('ipad').scrollIntoView({ behavior: 'smooth' }), 50); });
   if (localStorage.getItem('kc-tab') === 'stream') localStorage.setItem('kc-tab', 'lyrics');
   syncView(); setTimeout(topView, 0); setInterval(topView, 5000);
