@@ -1230,7 +1230,8 @@ async function loadVault(refresh) {
   catch { vaultSongs = []; }
   fillFilters(); renderAdv();
 }
-const vaultHits = q => { q = norm(q); return q ? vaultSongs.filter(s => norm(s.title + ' ' + (s.artist || '') + ' ' + (s.creator || '')).includes(q)) : []; };
+// Vault songs with no karaoke video link are left out: there is nothing to practice with.
+const vaultHits = q => { q = norm(q); return q ? vaultSongs.filter(s => ytId(s.video) && norm(s.title + ' ' + (s.artist || '') + ' ' + (s.creator || '')).includes(q)) : []; };
 let qsState = { yt: null, busy: '' };
 function renderQS() {
   const q = $('qs').value.trim(), panel = $('qsPanel');
