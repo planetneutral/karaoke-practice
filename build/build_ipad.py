@@ -71,6 +71,10 @@ rep("syncInfo = j.other ? 'iPad data from ' + (j.updated || 'the vault') : 'No i
     "syncInfo = j.other ? 'PC data from ' + (j.updated || 'the vault') : 'No PC data loaded yet';")
 rep("toast('Merged practice from your iPad.')", "toast('Merged practice from your PC.')")
 
+# ---- automatic YouTube search only with a key; a pasted link is opened, not searched ----
+rep("  if (q.length >= 3 && !vaultHits(q).length) ytAuto = setTimeout(",
+    "  if (window.kpIpad.S.ytKey && !ytId(q) && q.length >= 3 && !vaultHits(q).length) ytAuto = setTimeout(")
+
 # ---- top of page: first-run guide and banners ----
 rep('</header>', '</header>\n<div id="ipadTop"></div>')
 

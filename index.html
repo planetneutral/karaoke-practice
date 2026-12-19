@@ -1257,12 +1257,20 @@ async function runSearch(where) {
   qsState.busy = where; renderQS();
   try {
     const list = await search(where, where === 'yt' && !/karaoke/i.test(q) ? q + ' karaoke' : q);
+    if ($('qs').value.trim() !== q) return [];   // the box changed while searching; that search is stale
     qsState[where] = orderResults(list, r => r.embed !== 'no', r => [r.channel]);
   }
-  catch (e) { qsState[where] = []; toast(e.message); }
+  catch (e) { if ($('qs').value.trim() !== q) return []; qsState[where] = []; toast(e.message); }
   qsState.busy = ''; renderQS(); return qsState[where];
 }
-$('qs').oninput = () => { qsState = { yt: null, busy: '' }; renderQS(); };
+// No vault match: search YouTube by itself once typing pauses.
+let ytAuto;
+$('qs').oninput = () => {
+  qsState = { yt: null, busy: '' }; renderQS();
+  clearTimeout(ytAuto);
+  const q = $('qs').value.trim();
+  if (window.kpIpad.S.ytKey && !ytId(q) && q.length >= 3 && !vaultHits(q).length) ytAuto = setTimeout(() => { if ($('qs').value.trim() === q && !qsState.yt && !qsState.busy) runSearch('yt'); }, 800);
+};
 $('qs').onkeydown = async e => {
   if (e.key === 'Escape') { $('qsPanel').classList.remove('open'); return; }
   if (e.key !== 'Enter') return;
