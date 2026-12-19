@@ -11,23 +11,25 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <title>Karaoke Coach</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;700;800&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
 <style>
-:root{--fs:1;color-scheme:dark;--bg:#16121c;--panel:#231c2e;--line:#3a2f4a;--ink:#f7f2fa;--dim:#c9bdd6;--acc:#ff4f8b;--acc2:#7fd4ff;--ok:#5be39a;--warn:#ffcf5a}
+:root{--fs:1;color-scheme:dark;--bg:#15111B;--panel:#221B2C;--raise:#2E2540;--line:#3A3049;--ink:#F6F1F8;--dim:#C4B8D2;--acc:#FF4F8B;--accInk:#22070F;--acc2:#F6F1F8;--ok:#5be39a;--warn:#F6F1F8;--sel:#F6F1F8;--selInk:#15111B;--clean:#7FD4FF;--close:#FFC24A;--missed:#FF8A66}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:calc(20px*var(--fs))/1.5 "Atkinson Hyperlegible",Verdana,sans-serif}
+body{margin:0;background:var(--bg);color:var(--ink);font:calc(22px*var(--fs))/1.45 "Atkinson Hyperlegible Next","Atkinson Hyperlegible",Verdana,sans-serif}
 h1{font-size:calc(32px*var(--fs));line-height:1.1;margin:0;white-space:nowrap}
 h2{font-size:calc(26px*var(--fs));margin:0 0 12px}
 button,select,input,textarea{font:inherit;color:inherit}
-button{background:var(--panel);border:2px solid var(--line);border-radius:12px;padding:8px 16px;min-height:52px;cursor:pointer}
-button:hover{border-color:var(--dim)}
-button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
-button.on{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+button{background:var(--panel);border:0;border-radius:14px;padding:8px 20px;min-height:56px;cursor:pointer}
+button:hover{background:var(--raise)}
+section button,#drawer button,.card button,#side .spot button{background:var(--raise)}
+section button:hover,#drawer button:hover,.card button:hover{background:var(--line)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+button.on,section button.on{background:var(--sel);color:var(--selInk);font-weight:700}
 button.big{font-size:calc(24px*var(--fs));font-weight:700;min-width:120px}
 button:disabled{opacity:.4;cursor:default}
 input,select,textarea{background:#0e0b13;border:2px solid var(--line);border-radius:10px;padding:8px 14px;min-height:52px;width:100%}
 select{width:auto}
-a{color:var(--acc2)}
+a{color:var(--ink)}
 .hint{color:var(--dim);font-size:calc(20px*var(--fs))}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .pill{font-size:calc(20px*var(--fs));padding:6px 14px;border-radius:999px;background:var(--line);color:var(--dim)}
@@ -63,7 +65,7 @@ header{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:18px;align
 .stage{display:grid;grid-template-columns:3fr 1fr;gap:10px;align-items:start}
 .stage.orig{grid-template-columns:1fr 3fr}
 .vid{position:relative;aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden;border:3px solid transparent}
-.vid.live{border-color:var(--acc)}
+.vid.live{border-color:transparent}
 .vid iframe{position:absolute;inset:0;width:100%;height:100%}
 .vid.remote::after{content:'Playing in the pop-up window';position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:10px;background:#0e0b13;color:var(--dim);font-size:calc(20px*var(--fs))}
 .vlabel{font-size:calc(20px*var(--fs));color:var(--dim);margin-top:2px}
@@ -84,7 +86,7 @@ header{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:18px;align
 #timingBox{border:2px solid var(--line);border-radius:12px;padding:10px 14px}
 #spots{overflow:auto;max-height:calc(100vh - 360px);min-height:200px}
 .spot{border:2px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:10px}
-.spot.looping{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc) inset}
+.spot.looping{border-color:var(--ink);box-shadow:0 0 0 2px var(--ink) inset}
 .spot .top{display:flex;gap:8px;align-items:center}
 .spot .name{flex:1 1 auto;font-weight:700;min-height:46px}
 .times{font-variant-numeric:tabular-nums;font-size:calc(20px*var(--fs))}
@@ -94,7 +96,7 @@ header{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:18px;align
 /* lower areas */
 #lower{display:block;padding:0 24px;max-width:1900px;margin:auto}
 #lyrics{white-space:pre-wrap;font-size:calc(22px*var(--fs));line-height:1.6;max-height:60vh;overflow:auto;position:relative}
-#lyrics .cur{background:var(--acc);color:#fff;border-radius:6px}
+#lyrics .cur{background:var(--sel);color:var(--selInk);border-radius:6px}
 #notesList,#inbox{list-style:none;padding:0;margin:12px 0 0}
 #notesList li,#inbox li{border-top:1px solid var(--line);padding:10px 0}
 #notesList audio{display:block;width:100%;margin-top:6px}
@@ -136,21 +138,22 @@ input,select,textarea{font-size:calc(20px*var(--fs))}
 #ipadTop .banner{margin:14px 24px 0;padding:16px 20px;border:2px solid var(--warn);border-radius:14px;background:var(--panel);font-size:calc(22px*var(--fs))}
 #ipadTop .banner p{margin:0 0 10px}#ipadTop .guide ol{margin:8px 0 0;padding-left:28px}#ipadTop .guide li{margin:0 0 18px;line-height:1.6}
 #ipadTop .guide li.done{opacity:.75}#ipadTop input{max-width:360px;display:inline-block}
-body:not(.home) #ipad,body:not(.home) #ipadTop .guide{display:none}
+body:not(.home) #ipadTop .guide{display:none}
 #qsRow{flex-wrap:wrap;row-gap:6px}#qs{flex:1 1 220px;min-width:0}#qsRow a{flex-shrink:0}
 @media(max-width:1500px){header{grid-template-columns:auto minmax(0,1fr)}#hdrRight{grid-column:1/-1;justify-content:flex-start}}
-#ipad{padding:0 24px 20px;max-width:1900px;margin:auto;scroll-margin-top:100px}
-#ipad .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+#ipad section{padding:0;border:0;background:none;margin:0}#ipad .grid{display:grid;grid-template-columns:minmax(0,1fr);gap:22px}
+#ipad .grid>div{border-top:1px solid var(--line);padding-top:16px}#ipad input{width:100%;box-sizing:border-box}
+#ipadTop .slim{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:12px 18px}#ipadTop .slim p{margin:0}
 #installTip{border:2px dashed var(--warn);border-radius:12px;padding:10px 14px;margin-bottom:12px}
 #voiceDlg{position:fixed;inset:0;background:#000c;display:none;z-index:25;padding:30px}
 #voiceDlg.open{display:flex;align-items:center;justify-content:center}
 #voiceBox{background:var(--panel);border-radius:18px;max-width:640px;padding:24px;font-size:calc(22px*var(--fs))}
-@media(max-width:700px){header{grid-template-columns:minmax(0,1fr)}h1{font-size:calc(26px*var(--fs))}#clock{font-size:calc(36px*var(--fs));min-width:0}}
+@media(max-width:700px){.ctl #popWarn,.ctl #srcBadge,.ctl #pitchPill{grid-column:1/-1;justify-self:start}#ipadTop .banner{margin:10px 12px 0}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}html{scroll-behavior:auto}}
 
 /* guided practice */
-#guideBtn.on{background:var(--warn);border-color:var(--warn);color:#000}
-#guideBox{border:3px solid var(--acc2);border-radius:14px;padding:12px 16px}
+
+#guideBox{border:2px solid var(--line);border-radius:14px;padding:12px 16px}
 #guideBox p{margin:8px 0}
 #guideBox .row{margin-top:10px}
 .gSteps{margin:6px 0;padding-left:28px}.gSteps li{margin:6px 0}
@@ -163,7 +166,7 @@ body:not(.home) #ipad,body:not(.home) #ipadTop .guide{display:none}
 .ladder{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
 .ladder span{padding:6px 14px;border-radius:999px;border:2px solid var(--line);font-weight:700}
 .ladder .past{border-color:var(--ok);color:var(--ok)}
-.ladder .cur{background:var(--acc);border-color:var(--acc);color:#fff}
+.ladder .cur{background:var(--sel);border-color:var(--sel);color:var(--selInk)}
 #gMeterWrap{display:flex;gap:10px;align-items:center;margin-top:6px}
 .meter{flex:1;height:14px;background:#0e0b13;border-radius:7px;overflow:hidden;border:1px solid var(--line)}
 #gMeter{height:100%;width:0;background:var(--dim)}#gMeter.loud{background:var(--ok)}
@@ -186,7 +189,6 @@ svg.spark{width:100%;height:auto;margin-top:10px;background:#0e0b13;border-radiu
 #repBody details{border-top:2px solid var(--line);padding:8px 0}
 #setBar{border:3px solid var(--warn);border-radius:14px;padding:10px 16px;margin:0 0 10px}
 #setBar p{margin:6px 0}
-@media(max-width:1500px){header{grid-template-columns:auto minmax(0,1fr)}#hdrRight{grid-column:1/-1;justify-content:flex-start}}
 html.fs2{--fs:1.15}
 /* home screen and song tabs */
 #home{padding:20px 24px;max-width:1900px;margin:auto;display:none}
@@ -204,7 +206,7 @@ body:not(.home) #repertoire{display:none}
 #homeBtn{font-weight:700}
 #tabBar{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 16px}
 #tabBar button{min-height:56px;font-size:calc(22px*var(--fs));font-weight:700;padding:8px 24px}
-#tabBar button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+#tabBar button.on{background:var(--sel);color:var(--selInk)}
 .tabPanel{display:none}
 .tabPanel.on{display:block}
 #fixGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
@@ -212,108 +214,271 @@ body:not(.home) #repertoire{display:none}
 #recentList li{display:flex;justify-content:space-between;align-items:center;gap:12px}
 html.fs3{--fs:1.3}
 #fsRow button{min-width:56px;font-weight:700}
-#fsRow button.on{background:var(--acc);color:#fff}
+#fsRow button.on{background:var(--sel);color:var(--selInk)}
+
+/* ===== redesign 2026-12-19 ===== */
+.next,section button.next,.card button.next{background:var(--acc);color:var(--accInk);font-weight:800}
+.next:hover,section button.next:hover,.card button.next:hover{background:#FF6A9D}
+.dim{color:var(--dim)}
+header{display:flex;align-items:center;gap:18px;padding:16px 32px;border-bottom:0;flex-wrap:wrap}
+header h1{font-size:calc(28px*var(--fs));font-weight:800;flex:1}
+.hdrBtn{background:transparent;display:flex;align-items:center;gap:10px;padding:0 14px;font-size:calc(22px*var(--fs))}
+#homeBtn{color:var(--dim);font-weight:400}
+#hdrSong{flex:1;min-width:0}
+#songName{font-size:calc(32px*var(--fs));font-weight:800;margin:0;line-height:1.15;overflow:hidden;text-overflow:ellipsis}
+#songName .dim{font-size:calc(24px*var(--fs));font-weight:400;margin-left:12px}
+#hdrRight{display:flex;gap:8px;align-items:center}
+#hdrMic,#hdrStop{display:none}
+body.home #homeBtn,body.home #hdrSong,body.home #findBtn{display:none}
+body:not(.home) header h1{display:none}
+body.guiding #findBtn,body.guiding #setBtn,body.guiding #homeBtn{display:none}
+body.guiding #hdrStop{display:flex}
+body.guiding.micOn #hdrMic{display:inline-block}
+#hdrSearch{display:none;padding:0 32px 16px;max-width:1100px}
+#hdrSearch.open{display:block}
+#qsRow input{min-height:64px;font-size:calc(24px*var(--fs));border-radius:16px;background:var(--panel)}
+/* song screen */
+#practice{grid-template-columns:minmax(0,1fr) minmax(360px,460px);gap:40px;padding:8px 32px 32px}
+.stage{display:block;position:relative}
+.vbox.off{position:absolute;left:-10000px;top:0;width:640px}
+.vbox .vlabel{display:none}
+.vid{border:0;border-radius:18px}
+#bar{margin-top:18px;gap:14px}
+.ctl{gap:14px}
+#clock{font-size:calc(40px*var(--fs));min-width:150px}
+#playBtn{background:var(--sel);color:var(--selInk);min-width:96px;min-height:72px;border-radius:36px;font-weight:800}
+.seg{display:inline-flex;background:var(--panel);border-radius:14px;padding:5px;gap:4px}
+.seg button{background:transparent;min-height:50px;border-radius:10px;color:var(--dim)}
+.seg button.on{background:var(--sel);color:var(--selInk);font-weight:700}
+section .seg,#drawer .seg{background:var(--bg)}
+section .seg button,#drawer .seg button{background:transparent}
+#speedMenu{position:relative}
+#speedMenu summary{list-style:none;white-space:nowrap;background:var(--panel);border-radius:14px;min-height:60px;padding:0 20px;display:flex;align-items:center;gap:8px;font-weight:400;font-size:calc(22px*var(--fs))}
+#speedMenu summary::-webkit-details-marker{display:none}
+#speedMenu summary::after{content:'';width:10px;height:10px;border-right:3px solid currentColor;border-bottom:3px solid currentColor;transform:rotate(45deg);margin:-6px 0 0 6px}
+#speedMenu[open] #speeds{position:absolute;z-index:6;top:calc(100% + 6px);left:0;background:var(--panel);border-radius:14px;padding:8px;display:flex;flex-direction:column;gap:4px;box-shadow:0 12px 40px #000a;min-width:160px}
+#speeds .hint{display:none}
+#srcBadge{display:none!important}
+#heard{color:var(--ink)}
+#moreTools{border-top:1px solid var(--line);padding-top:12px}
+#moreTools>summary{font-weight:400;color:var(--dim);display:flex;gap:12px;align-items:center;min-height:56px}
+#moreTools>summary strong{color:var(--ink)}
+#moreTools>.row{margin:12px 0 18px}
+#moreTools #lower{padding:0;max-width:none}
+#side{gap:22px}
+#guideBtn{border-radius:22px;padding:28px 30px;display:flex;flex-direction:column;gap:6px;text-align:left;align-items:flex-start}
+#guideBtn .nb{font-size:calc(32px*var(--fs));font-weight:800;line-height:1.1}
+#guideBtn small{font-size:calc(20px*var(--fs));font-weight:400;color:#3A0B1C}
+#bestBox .big{display:block;font-size:calc(48px*var(--fs));font-weight:800;line-height:1.05}
+#bestBox .hint{display:block}
+#timingBox{border:0;padding:0}
+.spot{border:0;background:var(--panel);border-radius:16px;padding:12px 18px}
+#altBox,#setBar{border:2px solid var(--line)}
+#runBox{border:2px solid var(--line)}
+body.guiding #guideBtn,body.guiding #bestBox,body.guiding #moreTools{display:none}
+/* settings drawer */
+#drawerBg{position:fixed;inset:0;background:rgba(8,6,11,.72);display:none;z-index:25}
+#drawer{position:fixed;top:0;right:0;bottom:0;width:min(580px,100vw);background:var(--panel);padding:28px 40px 32px;display:none;flex-direction:column;gap:24px;z-index:26;overflow:auto}
+body.drawer #drawerBg{display:block}
+body.drawer #drawer{display:flex}
+#drawer h2{font-size:calc(32px*var(--fs));font-weight:800;margin:0}
+#drawerClose{width:56px;padding:0;display:flex;align-items:center;justify-content:center}
+#fsRow{display:flex}
+#fsRow button{flex:1;min-width:0}
+#fsRow button[data-fs="2"]{font-size:calc(25px*var(--fs))}
+#fsRow button[data-fs="3"]{font-size:calc(28px*var(--fs))}
+.dList{display:flex;flex-direction:column}
+.dList>a,.dList>button{display:flex;align-items:center;gap:16px;padding:16px 0;border-top:1px solid var(--line);text-decoration:none;background:transparent!important;border-radius:0;text-align:left;width:100%;font-size:calc(22px*var(--fs))}
+.dList>:last-child{border-bottom:1px solid var(--line)}
+.dList span{flex:1}
+.toggle{display:flex;align-items:center;gap:16px;padding:18px 20px;border-radius:16px;background:var(--bg);cursor:pointer}
+.toggle>span{flex:1;display:flex;flex-direction:column}
+.toggle small{font-size:calc(20px*var(--fs));color:var(--dim)}
+.toggle input{width:30px;height:30px;min-height:30px;flex:none}
+#hStop{margin-top:auto;background:transparent!important;box-shadow:inset 0 0 0 2px var(--line)}
+#rankBtn{background:var(--sel)!important;color:var(--selInk)}
+body:not(.stream) [data-tab="stream"],body:not(.stream) [data-panel="stream"]{display:none!important}
+/* home */
+#homeGrid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:56px;padding:16px 16px 32px}
+.homeAsk{display:block;font-size:calc(40px*var(--fs));font-weight:800;line-height:1.1;margin-bottom:14px}
+#homeSearch #qsRow input{min-height:80px;font-size:calc(28px*var(--fs));border-radius:18px}
+.card{background:var(--panel);border-radius:24px;padding:32px;display:flex;flex-direction:column;gap:18px;margin-top:36px}
+.card .title{font-size:calc(44px*var(--fs));font-weight:800;line-height:1.05}
+.card .stats{display:flex;gap:40px;flex-wrap:wrap}
+.card .stats strong{font-size:calc(30px*var(--fs))}
+.card .next{align-self:flex-start;font-size:calc(26px*var(--fs));min-height:72px;padding:0 40px;border-radius:16px}
+.homeR h2{font-size:calc(32px*var(--fs));font-weight:800;margin:0}
+#coachSec{background:transparent;padding:0}
+#coachSec button{background:var(--panel)}
+#homeLegacy{display:none}
+#setSec,#repSec{display:none}
+#setSec.open,#repSec.open{display:block}
+#repertoire{display:block}
+#drawer .seg button.on,#drawer .seg button[aria-pressed="true"]{background:var(--sel);color:var(--selInk)}
+/* iPad portrait and narrow windows: one column */
+@media(max-width:1100px){
+  #practice{grid-template-columns:minmax(0,1fr);gap:28px;padding:8px 24px 32px}
+  #homeGrid{grid-template-columns:minmax(0,1fr);gap:40px}
+  body:not(.home):not(.guiding) #side{padding-bottom:140px}
+  #guideBtn{position:fixed;left:24px;right:24px;bottom:20px;z-index:8;max-width:760px;margin:auto;padding:18px 28px;box-shadow:0 8px 30px #000c}
+  body.home #guideBtn{display:none}
+}
+/* phones and narrow windows */
+@media(max-width:700px){
+  header{padding:10px 12px;gap:6px;flex-wrap:nowrap}
+  .hdrBtn{padding:0 10px;min-width:48px;justify-content:center}
+  .hdrBtn .lbl{display:none}
+  #songName{font-size:calc(24px*var(--fs))}
+  #songName .dim{display:block;margin:0;font-size:calc(20px*var(--fs))}
+  #hdrSearch{padding:0 12px 12px}
+  #practice{display:block;padding:0}
+  .vid{border-radius:0}
+  .stage{margin:0 -0px}
+  #clock{position:absolute;right:8px;top:8px;z-index:2;font-size:calc(24px*var(--fs));min-width:0;background:rgba(21,17,27,.8);padding:2px 10px;border-radius:10px}
+  #bar{padding:0 12px;position:static}
+  #mainCol{position:relative}
+  .ctl{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:8px}
+  #backBtn{padding:0 12px}
+  #speedMenu summary{padding:0 10px;justify-content:center;font-size:calc(20px*var(--fs))}
+  #speedMenu summary::after{margin-left:2px}
+  #fsRow button[data-fs="2"]{font-size:calc(22px*var(--fs))}
+  #fsRow button[data-fs="3"]{font-size:calc(24px*var(--fs))}
+  .ctl .seg{grid-column:1/-1;order:5;display:flex}
+  .ctl .seg button{flex:1}
+  #side{padding:12px 12px 120px}
+  #guideBtn{position:fixed;left:12px;right:12px;bottom:12px;z-index:8;padding:16px 20px;box-shadow:0 8px 30px #000c}
+  #guideBtn small{display:none}
+  #guideBtn .nb{font-size:calc(26px*var(--fs))}
+  #drawer{width:100vw;padding:20px}
+  #homeGrid{display:block;padding:8px 0 24px}
+  #home{padding:12px}
+  .homeAsk{font-size:calc(30px*var(--fs))}
+  .card{padding:20px;margin-top:20px}
+  .card .title{font-size:calc(32px*var(--fs))}
+  #fixGrid{grid-template-columns:minmax(0,1fr)}
+  #lower{padding:0}
+}
 </style>
 </head>
 <body>
+
+
 <header>
+  <button id="homeBtn" class="hdrBtn" aria-label="Home"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg><span class="lbl">Home</span></button>
   <h1>Karaoke Coach</h1>
-  <div id="qsWrap">
-    <div id="qsRow">
-      <input id="qs" placeholder="Find a song: vault, then YouTube" autocomplete="off" aria-label="Find a song">
-      <a href="#repertoire">Repertoire</a>
-      <a href="#advanced" id="advLink">Advanced search</a>
-    </div>
-    <div id="qsPanel"></div>
-  </div>
+  <div id="hdrSong"><div id="songName">Pick a song to start</div></div>
   <div id="hdrRight">
-    <button id="homeBtn" class="big">Home</button>
-    <button id="rankBtn" style="display:none">Review channel ranking</button>
-    <span class="row" id="fsRow" role="group" aria-label="Text size"><button data-fs="1" title="Normal text">A</button><button data-fs="2" title="Bigger text">A+</button><button data-fs="3" title="Biggest text">A++</button></span>
-    <button id="cmdBtn">Voice and key commands</button>
-    <a href="#ipad" id="setupLink" class="pill go">iPad setup</a>
+    <span id="hdrMic" class="pill">Mic on</span>
+    <button id="hdrStop" class="hdrBtn">Stop</button>
+    <button id="findBtn" class="hdrBtn" aria-label="Find a song"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="lbl">Find a song</span></button>
+    <button id="setBtn" class="hdrBtn" aria-label="Settings" aria-expanded="false"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg><span class="lbl">Settings</span></button>
   </div>
 </header>
 <div id="ipadTop"></div>
-
-<div id="home">
-  <div id="hBack" style="display:none"><button class="big" id="hBackBtn">Back to the song</button></div>
-  <div id="homeBig">
-    <button class="big homeBtn" id="hPlan">Today's plan<small>Opens the first song of the plan</small></button>
-    <button class="big homeBtn" id="hPick">Pick a song<small>Search your vault, then YouTube</small></button>
-    <button class="big homeBtn" id="hSet">Rehearse a setlist<small>Sing a stream night in order</small></button>
-  </div>
+<div id="hdrSearch"></div>
+<div id="drawerBg"></div>
+<aside id="drawer" role="dialog" aria-modal="true" aria-label="Settings">
+  <div class="row" style="justify-content:space-between"><h2>Settings</h2><button id="drawerClose" aria-label="Close settings"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div><div class="hint" style="margin-bottom:10px">Text size</div>
+    <div class="seg" id="fsRow" role="group" aria-label="Text size"><button data-fs="1">Normal</button><button data-fs="2">Bigger</button><button data-fs="3">Biggest</button></div></div>
+  <nav class="dList">
+    <button id="cmdBtn"><span>Voice and key commands</span><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+    <a href="#advanced" id="advLink"><span>Advanced search</span><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
+    <a href="#repertoire"><span>Repertoire</span><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
+    <button id="rankOpenD"><span>Channel ranking</span><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+  </nav>
+  <button id="rankBtn" style="display:none">Review channel ranking</button>
+  <div id="setupState" style="display:none"></div>
+<div id="ipad">
   <section>
-    <h2>Recent songs</h2>
-    <ul id="recentList" class="repList"></ul>
-    <div class="row"><button id="hAll">All songs</button><button id="hStop" style="display:none">Stop Karaoke Coach</button></div>
+    <h2>This iPad</h2>
+    <div id="installTip" style="display:none"><strong>Tip:</strong> tap Share, then <strong>Add to Home Screen</strong>. It then opens like an app.</div>
+    <div class="grid">
+      <div>
+        <strong>Songs and progress from the PC</strong>
+        <p class="hint" id="listInfo"></p>
+        <button id="listBtn" class="big">Update from PC</button>
+        <input type="file" id="listFile" multiple style="display:none">
+        <p class="hint">In your vault, open <strong>Karaoke Top-Level</strong>. Pick <strong>Karaoke Coach for iPad</strong>. Do this after you add songs or practice on the PC.</p>
+      </div>
+      <div>
+        <strong>Send this iPad's practice to the PC</strong>
+        <p class="hint" id="pcSyncState"></p>
+        <button id="vaultBtn" class="big">Send to PC</button>
+        <p class="hint">Saves it in your vault. Obsidian opens for a moment, then come back here.</p>
+      </div>
+      <div>
+        <strong>YouTube key (optional)</strong>
+        <p class="hint">Only needed to search YouTube for songs not in your vault. Vault songs and pasted links work without it.</p>
+        <div id="keySet" style="display:none"><p><span class="pill ok">YouTube key saved ✓</span></p><div class="row"><button id="keyReplace">Replace</button><button id="keyRemove">Remove</button></div></div>
+        <div id="keyAsk"><input id="ytKey" type="password" placeholder="Paste your key here" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="row" style="margin-top:8px"><button id="keySave">Save key</button></div></div>
+        <p class="hint">Kept only on this iPad. It is never shown again.</p>
+      </div>
+      <div>
+        <label class="hint">Vault name in Obsidian<input id="vaultName" autocapitalize="off"></label>
+        <p class="hint">Notes open Obsidian for a moment to add them to the song note.</p>
+      </div>
+    </div>
   </section>
+</div>
+  <label class="toggle" style="display:none"><span><span>Stream tools</span><small>Twitch chat, overlay, chat notes. PC only.</small></span><input type="checkbox" id="streamTools"></label>
+  <button id="hStop" style="display:none">Stop Karaoke Coach</button>
+</aside>
+<div id="home">
+  <div id="hBack" style="display:none"><button id="hBackBtn">Back to the song</button></div>
+  <div id="homeGrid">
+    <div class="homeL">
+      <label for="qs" class="homeAsk">What are we singing?</label>
+      <div id="homeSearch">  <div id="qsWrap">
+    <div id="qsRow">
+      <input id="qs" placeholder="Song or artist" autocomplete="off" aria-label="Find a song">
+    </div>
+    <div id="qsPanel"></div>
+  </div>
+</div>
+      <p class="hint">Your vault first, then YouTube.</p>
+      <div id="pickUp" class="card" style="display:none"></div>
+    </div>
+    <div class="homeR">
+  <section id="coachSec">
+    <h2>Today's plan</h2>
+    <p class="hint">Built from your run history. Short, and ends on a win.</p>
+    <ol id="coachList" class="repList"></ol>
+    <div class="row"><button id="coachNew">Another plan</button><button id="coachAll">Make it a setlist</button></div>
+  </section>
+      <div class="row" style="margin-top:12px"><button id="hSet">Rehearse a setlist</button><button id="hAll">All songs</button></div>
+    </div>
+  </div>
+  <div id="homeLegacy"><button id="hPlan">Today's plan</button><button id="hPick">Pick a song</button><ul id="recentList"></ul></div>
 </div>
 
 <div id="practice">
-  <div>
-    <div id="songName">Pick a song to start</div>
+  <div id="mainCol">
     <div id="setBar" style="display:none"></div>
     <div class="stage" id="stage">
-      <div><div class="vid live" id="kWrap"><div id="kPlayer"></div></div><div class="vlabel">Karaoke</div></div>
-      <div><div class="vid" id="oWrap"><div id="oPlayer"></div></div><div class="vlabel">Original</div></div>
+      <div class="vbox" id="kBox"><div class="vid live" id="kWrap"><div id="kPlayer"></div></div><div class="vlabel">Karaoke</div></div>
+      <div class="vbox off" id="oBox"><div class="vid" id="oWrap"><div id="oPlayer"></div></div><div class="vlabel">Original</div></div>
     </div>
     <div id="bar">
-      <div class="row">
+      <div class="row ctl">
         <span id="clock">0:00.0</span>
-        <button class="big" id="playBtn">Play</button>
+        <button id="playBtn">Play</button>
         <button id="backBtn">Back 5 s</button>
-        <button class="big" id="srcBtn">Hear original</button>
+        <details id="speedMenu"><summary id="speedSum">Speed 100%</summary><span id="speeds" aria-label="Speed"></span></details>
+        <div class="seg" role="group" aria-label="Which audio"><button id="srcKar" class="on">Karaoke</button><button id="srcBtn">Original</button></div>
         <span id="srcBadge" class="pill">Hearing karaoke</span>
         <span id="pitchPill" class="pill" style="display:none">Pitch: …</span>
         <span id="popWarn" class="pill warn" style="display:none"></span>
       </div>
-      <div class="row">
-        <button id="guideBtn" class="big">Guided practice</button>
-        <button id="markA">Trouble spot start</button>
-        <button id="markB">Trouble spot end</button>
-        <button id="pageBtn" title="Tap when the lyrics on screen change page">Mark lyric page</button>
-        <button id="voiceBtn">Voice commands: off</button>
-        <button id="recBtn">Record note</button>
-        <span class="row" id="speeds" aria-label="Speed"></span>
-      </div>
       <div id="heard" aria-live="polite"></div>
-    </div>
-  </div>
-
-  <div id="side">
-    <div id="runBox" style="display:none"></div>
-    <div id="guideBox" style="display:none">
-      <div class="row" style="justify-content:space-between;margin:0"><h2 id="gHead" style="margin:0"></h2><button id="gQuit" class="small">Stop</button></div>
-      <div id="gMeterWrap" class="hint" style="display:none">Mic <div class="meter"><div id="gMeter"></div></div></div>
-      <div id="gBody"></div>
-    </div>
-    <div id="altBox" style="display:none">
-      <div class="row" style="justify-content:space-between"><strong id="altHead">Playable versions</strong><button id="altClose" class="small">Hide</button></div>
-      <div class="hint" id="altNote"></div>
-      <ul id="altList"></ul>
-    </div>
-    <div id="timingBox">
-      <div class="row"><span id="timingBadge" class="pill">Lyric timing: no song</span></div>
-      <div id="timingAsk" class="row" style="margin-top:8px;display:none">
-        <span class="hint">No timed lyrics found.</span>
-        <button id="tapYes">Tap pages on this run</button>
-        <button id="tapSkip">Skip</button>
-      </div>
-      <div id="tapInfo" class="hint" style="margin-top:6px;display:none"></div>
-    </div>
-    <div class="row">
-      <h2 style="margin:0">Trouble spots</h2>
-      <span class="hint" id="pending"></span>
-    </div>
-    <div class="row small">
-      <label class="hint">Start early <select id="lead"><option value="0">None</option><option value="2" selected>2 s</option><option value="4">4 s</option></select></label>
-      <label class="hint">Rest between loops <select id="gap"><option value="0" selected>None</option><option value="2">2 s</option><option value="4">4 s</option></select></label>
-    </div>
-    <div id="spots"></div>
-  </div>
-</div>
-
+      <details id="moreTools"><summary><strong>More tools</strong> <span>Mark a spot, lyric page, voice, notes, lyrics, history, links</span></summary>
+        <div class="row">
+          <button id="markA">Trouble spot start</button>
+          <button id="markB">Trouble spot end</button>
+          <button id="pageBtn" title="Tap when the lyrics on screen change page">Mark lyric page</button>
+          <button id="voiceBtn">Voice commands: off</button>
+          <button id="recBtn">Record note</button>
+        </div>
 <div id="lower">
   <div id="tabBar" role="tablist" aria-label="Song tabs">
     <button role="tab" data-tab="lyrics">Lyrics</button>
@@ -396,14 +561,47 @@ html.fs3{--fs:1.3}
   </div>
 </div>
 
+      </details>
+    </div>
+  </div>
+
+  <div id="side">
+    <div id="runBox" style="display:none"></div>
+    <div id="guideBox" style="display:none">
+      <div class="row" style="justify-content:space-between;margin:0"><h2 id="gHead" style="margin:0"></h2><button id="gQuit" class="small">Stop</button></div>
+      <div id="gMeterWrap" class="hint" style="display:none">Mic <div class="meter"><div id="gMeter"></div></div></div>
+      <div id="gBody"></div>
+    </div>
+    <div id="altBox" style="display:none">
+      <div class="row" style="justify-content:space-between"><strong id="altHead">Playable versions</strong><button id="altClose" class="small">Hide</button></div>
+      <div class="hint" id="altNote"></div>
+      <ul id="altList"></ul>
+    </div>
+    <button id="guideBtn" class="next"><span class="nb">Start guided practice</span><small>One run, then it drills the hard parts.</small></button>
+    <div id="bestBox"></div>
+    <div id="timingBox">
+      <div class="row"><span id="timingBadge" class="pill">Lyric timing: no song</span></div>
+      <div id="timingAsk" class="row" style="margin-top:8px;display:none">
+        <span class="hint">No timed lyrics found.</span>
+        <button id="tapYes">Tap pages on this run</button>
+        <button id="tapSkip">Skip</button>
+      </div>
+      <div id="tapInfo" class="hint" style="margin-top:6px;display:none"></div>
+    </div>
+    <div class="row">
+      <h2 style="margin:0">Trouble spots</h2>
+      <span class="hint" id="pending"></span>
+    </div>
+    <div class="row small">
+      <label class="hint">Start early <select id="lead"><option value="0">None</option><option value="2" selected>2 s</option><option value="4">4 s</option></select></label>
+      <label class="hint">Rest between loops <select id="gap"><option value="0" selected>None</option><option value="2">2 s</option><option value="4">4 s</option></select></label>
+    </div>
+    <div id="spots"></div>
+  </div>
+</div>
+
 <div id="repertoire">
-  <section>
-    <h2>Today's plan</h2>
-    <p class="hint">Built from your run history. Short, and ends on a win.</p>
-    <ol id="coachList" class="repList"></ol>
-    <div class="row"><button id="coachNew">Another plan</button><button id="coachAll">Make it a setlist</button></div>
-  </section>
-  <section>
+  <section id="setSec">
     <h2>Setlist rehearsal</h2>
     <p class="hint">Practice a stream night in order. Each song plays from the top at full speed. The next one starts after a 10-second break.</p>
     <div class="row"><label class="hint">Setlist <select id="setPick"></select></label><button id="setNew">New setlist</button><button id="setDel">Delete</button></div>
@@ -411,42 +609,9 @@ html.fs3{--fs:1.3}
     <ol id="setItems" class="repList"></ol>
     <div class="row"><button id="setAddCur">Add the open song</button><button class="big" id="setGo">Rehearse from the top</button></div>
   </section>
-  <section>
+  <section id="repSec">
     <h2>Repertoire</h2>
     <div id="repBody"><p class="hint">Loading your vault list…</p></div>
-  </section>
-</div>
-
-<div id="ipad">
-  <section>
-    <h2>iPad setup</h2>
-    <div id="installTip" style="display:none"><strong>Tip:</strong> tap Share, then <strong>Add to Home Screen</strong>. It then opens like an app.</div>
-    <div class="grid">
-      <div>
-        <strong>Songs and progress from the PC</strong>
-        <p class="hint" id="listInfo"></p>
-        <button id="listBtn" class="big">Update from PC</button>
-        <input type="file" id="listFile" multiple style="display:none">
-        <p class="hint">In your vault, open <strong>Karaoke Top-Level</strong>. Pick <strong>Karaoke Coach for iPad</strong>. Do this after you add songs or practice on the PC.</p>
-      </div>
-      <div>
-        <strong>Send this iPad's practice to the PC</strong>
-        <p class="hint" id="pcSyncState"></p>
-        <button id="vaultBtn" class="big">Send to PC</button>
-        <p class="hint">Saves it in your vault. Obsidian opens for a moment, then come back here.</p>
-      </div>
-      <div>
-        <strong>YouTube key (optional)</strong>
-        <p class="hint">Only needed to search YouTube for songs not in your vault. Vault songs and pasted links work without it.</p>
-        <div id="keySet" style="display:none"><p><span class="pill ok">YouTube key saved ✓</span></p><div class="row"><button id="keyReplace">Replace</button><button id="keyRemove">Remove</button></div></div>
-        <div id="keyAsk"><input id="ytKey" type="password" placeholder="Paste your key here" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="row" style="margin-top:8px"><button id="keySave">Save key</button></div></div>
-        <p class="hint">Kept only on this iPad. It is never shown again.</p>
-      </div>
-      <div>
-        <label class="hint">Vault name in Obsidian<input id="vaultName" autocapitalize="off"></label>
-        <p class="hint">Notes open Obsidian for a moment to add them to the song note.</p>
-      </div>
-    </div>
   </section>
 </div>
 
@@ -922,7 +1087,9 @@ function layout() {
   $('oWrap').classList.toggle('live', mode === 'o');
   $('srcBadge').textContent = mode === 'k' ? 'Hearing karaoke' : 'Hearing original';
   $('srcBadge').classList.toggle('orig', mode === 'o');
-  $('srcBtn').textContent = mode === 'k' ? 'Hear original' : 'Back to karaoke';
+  $('srcKar').classList.toggle('on', mode === 'k'); $('srcBtn').classList.toggle('on', mode === 'o');
+  $('srcKar').setAttribute('aria-pressed', mode === 'k'); $('srcBtn').setAttribute('aria-pressed', mode === 'o');
+  $('kBox').classList.toggle('off', mode !== 'k'); $('oBox').classList.toggle('off', mode !== 'o');
 }
 // want: 'k' or 'o' to switch to that one; empty to flip.
 function toggleSource(want) {
@@ -954,9 +1121,10 @@ function stepRate(dir) {
   setRate(SPEEDS[n]); return SPEEDS[n];
 }
 function renderSpeeds() {
-  $('speeds').innerHTML = '<span class="hint">Speed</span>' + SPEEDS.map(s => `<button data-rate="${s}" class="${s === rate ? 'on' : ''}">${Math.round(s * 100)}%</button>`).join('');
+  $('speedSum').textContent = 'Speed ' + Math.round(rate * 100) + '%';
+  $('speeds').innerHTML = SPEEDS.map(s => `<button data-rate="${s}" class="${s === rate ? 'on' : ''}">${Math.round(s * 100)}%</button>`).join('');
 }
-$('speeds').onclick = e => { const b = e.target.closest('[data-rate]'); if (b) setRate(+b.dataset.rate); };
+$('speeds').onclick = e => { const b = e.target.closest('[data-rate]'); if (b) { setRate(+b.dataset.rate); $('speedMenu').open = false; } };
 
 // ---------- loop clock ----------
 setInterval(() => {
@@ -981,7 +1149,8 @@ function play() { if (song) active().playVideo(); }
 function pause() { if (song) active().pauseVideo(); }
 $('playBtn').onclick = playPause;
 $('backBtn').onclick = () => seekK(kTime() - 5);
-$('srcBtn').onclick = () => { if (needOriginal()) toggleSource() || toast('The videos are still loading. Try again in a moment.'); };
+$('srcBtn').onclick = () => { if (mode === 'o') return; if (needOriginal()) toggleSource('o') || toast('The videos are still loading. Try again in a moment.'); };
+$('srcKar').onclick = () => { if (mode === 'o') toggleSource('k'); };
 // Explains why the original can't play yet, and where to fix it. True when it can.
 function needOriginal() {
   if (!song) { toast('Pick a song first, with Find a song at the top.'); return false; }
@@ -1238,7 +1407,7 @@ function renderQS() {
   if (!q) { panel.classList.remove('open'); return; }
   const v = vaultHits(q).slice(0, 8);
   let h = '<div class="qsHead">In your vault</div>';
-  h += v.length ? v.map(s => `<button class="res" data-path="${esc(s.path)}">${esc(s.title)}<span class="meta">${esc(s.artist || '')}${s.creator ? ' · ' + esc(s.creator) : ''}${s.status ? ' · ' + esc(statusName(s.status)) : ''}</span></button>`).join('') : (vaultSongs.length ? '<div class="qsBtns hint">No match in your song list.</div>' : '<div class="qsBtns hint">Your song list is not loaded yet. <a href="#ipad">Load it in iPad setup</a>.</div>');
+  h += v.length ? v.map(s => `<button class="res" data-path="${esc(s.path)}">${esc(s.title)}<span class="meta">${esc(s.artist || '')}${s.creator ? ' · ' + esc(s.creator) : ''}${s.status ? ' · ' + esc(statusName(s.status)) : ''}</span></button>`).join('') : (vaultSongs.length ? '<div class="qsBtns hint">No match in your song list.</div>' : '<div class="qsBtns hint">Your song list is not loaded yet. Tap Update from PC in Settings.</div>');
   const ytRow = r => `<button class="res" data-yt="${esc(r.id)}" data-title="${esc(r.title)}" data-artist="">${esc(r.title)}<span class="meta">${rankOf(r.channel) ? '<span class="rk">Your #' + rankOf(r.channel) + '</span> · ' : ''}${esc(r.channel)}${r.length ? ' · ' + esc(r.length) : ''}${r.embed === 'no' ? ' · blocked here' : ''}</span></button>`;
   if (qsState.busy === 'yt') h += '<div class="qsHead">YouTube</div><div class="qsBtns hint">Searching YouTube…</div>';
   else if (qsState.yt) {
@@ -1248,7 +1417,7 @@ function renderQS() {
     if (other.length) h += '<div class="qsHead">YouTube: other channels</div>' + other.map(ytRow).join('');
   }
   else if (window.kpIpad.S.ytKey) h += '<div class="qsHead">YouTube</div><div class="qsBtns"><button data-run="yt">Search YouTube here</button></div>';
-  else h += '<div class="qsHead">Not in your vault?</div><div class="qsBtns"><input id="qsPaste" placeholder="Paste a YouTube link" autocomplete="off" autocapitalize="off" spellcheck="false"><button data-paste="1" class="go">Open it</button></div><div class="qsBtns hint">Optional: a YouTube key in iPad setup lets you search YouTube here.</div>';
+  else h += '<div class="qsHead">Not in your vault?</div><div class="qsBtns"><input id="qsPaste" placeholder="Paste a YouTube link" autocomplete="off" autocapitalize="off" spellcheck="false"><button data-paste="1" class="go">Open it</button></div><div class="qsBtns hint">Optional: a YouTube key in Settings lets you search YouTube here.</div>';
   h += '<div class="qsBtns"><a href="#advanced" data-adv="1">Open advanced search with this</a></div>';
   panel.innerHTML = h; panel.classList.add('open');
 }
@@ -1309,9 +1478,10 @@ function openSong(rec) {
   noteRun(); runResult = null; run = null;
   song = rec; song.used = Date.now(); song.spots = song.spots || []; loopId = null; pendingA = null; save();
   $('qsPanel').classList.remove('open'); $('altBox').style.display = 'none'; popNeed.k = popNeed.o = false; $('popWarn').style.display = 'none';
-  $('songName').textContent = song.title + (song.artist ? ' · ' + song.artist : '');
+  $('songName').innerHTML = '<strong>' + esc(song.title) + '</strong>' + (song.artist ? '<span class="dim">' + esc(song.artist) + '</span>' : '');
+  $('hdrSearch').classList.remove('open');
   $('pending').textContent = ''; heard('');
-  showOffset(); showLinks(); renderSpots(); layout(); renderAdv(); buildMarks(); renderTiming(); renderRunCard(); renderHistory();
+  showOffset(); showLinks(); renderSpots(); layout(); renderAdv(); buildMarks(); renderTiming(); renderRunCard(); renderHistory(); renderBest();
   cueSong();
   loadNote().then(lookupLyrics);
   announceSong();
@@ -1662,7 +1832,7 @@ function statusNow() {
 }
 let lastStatus = '';
 setInterval(() => {
-  const j = JSON.stringify(statusNow());
+  const j = JSON.stringify(streamOn() ? statusNow() : { song: '' });
   if (j === lastStatus) return;
   lastStatus = j;
   fetch('/api/status', { method: 'POST', body: j }).catch(() => { lastStatus = ''; });
@@ -1676,13 +1846,14 @@ let sb = null, sbOk = false, sbWarned = false, lastAnnounced = '', lastPractice 
 const noteTimes = {};
 function sbShow() { $('sbState').textContent = 'Streamer.bot: ' + (sbOk ? 'connected' : 'not connected'); $('sbState').classList.toggle('ok', sbOk); }
 function sbConnect() {
+  if (!streamOn()) return;
   try { sb = new WebSocket(SB_URL); } catch { setTimeout(sbConnect, 10000); return; }
   sb.onopen = () => {
     sbOk = true; sbShow();
     sb.send(JSON.stringify({ request: 'Subscribe', id: 'kp-sub', events: { Twitch: ['ChatMessage'] } }));
     announceSong();
   };
-  sb.onclose = () => { sbOk = false; sbShow(); setTimeout(sbConnect, 10000); };
+  sb.onclose = () => { sbOk = false; sbShow(); setTimeout(() => { if (streamOn() && (!sb || sb.readyState > 1)) sbConnect(); }, 10000); };
   sb.onerror = () => {};
   sb.onmessage = e => {
     let m; try { m = JSON.parse(e.data); } catch { return; }
@@ -2099,8 +2270,8 @@ function finishGuide() {
 // ----- panel -----
 function renderGuide() {
   const box = $('guideBox');
-  $('guideBtn').classList.toggle('on', !!G);
-  $('guideBtn').textContent = G ? 'Stop guide' : 'Guided practice';
+  document.body.classList.toggle('guiding', !!G);
+  document.body.classList.toggle('micOn', !!G && !!G.mic);
   if (!G) { box.style.display = 'none'; return; }
   box.style.display = '';
   const hasLines = timedLines().length > 0;
@@ -2149,6 +2320,7 @@ function renderGuide() {
   $('gMeterWrap').style.display = mic ? '' : 'none';
 }
 $('guideBtn').onclick = () => G ? quitGuide() : startGuide();
+$('hdrStop').onclick = () => { if (G) quitGuide(); };
 $('gQuit').onclick = quitGuide;
 $('guideBox').onclick = e => {
   const id = e.target.closest('button,a')?.id;
@@ -2213,6 +2385,7 @@ function showSongScreen() { document.body.classList.remove('home'); }
 function goHome() {
   if (song) { pause(); [kp, op].forEach(p => { if (p instanceof PopPlayer) p.close(); }); }
   document.body.classList.add('home');
+  $('homeSearch').prepend($('qsWrap')); $('hdrSearch').classList.remove('open');
   $('hBack').style.display = song ? '' : 'none';
   if (song) $('hBackBtn').textContent = 'Back to ' + song.title;
   renderRecent(); window.scrollTo({ top: 0 });
@@ -2221,20 +2394,69 @@ function renderRecent() {
   const list = Object.entries(data.songs || {}).filter(([k, v]) => v && v.used && v.title).sort((a, b) => b[1].used - a[1].used).slice(0, 5);
   $('recentList').innerHTML = list.length ? list.map(([k, v]) => `<li><span><strong>${esc(v.title)}</strong>${v.artist ? ' · ' + esc(v.artist) : ''}</span><span class="row small"><button data-recent="${esc(k)}">Open</button></span></li>`).join('')
     : '<li class="hint">Songs you open show here.</li>';
+  renderPickUp();
+}
+function renderPickUp() {
+  const box = $('pickUp');
+  const e = Object.entries(data.songs || {}).filter(([k, v]) => v && v.used && v.title).sort((a, b) => b[1].used - a[1].used)[0];
+  if (!e) { box.style.display = 'none'; box.innerHTML = ''; return; }
+  const [k, v] = e, runs = v.runs || [];
+  const best = runs.filter(r => r.rate >= 0.999).reduce((m, r) => Math.max(m, r.score), -1);
+  const left = (v.spots || []).filter(x => x.status !== 'Mastered').length;
+  box.innerHTML = `<span class="hint">Pick up where you left off</span><span class="title">${esc(v.title)}</span>${v.artist ? `<span class="dim">${esc(v.artist)}</span>` : ''}
+    <div class="stats"><span><strong>${best >= 0 ? best + '%' : '–'}</strong><br><span class="hint">Best at full speed</span></span><span><strong>${left}</strong><br><span class="hint">Trouble spot${left === 1 ? '' : 's'} left</span></span></div>
+    <div class="row"><button class="next" data-pgo="${esc(k)}">Start guided practice</button><button data-popen="${esc(k)}">Open</button></div>`;
+  box.style.display = '';
+}
+$('pickUp').onclick = e => {
+  const g = e.target.closest('[data-pgo]'), o = e.target.closest('[data-popen]'); const b = g || o; if (!b) return;
+  const r = data.songs[g ? g.dataset.pgo : o.dataset.popen]; if (!r) return;
+  openSong(r); if (g) setTimeout(() => { if (!G) startGuide(); }, 600);
+};
+function renderBest() {
+  const box = $('bestBox');
+  const runs = song ? (song.runs || []) : [];
+  if (!runs.length) { box.innerHTML = '<span class="hint">Best at full speed</span><span class="hint">No scored runs yet. Sing from the first line to the last and your score shows here.</span>'; return; }
+  const best = runs.filter(r => r.rate >= 0.999).reduce((m, r) => Math.max(m, r.score), -1);
+  const last = [...runs].sort((a, b) => b.id - a.id)[0];
+  box.innerHTML = `<span class="hint">Best at full speed</span><span class="big">${best >= 0 ? best + '%' : '–'}</span>
+    <span class="hint">Last run: ${last.score}% at ${Math.round(last.rate * 100)}% speed, ${esc(new Date(last.id).toLocaleDateString())}</span>`;
 }
 $('recentList').onclick = e => { const b = e.target.closest('[data-recent]'); if (!b) return; const r = data.songs[b.dataset.recent]; if (r) openSong(r); };
 $('homeBtn').onclick = goHome;
 $('hBackBtn').onclick = () => { showSongScreen(); window.scrollTo({ top: 0 }); };
 $('hPlan').onclick = () => { const b = document.querySelector('#coachList [data-cgo]'); if (b) b.click(); else { toast('Your plan is still loading. Try again in a moment.'); } };
 $('hPick').onclick = () => { $('qs').focus(); $('qs').select(); toast('Type a song name in the box at the top.'); };
-$('hSet').onclick = () => { const sec = $('setPick').closest('section'); sec.scrollIntoView({ behavior: 'smooth', block: 'start' }); sec.classList.remove('flash'); void sec.offsetWidth; sec.classList.add('flash'); };
+$('hSet').onclick = () => { const sec = $('setPick').closest('section'); sec.classList.add('open'); sec.scrollIntoView({ behavior: 'smooth', block: 'start' }); sec.classList.remove('flash'); void sec.offsetWidth; sec.classList.add('flash'); };
 function openAdvanced() { $('advanced').classList.add('open'); setTimeout(() => $('advanced').scrollIntoView({ behavior: 'smooth', block: 'start' }), 30); }
 $('hAll').onclick = openAdvanced;
 document.addEventListener('click', e => {
   const a = e.target.closest('a[href="#advanced"], a[href="#repertoire"]'); if (!a) return;
   if (a.getAttribute('href') === '#advanced') openAdvanced();
-  else { e.preventDefault(); goHome(); setTimeout(() => $('repertoire').scrollIntoView({ behavior: 'smooth', block: 'start' }), 30); }
+  else { e.preventDefault(); goHome(); $('repSec').classList.add('open'); setTimeout(() => $('repSec').scrollIntoView({ behavior: 'smooth', block: 'start' }), 30); }
 }, true);
+// ----- settings drawer and find box -----
+function openDrawer() { document.body.classList.add('drawer'); $('setBtn').setAttribute('aria-expanded', 'true'); $('streamTools').checked = streamOn(); $('drawerClose').focus(); }
+function closeDrawer() { document.body.classList.remove('drawer'); $('setBtn').setAttribute('aria-expanded', 'false'); }
+$('setBtn').onclick = () => document.body.classList.contains('drawer') ? closeDrawer() : openDrawer();
+$('drawerClose').onclick = closeDrawer; $('drawerBg').onclick = closeDrawer;
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('drawer')) closeDrawer(); });
+document.querySelector('#drawer .dList').addEventListener('click', e => { if (e.target.closest('a,button')) closeDrawer(); });
+$('rankOpenD').onclick = () => { renderRank(); $('rankDlg').classList.add('open'); $('rankClose').focus(); };
+$('findBtn').onclick = () => {
+  const h = $('hdrSearch'), open = !h.classList.contains('open');
+  h.classList.toggle('open', open);
+  if (open) { h.appendChild($('qsWrap')); $('qs').focus(); $('qs').select(); }
+};
+function streamOn() { return !!cfg().streamTools; }
+function applyStream() {
+  const on = streamOn();
+  document.body.classList.toggle('stream', on);
+  if (!on && document.querySelector('[data-panel="stream"].on')) showTab('lyrics');
+  if (on && (!sb || sb.readyState > 1)) sbConnect();
+  if (!on && sb) { try { sb.close(); } catch {} }
+}
+$('streamTools').onchange = () => { cfg().streamTools = $('streamTools').checked; save(); applyStream(); };
 $('hStop').onclick = async () => {
   try { await fetch('/api/data', { method: 'POST', body: JSON.stringify(data) }); } catch {}
   try { await fetch('/api/stop', { method: 'POST', body: '{}' }); } catch {}
@@ -2388,6 +2610,7 @@ $('runBox').onclick = e => {
 
 // History: newest first, speed on every row, a small trend line, delete with Undo.
 function renderHistory() {
+  try { renderBest(); } catch {}
   const box = $('histBody');
   if (!song) { box.innerHTML = '<p class="hint">Pick a song to see its runs.</p>'; return; }
   const R2 = [...(song.runs || [])].sort((a, b) => b.id - a.id);
@@ -2403,10 +2626,10 @@ function renderHistory() {
 function sparkline(R2) {
   const runs = [...R2].sort((a, b) => a.id - b.id); if (runs.length < 2) return '';
   const W = 600, H = 120, P = 12, x = i => P + i * (W - 2 * P) / (runs.length - 1), y = v => H - P - v / 100 * (H - 2 * P);
-  const line = sp => { const pts = runs.map((r, i) => [i, r]).filter(([, r]) => sameSpeed(r, { rate: sp })); return pts.length > 1 ? `<polyline fill="none" stroke="${sp >= 0.999 ? 'var(--acc)' : 'var(--acc2)'}" stroke-width="${sp >= 0.999 ? 4 : 2.5}" points="${pts.map(([i, r]) => x(i) + ',' + y(r.score)).join(' ')}"/>` : ''; };
-  const dots = runs.map((r, i) => `<circle cx="${x(i)}" cy="${y(r.score)}" r="${r.rate >= 0.999 ? 6 : 4.5}" fill="${r.rate >= 0.999 ? 'var(--acc)' : 'var(--acc2)'}"><title>${pctStr(r.rate)}: ${r.score}</title></circle>`).join('');
+  const line = sp => { const pts = runs.map((r, i) => [i, r]).filter(([, r]) => sameSpeed(r, { rate: sp })); return pts.length > 1 ? `<polyline fill="none" stroke="${sp >= 0.999 ? 'var(--ink)' : 'var(--dim)'}" stroke-width="${sp >= 0.999 ? 4 : 2.5}" points="${pts.map(([i, r]) => x(i) + ',' + y(r.score)).join(' ')}"/>` : ''; };
+  const dots = runs.map((r, i) => `<circle cx="${x(i)}" cy="${y(r.score)}" r="${r.rate >= 0.999 ? 6 : 4.5}" fill="${r.rate >= 0.999 ? 'var(--ink)' : 'var(--dim)'}"><title>${pctStr(r.rate)}: ${r.score}</title></circle>`).join('');
   return `<svg class="spark" viewBox="0 0 ${W} ${H}" role="img" aria-label="Score trend"><line x1="${P}" x2="${W - P}" y1="${y(50)}" y2="${y(50)}" stroke="var(--line)" stroke-dasharray="4 6"/>${[...new Set(runs.map(r => r.rate))].map(line).join('')}${dots}</svg>
-    <p class="hint">Pink: full speed. Blue: slower runs. Dashed line: 50.</p>`;
+    <p class="hint">White: full speed. Grey: slower runs. Dashed line: 50.</p>`;
 }
 $('histBody').onclick = e => {
   const b = e.target.closest('[data-del]'); if (!b || !song) return;
@@ -2778,7 +3001,7 @@ function pitchCard(rec, s) {
 // ---------- start ----------
 renderSpeeds(); layout(); sbShow(); renderSpots(); renderTiming(); renderVoice(); renderGuide();
 (async () => {
-  await loadData(); if (cfg().textSize) applyFs(cfg().textSize); renderRecent(); await pullSync(true); renderHistory(); restoreMicScore(); await loadVault(false); await loadRanking(); renderRank(); renderInbox(); pollCheck();
+  await loadData(); if (cfg().textSize) applyFs(cfg().textSize); renderRecent(); await pullSync(true); renderHistory(); restoreMicScore(); await loadVault(false); await loadRanking(); renderRank(); renderInbox(); applyStream(); renderPickUp(); renderBest(); pollCheck();
   const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; document.body.appendChild(s);
 })();
 {
@@ -2811,7 +3034,7 @@ renderSpeeds(); layout(); sbShow(); renderSpots(); renderTiming(); renderVoice()
   const nice = d => { const x = new Date(String(d).replace(' ', 'T')); return isNaN(x) ? d : x.toLocaleDateString(undefined, { month: 'long', day: 'numeric' }); };
   function topView() {
     const box = $('ipadTop');
-    if (!S.list.length || (!S.ytKey && !S.keySkipped)) {
+    if (!S.list.length) {
       const one = !!S.list.length, two = !!S.vaultOk, three = S.ytKey ? 'key' : S.keySkipped ? 'skip' : '';
       const v = 'guide' + one + two + three;
       if (box.dataset.v === v) return;   // keep what is being typed
@@ -2819,13 +3042,14 @@ renderSpeeds(); layout(); sbShow(); renderSpots(); renderTiming(); renderVoice()
       box.innerHTML = `<section class="banner guide"><h2>Set up Karaoke Coach on this iPad</h2><ol>
         <li class="${one ? 'done' : ''}"><strong>Get your songs from the PC.</strong> ${one ? '<span class="pill ok">Done ✓</span>' : '<button data-top="update" class="big">Update from PC</button>'}<br>In your vault, open <strong>Karaoke Top-Level</strong>, then pick <strong>Karaoke Coach for iPad</strong>.</li>
         <li class="${two ? 'done' : ''}"><strong>Check your vault name.</strong> ${two ? '<strong>' + esc(S.vault) + '</strong> <span class="pill ok">Done ✓</span>' : 'It must match the name in Obsidian.<br><input id="gVault" value="' + esc(S.vault) + '" autocapitalize="off"> <button data-top="vault">Looks right</button>'}</li>
-        <li class="${three ? 'done' : ''}"><strong>Optional: add a YouTube key</strong> to search YouTube for songs not in your vault. ${three === 'key' ? '<span class="pill ok">Key saved ✓</span>' : three === 'skip' ? '<span class="pill ok">Skipped ✓</span> You can add one later in iPad setup.' : '<br><input id="gKey" type="password" placeholder="Paste your key here" autocomplete="off" autocapitalize="off" spellcheck="false"> <button data-top="key">Save key</button> <button data-top="skip">Skip for now</button>'}</li>
+        <li class="${three ? 'done' : ''}"><strong>Optional: add a YouTube key</strong> to search YouTube for songs not in your vault. ${three === 'key' ? '<span class="pill ok">Key saved ✓</span>' : three === 'skip' ? '<span class="pill ok">Skipped ✓</span> You can add one later in Settings.' : '<br><input id="gKey" type="password" placeholder="Paste your key here" autocomplete="off" autocapitalize="off" spellcheck="false"> <button data-top="key">Save key</button> <button data-top="skip">Skip for now</button>'}</li>
       </ol></section>`;
       return;
     }
     let v = '', html = '';
     if (S.noLink || listAge() >= 7) {
-      v = 'old'; html = `<section class="banner"><p>Your song list is from <strong>${esc(nice(S.listDate))}</strong>. Tap to get the newest one from the PC.</p><button data-top="update" class="big">Update from PC</button></section>`;
+      const days = Math.floor(listAge());
+      v = 'old'; html = `<section class="banner slim"><p>${S.noLink ? 'Some songs are missing links.' : 'Your song list is ' + days + ' days old.'}</p><button data-top="update" class="go">Update it</button></section>`;
     } else if (S.syncDirty && !S.sendLater && !playing()) {
       v = 'send'; html = `<section class="banner"><p>You have new practice on this iPad. Send it to the PC?</p><div class="row"><button data-top="send" class="big">Send to PC</button><button data-top="later">Later</button></div></section>`;
     }
@@ -2839,7 +3063,7 @@ renderSpeeds(); layout(); sbShow(); renderSpots(); renderTiming(); renderVoice()
     else if (k === 'later') { S.sendLater = 1; K.saveS(); topView(); }
     else if (k === 'vault') { S.vault = $('gVault').value.trim() || 'ObsidiVault'; $('vaultName').value = S.vault; S.vaultOk = true; K.saveS(); toast('Vault name saved: ' + S.vault + '.'); topView(); }
     else if (k === 'key') { const v = $('gKey').value.trim(); if (!v) { toast('Paste the key first, or tap Skip for now.'); return; } S.ytKey = v; K.saveS(); keyView(); toast('YouTube key saved on this iPad.'); topView(); }
-    else if (k === 'skip') { S.keySkipped = true; K.saveS(); toast('Skipped. You can add a key later in iPad setup.'); topView(); }
+    else if (k === 'skip') { S.keySkipped = true; K.saveS(); toast('Skipped. You can add a key later in Settings.'); topView(); }
   };
   window.kpIpad.topView = topView;
   const openPasted = async raw => {
@@ -2851,7 +3075,6 @@ renderSpeeds(); layout(); sbShow(); renderSpots(); renderTiming(); renderVoice()
   $('qsPanel').addEventListener('click', e => { if (e.target.closest('[data-paste]')) { e.stopPropagation(); openPasted(($('qsPaste') || {}).value); } }, true);
   $('qsPanel').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'qsPaste') { e.preventDefault(); openPasted(e.target.value); } });
   document.addEventListener('keydown', e => { if (e.target.id === 'qs' && e.key === 'Enter' && ytId($('qs').value.trim())) { e.preventDefault(); e.stopPropagation(); openPasted($('qs').value.trim()); } }, true);
-  $('setupLink').addEventListener('click', e => { e.preventDefault(); if (!document.body.classList.contains('home')) goHome(); setTimeout(() => $('ipad').scrollIntoView({ behavior: 'smooth' }), 50); });
   if (localStorage.getItem('kc-tab') === 'stream') localStorage.setItem('kc-tab', 'lyrics');
   syncView(); setTimeout(topView, 0); setInterval(topView, 5000);
   const keyView = () => { $('keySet').style.display = S.ytKey ? '' : 'none'; $('keyAsk').style.display = S.ytKey ? 'none' : ''; $('ytKey').value = ''; };
