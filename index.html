@@ -82,7 +82,7 @@ header{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:18px;align
 #altBox{border:2px solid var(--warn);border-radius:12px;padding:10px 14px}
 #altBox li{border-top:1px solid var(--line);padding:8px 0;list-style:none}
 #altList{padding:0;margin:6px 0 0;max-height:320px;overflow:auto}
-.rk{color:var(--ok);font-weight:700}
+.rk{color:var(--ink);font-weight:700}
 #timingBox{border:2px solid var(--line);border-radius:12px;padding:10px 14px}
 #spots{overflow:auto;max-height:calc(100vh - 360px);min-height:200px}
 .spot{border:2px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:10px}
@@ -315,12 +315,44 @@ body:not(.stream) [data-tab="stream"],body:not(.stream) [data-panel="stream"]{di
 #setSec.open,#repSec.open{display:block}
 #repertoire{display:block}
 #drawer .seg button.on,#drawer .seg button[aria-pressed="true"]{background:var(--sel);color:var(--selInk)}
+/* design review polish */
+#timingBox{display:none}
+#timingBox.need{display:block;background:var(--panel);border-radius:16px;padding:18px 20px}
+#timingBox .tbRow{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+#timingBadge,#timingBadge.warn,#timingBadge.ok{background:transparent;color:var(--ink);padding:0;font-weight:400;text-decoration:none;cursor:default;flex:1;min-width:200px}
+#timingSet{background:var(--raise)}
+#loopOpts{margin-bottom:12px}
+#coachList li{display:block;padding:0;border-top:1px solid var(--line)}
+.cRow{display:flex;align-items:center;gap:16px;width:100%;text-align:left;background:transparent!important;border-radius:0;padding:16px 0;min-height:0}
+.cRow:hover .cTxt strong{text-decoration:underline}
+.cTxt{flex:1;display:flex;flex-direction:column;gap:2px}
+.cWhat{color:var(--dim);font-size:calc(20px*var(--fs))}
+.cTxt strong{font-size:calc(24px*var(--fs))}
+.card .linkish{background:transparent!important;padding:0;min-height:0;text-align:left;color:var(--ink);border-radius:0}
+.card .linkish:hover{text-decoration:underline}
+.newTag{font-style:normal;font-size:calc(20px*var(--fs));background:var(--raise);color:var(--ink);border-radius:999px;padding:2px 12px;margin-left:10px}
+input.switch{appearance:none;-webkit-appearance:none;width:72px;height:40px;min-height:40px;border-radius:999px;background:var(--line);position:relative;cursor:pointer;flex:none;border:0;margin:0;transition:background .15s}
+input.switch::after{content:'';position:absolute;top:4px;left:4px;width:32px;height:32px;border-radius:50%;background:var(--dim);transition:left .15s}
+input.switch:checked{background:var(--sel)}
+input.switch:checked::after{left:36px;background:var(--bg)}
+#drawerClose:focus:not(:focus-visible){outline:none}
+#fsRow button{min-width:0;padding:0 8px;white-space:nowrap}
+.banner{display:flex;align-items:center;gap:16px;flex-wrap:wrap;background:var(--panel);border-radius:16px;padding:16px 20px;margin:12px 0}
+.banner>span{flex:1;min-width:200px}
+.banner button{background:var(--raise)}
+#altBox{background:var(--panel);border:0;border-radius:16px;padding:12px 20px}
+#altBox>summary{display:flex;gap:12px;align-items:center;list-style:none}
+#altBox>summary::-webkit-details-marker{display:none}
+#altBox>summary::after{content:'';margin-left:auto;width:10px;height:10px;border-right:3px solid currentColor;border-bottom:3px solid currentColor;transform:rotate(45deg)}
+#altBox[open]>summary::after{transform:rotate(225deg)}
 /* iPad portrait and narrow windows: one column */
 @media(max-width:1100px){
   #practice{grid-template-columns:minmax(0,1fr);gap:28px;padding:8px 24px 32px}
   #homeGrid{grid-template-columns:minmax(0,1fr);gap:40px}
   body:not(.home):not(.guiding) #side{padding-bottom:140px}
-  #guideBtn{position:fixed;left:24px;right:24px;bottom:20px;z-index:8;max-width:760px;margin:auto;padding:18px 28px;box-shadow:0 8px 30px #000c}
+  #guideBtn{position:fixed;left:0;right:0;bottom:0;z-index:8;margin:0;border-radius:0;padding:16px 24px calc(16px + env(safe-area-inset-bottom));background:var(--bg)!important;border-top:2px solid var(--line);box-shadow:none;align-items:stretch}
+  #guideBtn .nb{background:var(--acc);color:var(--accInk);border-radius:16px;padding:16px 20px;text-align:center;display:block}
+  #guideBtn small{display:none}
   body.home #guideBtn{display:none}
 }
 /* phones and narrow windows */
@@ -339,14 +371,20 @@ body:not(.stream) [data-tab="stream"],body:not(.stream) [data-panel="stream"]{di
   #mainCol{position:relative}
   .ctl{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:8px}
   #backBtn{padding:0 12px}
-  #speedMenu summary{padding:0 10px;justify-content:center;font-size:calc(20px*var(--fs))}
-  #speedMenu summary::after{margin-left:2px}
+  #speedMenu summary{padding:0 8px;justify-content:center;font-size:calc(20px*var(--fs))}
+  #speedMenu summary::after{display:none}
+  .ctl #popWarn,.ctl #srcBadge,.ctl #pitchPill{grid-column:1/-1;justify-self:start;order:6}
+  #moreTools>summary{justify-content:space-between}
+  #moreTools>summary .mtSub{display:none}
+  #moreTools>summary::after{content:'';width:10px;height:10px;border-right:3px solid currentColor;border-bottom:3px solid currentColor;transform:rotate(45deg);margin:-6px 6px 0 0}
+  #moreTools[open]>summary::after{transform:rotate(225deg);margin-top:6px}
+  .card .next{align-self:stretch;padding:0 16px;white-space:nowrap;font-size:calc(24px*var(--fs))}
   #fsRow button[data-fs="2"]{font-size:calc(22px*var(--fs))}
   #fsRow button[data-fs="3"]{font-size:calc(24px*var(--fs))}
   .ctl .seg{grid-column:1/-1;order:5;display:flex}
   .ctl .seg button{flex:1}
   #side{padding:12px 12px 120px}
-  #guideBtn{position:fixed;left:12px;right:12px;bottom:12px;z-index:8;padding:16px 20px;box-shadow:0 8px 30px #000c}
+  #guideBtn{padding:12px 12px calc(12px + env(safe-area-inset-bottom))}
   #guideBtn small{display:none}
   #guideBtn .nb{font-size:calc(26px*var(--fs))}
   #drawer{width:100vw;padding:20px}
@@ -385,7 +423,7 @@ body:not(.stream) [data-tab="stream"],body:not(.stream) [data-panel="stream"]{di
     <button id="cmdBtn"><span>Voice and key commands</span><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
     <a href="#advanced" id="advLink"><span>Advanced search</span><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
     <a href="#repertoire"><span>Repertoire</span><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
-    <button id="rankOpenD"><span>Channel ranking</span><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+    <button id="rankOpenD"><span>Channel ranking <em id="rankNewD" class="newTag" style="display:none">New</em></span><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
   </nav>
   <button id="rankBtn" style="display:none">Review channel ranking</button>
   <div id="setupState" style="display:none"></div>
@@ -421,7 +459,7 @@ body:not(.stream) [data-tab="stream"],body:not(.stream) [data-panel="stream"]{di
     </div>
   </section>
 </div>
-  <label class="toggle" style="display:none"><span><span>Stream tools</span><small>Twitch chat, overlay, chat notes. PC only.</small></span><input type="checkbox" id="streamTools"></label>
+  <label class="toggle" style="display:none"><span><span>Stream tools</span><small>Twitch chat, overlay, chat notes. PC only.</small></span><input type="checkbox" id="streamTools" class="switch" role="switch"></label>
   <button id="hStop" style="display:none">Stop Karaoke Coach</button>
 </aside>
 <div id="home">
@@ -468,10 +506,15 @@ body:not(.stream) [data-tab="stream"],body:not(.stream) [data-panel="stream"]{di
         <div class="seg" role="group" aria-label="Which audio"><button id="srcKar" class="on">Karaoke</button><button id="srcBtn">Original</button></div>
         <span id="srcBadge" class="pill">Hearing karaoke</span>
         <span id="pitchPill" class="pill" style="display:none">Pitch: …</span>
-        <span id="popWarn" class="pill warn" style="display:none"></span>
       </div>
+      <div id="popBanner" class="banner" style="display:none"><span id="popWarn"></span><button id="popSetup">Use a playable version</button></div>
       <div id="heard" aria-live="polite"></div>
-      <details id="moreTools"><summary><strong>More tools</strong> <span>Mark a spot, lyric page, voice, notes, lyrics, history, links</span></summary>
+      <details id="moreTools"><summary><strong>More tools</strong> <span class="mtSub">Mark a spot, lyric page, voice, notes, lyrics, history, links</span></summary>
+        <div class="row small" id="loopOpts">
+          <label class="hint">Start early <select id="lead"><option value="0">None</option><option value="2" selected>2 s</option><option value="4">4 s</option></select></label>
+          <label class="hint">Rest between loops <select id="gap"><option value="0" selected>None</option><option value="2">2 s</option><option value="4">4 s</option></select></label>
+          <button id="addSetBtn">Add to setlist</button>
+        </div>
         <div class="row">
           <button id="markA">Trouble spot start</button>
           <button id="markB">Trouble spot end</button>
@@ -572,15 +615,15 @@ body:not(.stream) [data-tab="stream"],body:not(.stream) [data-panel="stream"]{di
       <div id="gMeterWrap" class="hint" style="display:none">Mic <div class="meter"><div id="gMeter"></div></div></div>
       <div id="gBody"></div>
     </div>
-    <div id="altBox" style="display:none">
-      <div class="row" style="justify-content:space-between"><strong id="altHead">Playable versions</strong><button id="altClose" class="small">Hide</button></div>
-      <div class="hint" id="altNote"></div>
-      <ul id="altList"></ul>
-    </div>
     <button id="guideBtn" class="next"><span class="nb">Start guided practice</span><small>One run, then it drills the hard parts.</small></button>
     <div id="bestBox"></div>
+    <details id="altBox" style="display:none">
+      <summary><strong id="altHead">Playable versions</strong><span id="altCount" class="hint"></span></summary>
+      <div class="row" style="justify-content:space-between"><span class="hint" id="altNote"></span><button id="altClose" class="small">Hide</button></div>
+      <ul id="altList"></ul>
+    </details>
     <div id="timingBox">
-      <div class="row"><span id="timingBadge" class="pill">Lyric timing: no song</span></div>
+      <div class="row tbRow"><span id="timingBadge" class="pill">Lyric timing: no song</span><button id="timingSet">Set up</button></div>
       <div id="timingAsk" class="row" style="margin-top:8px;display:none">
         <span class="hint">No timed lyrics found.</span>
         <button id="tapYes">Tap pages on this run</button>
@@ -591,10 +634,6 @@ body:not(.stream) [data-tab="stream"],body:not(.stream) [data-panel="stream"]{di
     <div class="row">
       <h2 style="margin:0">Trouble spots</h2>
       <span class="hint" id="pending"></span>
-    </div>
-    <div class="row small">
-      <label class="hint">Start early <select id="lead"><option value="0">None</option><option value="2" selected>2 s</option><option value="4">4 s</option></select></label>
-      <label class="hint">Rest between loops <select id="gap"><option value="0" selected>None</option><option value="2">2 s</option><option value="4">4 s</option></select></label>
     </div>
     <div id="spots"></div>
   </div>
@@ -1010,10 +1049,10 @@ const popNeed = { k: false, o: false };
 // Warning by the video when a video needs the helper's pop-up.
 function showPopWarn() {
   const w = $('popWarn'), names = [popNeed.k && 'Karaoke', popNeed.o && 'Original'].filter(Boolean);
-  if (!names.length) { w.style.display = 'none'; return; }
-  w.style.display = '';
-  w.textContent = names.join(' and ') + (names.length > 1 ? ' videos block' : ' video blocks') + ' embedding: pick a playable version';
-  toast(w.textContent + '.');
+  if (!names.length) { $('popBanner').style.display = 'none'; return; }
+  w.textContent = names.join(' and ') + (names.length > 1 ? ' videos block' : ' video blocks') + ' embedding. Pick a playable version.';
+  $('popBanner').style.display = extOk ? 'none' : '';
+  toast(w.textContent);
   findAlts(popNeed.k ? 'k' : 'o');
 }
 const embedCache = {};
@@ -1036,7 +1075,6 @@ function useRole(role, pop, id) {
     P.close();
     if (id) E.cueVideoById(id); else E.stopVideo();
     if (role === 'k') kp = E; else op = E;
-    if (pop) heard('The ' + (role === 'k' ? 'karaoke' : 'original') + ' video blocks playing outside YouTube. Pick a playable version on the right.');
   }
   $(role + 'Wrap').classList.toggle('remote', !!(pop && extOk));
   popNeed[role] = !!pop; showPopWarn();
@@ -1210,12 +1248,12 @@ function renderTiming() {
   const b = $('timingBadge'), ask = $('timingAsk'), info = $('tapInfo');
   ask.style.display = 'none'; info.style.display = 'none';
   b.className = 'pill';
-  if (!song) { b.textContent = 'Lyric timing: no song'; return; }
+  if (!song) { b.textContent = 'Lyric timing: no song'; $('timingBox').classList.remove('need'); return; }
   const st = song.lrc?.state;
   const pages = (song.pages || []).length;
   if (st === 'looking') b.textContent = 'Lyric timing: looking up…';
   else if (st === 'found') {
-    if (!song.synced) { b.textContent = 'Lyric timing: found. Match the original’s timing to turn it on. Click to set up'; b.classList.add('warn', 'go'); }
+    if (!song.synced) { b.textContent = 'Lyric timing found. Match the original’s timing to turn it on.'; b.classList.add('warn', 'go'); }
     else { b.textContent = 'Lyric timing: on (' + song.lrc.lines.length + ' lines)'; b.classList.add('ok'); }
   } else {
     b.textContent = pages ? 'Lyric timing: not found. Using page marks (' + pages + ')' : 'Lyric timing: off';
@@ -1223,6 +1261,8 @@ function renderTiming() {
     if (!pages && !song.pageMode && st === 'none') ask.style.display = 'flex';
   }
   if (song.pageMode === 'tap') { info.style.display = ''; info.textContent = 'Page tapping is on. Press P or say "page" at each lyric page turn. ' + pages + ' marked.'; }
+  $('timingSet').style.display = b.classList.contains('go') ? '' : 'none';
+  $('timingBox').classList.toggle('need', b.classList.contains('go') || ask.style.display !== 'none' || info.style.display !== 'none');
   renderLyrics();
 }
 $('timingBadge').onclick = () => {
@@ -1231,6 +1271,8 @@ $('timingBadge').onclick = () => {
   s.scrollIntoView({ behavior: 'smooth', block: 'start' });
   s.classList.remove('flash'); void s.offsetWidth; s.classList.add('flash');
 };
+$('timingSet').onclick = () => $('timingBadge').onclick();
+$('addSetBtn').onclick = () => { if (!song) { toast('Pick a song first.'); return; } addToSet(song.key || Object.keys(data.songs).find(k => data.songs[k] === song)); };
 $('tapYes').onclick = () => { if (!song) return; song.pageMode = 'tap'; song.pages = []; save(); renderTiming(); heard('Page tapping on. Press P at each page turn.'); };
 $('tapSkip').onclick = () => { if (!song) return; song.pageMode = 'skip'; save(); renderTiming(); heard('Skipped. "Seconds ago" commands still work.'); };
 function tapPage() {
@@ -1477,7 +1519,7 @@ function openOutside(id, title, artist) {
 function openSong(rec) {
   noteRun(); runResult = null; run = null;
   song = rec; song.used = Date.now(); song.spots = song.spots || []; loopId = null; pendingA = null; save();
-  $('qsPanel').classList.remove('open'); $('altBox').style.display = 'none'; popNeed.k = popNeed.o = false; $('popWarn').style.display = 'none';
+  $('qsPanel').classList.remove('open'); $('altBox').style.display = 'none'; popNeed.k = popNeed.o = false; $('popBanner').style.display = 'none';
   $('songName').innerHTML = '<strong>' + esc(song.title) + '</strong>' + (song.artist ? '<span class="dim">' + esc(song.artist) + '</span>' : '');
   $('hdrSearch').classList.remove('open');
   $('pending').textContent = ''; heard('');
@@ -1510,7 +1552,8 @@ function rankDue() { const d = data.rankReview?.date; return !d || (Date.now() -
 function rankNew() { const seen = new Set((data.rankReview?.seen || []).map(normName)); return data.rankReview ? ranking.filter(n => !seen.has(normName(n))) : []; }
 function renderRank() {
   const fresh = rankNew();
-  $('rankBtn').style.display = ranking.length && (rankDue() || fresh.length) ? '' : 'none';
+  $('rankBtn').style.display = 'none'; $('rankNewD').style.display = ranking.length && (rankDue() || fresh.length) ? '' : 'none';
+  $('rankNewD').textContent = fresh.length ? fresh.length + ' new' : 'Review due';
   $('rankBtn').textContent = 'Review channel ranking' + (fresh.length ? ' (' + fresh.length + ' new)' : '');
   const d = data.rankReview?.date;
   $('rankWhen').textContent = d ? 'Last reviewed ' + d + '.' : 'Not reviewed in this app yet.';
@@ -1530,7 +1573,7 @@ async function findAlts(role) {
   altRole = role; const req = ++altReq, rec = song;
   const which = role === 'k' ? 'karaoke' : 'original';
   $('altBox').style.display = '';
-  $('altHead').textContent = 'Playable versions of the ' + which;
+  $('altHead').textContent = 'Playable versions of the ' + which; $('altCount').textContent = 'searching…';
   $('altNote').textContent = 'Searching. Blocked videos are left out. Your ranked channels come first.';
   const v = vaultSongs.find(x => 'vault:' + x.path === rec.key);
   const pick = v && (role === 'k' ? v.altK : v.altO);
@@ -1541,10 +1584,12 @@ async function findAlts(role) {
     const list = await r.json();
     if (req !== altReq || rec !== song) return;
     $('altList').innerHTML = list.length ? list.map(altRow).join('') : '<li class="hint">No playable versions found.</li>';
+    $('altCount').textContent = list.length ? list.length + ' found' : 'none found';
     $('altNote').textContent = 'Use this one plays it here. Your vault note keeps its link. To change the note for good, run "replace:" in Claude.';
   } catch (e) { if (req === altReq) $('altNote').textContent = 'Search failed. ' + e.message; }
 }
-const altRow = a => `<li><div>${esc(a.title)}</div><div class="hint">${a.rank ? '<span class="rk">Your #' + a.rank + '</span> · ' : ''}${esc(a.channel)}${a.length ? ' · ' + esc(a.length) : ''}</div><div class="small" style="margin-top:4px"><button data-alt="${esc(a.id)}">Use this one</button></div></li>`;
+const altRow = a => `<li><div>${esc(a.title)}</div><div class="hint">${a.rank ? '<span class="rk">Your #' + a.rank + '</span> ' : ''}${esc(a.channel)}</div>${a.length ? `<div class="hint">${esc(a.length)}</div>` : ''}<div class="small" style="margin-top:4px"><button data-alt="${esc(a.id)}">Use this one</button></div></li>`;
+$('popSetup').onclick = () => { const a = $('altBox'); a.open = true; a.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
 $('altClose').onclick = () => { $('altBox').style.display = 'none'; };
 $('altList').onclick = e => {
   const b = e.target.closest('[data-alt]'); if (!b || !song) return;
@@ -2403,9 +2448,9 @@ function renderPickUp() {
   const [k, v] = e, runs = v.runs || [];
   const best = runs.filter(r => r.rate >= 0.999).reduce((m, r) => Math.max(m, r.score), -1);
   const left = (v.spots || []).filter(x => x.status !== 'Mastered').length;
-  box.innerHTML = `<span class="hint">Pick up where you left off</span><span class="title">${esc(v.title)}</span>${v.artist ? `<span class="dim">${esc(v.artist)}</span>` : ''}
-    <div class="stats"><span><strong>${best >= 0 ? best + '%' : '–'}</strong><br><span class="hint">Best at full speed</span></span><span><strong>${left}</strong><br><span class="hint">Trouble spot${left === 1 ? '' : 's'} left</span></span></div>
-    <div class="row"><button class="next" data-pgo="${esc(k)}">Start guided practice</button><button data-popen="${esc(k)}">Open</button></div>`;
+  box.innerHTML = `<span class="hint">Pick up where you left off</span><button class="title linkish" data-popen="${esc(k)}">${esc(v.title)}</button>${v.artist ? `<span class="dim">${esc(v.artist)}</span>` : ''}
+    <div class="stats"><span><strong>${best >= 0 ? best + '%' : 'No runs yet'}</strong><br><span class="hint">Best at full speed</span></span><span><strong>${left}</strong><br><span class="hint">Trouble spot${left === 1 ? '' : 's'} left</span></span></div>
+    <button class="next" data-pgo="${esc(k)}">Start guided practice</button>`;
   box.style.display = '';
 }
 $('pickUp').onclick = e => {
@@ -2416,10 +2461,10 @@ $('pickUp').onclick = e => {
 function renderBest() {
   const box = $('bestBox');
   const runs = song ? (song.runs || []) : [];
-  if (!runs.length) { box.innerHTML = '<span class="hint">Best at full speed</span><span class="hint">No scored runs yet. Sing from the first line to the last and your score shows here.</span>'; return; }
+  if (!runs.length) { box.innerHTML = '<span class="hint">Best at full speed</span><span class="big">No runs yet</span>'; return; }
   const best = runs.filter(r => r.rate >= 0.999).reduce((m, r) => Math.max(m, r.score), -1);
   const last = [...runs].sort((a, b) => b.id - a.id)[0];
-  box.innerHTML = `<span class="hint">Best at full speed</span><span class="big">${best >= 0 ? best + '%' : '–'}</span>
+  box.innerHTML = `<span class="hint">Best at full speed</span><span class="big">${best >= 0 ? best + '%' : 'None at full speed yet'}</span>
     <span class="hint">Last run: ${last.score}% at ${Math.round(last.rate * 100)}% speed, ${esc(new Date(last.id).toLocaleDateString())}</span>`;
 }
 $('recentList').onclick = e => { const b = e.target.closest('[data-recent]'); if (!b) return; const r = data.songs[b.dataset.recent]; if (r) openSong(r); };
@@ -2436,7 +2481,7 @@ document.addEventListener('click', e => {
   else { e.preventDefault(); goHome(); $('repSec').classList.add('open'); setTimeout(() => $('repSec').scrollIntoView({ behavior: 'smooth', block: 'start' }), 30); }
 }, true);
 // ----- settings drawer and find box -----
-function openDrawer() { document.body.classList.add('drawer'); $('setBtn').setAttribute('aria-expanded', 'true'); $('streamTools').checked = streamOn(); $('drawerClose').focus(); }
+function openDrawer() { document.body.classList.add('drawer'); $('setBtn').setAttribute('aria-expanded', 'true'); $('streamTools').checked = streamOn(); $('drawerClose').focus({ focusVisible: false }); }
 function closeDrawer() { document.body.classList.remove('drawer'); $('setBtn').setAttribute('aria-expanded', 'false'); }
 $('setBtn').onclick = () => document.body.classList.contains('drawer') ? closeDrawer() : openDrawer();
 $('drawerClose').onclick = closeDrawer; $('drawerBg').onclick = closeDrawer;
@@ -2735,8 +2780,7 @@ function renderCoach(g) {
   const push = pickN(g.ready, 1, coachSeed)[0];
   if (push) steps.push({ x: push, what: 'Activate', why: 'Ready: best ' + push.best + '. Sing it once at full speed, then activate it.', how: 'activate' });
   if (steps.length < 3) pickN(g.fresh, 3 - steps.length, coachSeed + Math.floor(Date.now() / DAY)).forEach(x => steps.push({ x, what: 'Start', why: 'A Proving Ground song with no practice yet. Try a full run at 85% to get a first score.', how: 'run' }));
-  $('coachList').innerHTML = steps.length ? steps.map((s, i) => `<li><div><span class="pill ok">${i + 1}. ${esc(s.what)}</span> <strong>${esc(s.x.v.title)}</strong><div class="hint">${esc(s.why)}</div></div>
-    <div class="row small"><button data-cgo="${esc(s.x.v.path)}" data-how="${s.how}">${s.how === 'guide' ? 'Open + guided practice' : 'Open'}</button>${s.how === 'activate' ? `<button data-act="${esc(s.x.v.title)}">Copy "activate:"</button>` : ''}<button data-addset="${esc(s.x.v.path)}">+ Setlist</button></div></li>`).join('')
+  $('coachList').innerHTML = steps.length ? steps.map((s, i) => `<li><button class="cRow" data-cgo="${esc(s.x.v.path)}" data-how="${s.how}"><span class="cTxt"><span class="cWhat">${i + 1}. ${esc(s.what)}</span><strong>${esc(s.x.v.title)}</strong><span class="hint">${esc(s.why)}${s.how === 'guide' ? ' Opens guided practice.' : ''}</span></span><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>${s.how === 'activate' ? `<div class="row small"><button data-act="${esc(s.x.v.title)}">Copy "activate:"</button></div>` : ''}</li>`).join('')
     : '<li class="hint">Your vault list is still loading.</li>';
   $('coachAll').style.display = steps.length > 1 ? '' : 'none';
   coachSteps = steps;

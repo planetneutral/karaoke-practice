@@ -126,10 +126,11 @@ rep('<div id="advanced">', '''<div id="voiceDlg" role="dialog" aria-modal="true"
 # ---- texts that talk about the PC pop-up helper ----
 rep("toast(blockedErr ? 'The ' + which + ' video blocks playing outside YouTube. Install the Karaoke Coach Helper to play it in a pop-up.' : 'The ' + which + ' video could not load. Try another link.');",
     "if (blockedErr) { popNeed[role] = true; showPopWarn(); return; }\n  toast('The ' + which + ' video could not load. Try another link.');")
-rep("if (pop) heard('The ' + (role === 'k' ? 'karaoke' : 'original') + ' video blocks playing outside YouTube. Install the Karaoke Coach Helper to play it in a pop-up. See \"Helper setup\" in the Karaoke Coach folder.');",
-    "if (pop) heard('The ' + (role === 'k' ? 'karaoke' : 'original') + ' video blocks playing outside YouTube. Pick a playable version on the right.');")
-rep("embedding: ' + (extOk ? 'playing in the pop-up' : 'install the helper to play');",
-    "embedding: pick a playable version';")
+rep("' embedding' + (extOk ? '. Playing in the pop-up.' : '. Install the helper to play here.');",
+    "' embedding. Pick a playable version.';")
+rep('<button id="popSetup">Set up helper</button>', '<button id="popSetup">Use a playable version</button>')
+rep("$('popSetup').onclick = () => toast('Open “Helper setup” in the Karaoke Coach folder. It takes about a minute in Chrome. Or pick a playable version below.');",
+    "$('popSetup').onclick = () => { const a = $('altBox'); a.open = true; a.scrollIntoView({ behavior: 'smooth', block: 'center' }); };")
 rep(" · opens in pop-up", " · blocked here", count=2)
 rep("'Opens in pop-up'", "'Blocked here'")
 rep('> Opens in pop-up</label>', '> Blocked here</label>')
