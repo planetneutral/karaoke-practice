@@ -2801,13 +2801,14 @@ renderSpeeds(); layout(); sbShow(); renderSpots(); renderTiming(); renderVoice()
   function topView() {
     const box = $('ipadTop');
     if (!S.list.length || (!S.ytKey && !S.keySkipped)) {
-      const one = !!S.list.length;
-      if (box.dataset.v === 'guide' + one) return;   // keep what is being typed
-      box.dataset.v = 'guide' + one;
+      const one = !!S.list.length, two = !!S.vaultOk, three = S.ytKey ? 'key' : S.keySkipped ? 'skip' : '';
+      const v = 'guide' + one + two + three;
+      if (box.dataset.v === v) return;   // keep what is being typed
+      box.dataset.v = v;
       box.innerHTML = `<section class="banner guide"><h2>Set up Karaoke Coach on this iPad</h2><ol>
         <li class="${one ? 'done' : ''}"><strong>Get your songs from the PC.</strong> ${one ? '<span class="pill ok">Done ✓</span>' : '<button data-top="update" class="big">Update from PC</button>'}<br>In your vault, open <strong>Karaoke Top-Level</strong>, then pick <strong>Karaoke Coach for iPad</strong>.</li>
-        <li><strong>Check your vault name.</strong> It must match the name in Obsidian.<br><input id="gVault" value="${esc(S.vault)}" autocapitalize="off"> <button data-top="vault">Looks right</button></li>
-        <li><strong>Optional: add a YouTube key</strong> to search YouTube for songs not in your vault.<br><input id="gKey" type="password" placeholder="Paste your key here" autocomplete="off" autocapitalize="off" spellcheck="false"> <button data-top="key">Save key</button> <button data-top="skip">Skip for now</button></li>
+        <li class="${two ? 'done' : ''}"><strong>Check your vault name.</strong> ${two ? '<strong>' + esc(S.vault) + '</strong> <span class="pill ok">Done ✓</span>' : 'It must match the name in Obsidian.<br><input id="gVault" value="' + esc(S.vault) + '" autocapitalize="off"> <button data-top="vault">Looks right</button>'}</li>
+        <li class="${three ? 'done' : ''}"><strong>Optional: add a YouTube key</strong> to search YouTube for songs not in your vault. ${three === 'key' ? '<span class="pill ok">Key saved ✓</span>' : three === 'skip' ? '<span class="pill ok">Skipped ✓</span> You can add one later in iPad setup.' : '<br><input id="gKey" type="password" placeholder="Paste your key here" autocomplete="off" autocapitalize="off" spellcheck="false"> <button data-top="key">Save key</button> <button data-top="skip">Skip for now</button>'}</li>
       </ol></section>`;
       return;
     }
@@ -2825,7 +2826,7 @@ renderSpeeds(); layout(); sbShow(); renderSpots(); renderTiming(); renderVoice()
     if (k === 'update') $('listFile').click();
     else if (k === 'send') sendToPc();
     else if (k === 'later') { S.sendLater = 1; K.saveS(); topView(); }
-    else if (k === 'vault') { S.vault = $('gVault').value.trim() || 'ObsidiVault'; $('vaultName').value = S.vault; K.saveS(); toast('Vault name saved: ' + S.vault + '.'); }
+    else if (k === 'vault') { S.vault = $('gVault').value.trim() || 'ObsidiVault'; $('vaultName').value = S.vault; S.vaultOk = true; K.saveS(); toast('Vault name saved: ' + S.vault + '.'); topView(); }
     else if (k === 'key') { const v = $('gKey').value.trim(); if (!v) { toast('Paste the key first, or tap Skip for now.'); return; } S.ytKey = v; K.saveS(); keyView(); toast('YouTube key saved on this iPad.'); topView(); }
     else if (k === 'skip') { S.keySkipped = true; K.saveS(); toast('Skipped. You can add a key later in iPad setup.'); topView(); }
   };
