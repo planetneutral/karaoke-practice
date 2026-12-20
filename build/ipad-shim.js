@@ -72,6 +72,29 @@
     return JSON.stringify([Object.keys(songs).sort().map(k => [k, (songs[k].runs || []).map(r => r.id), (songs[k].spots || []).map(x => [x.id, x.reps, x.status, x.a, x.b])]),
       (d.setlists || []).map(x => [x.id, x.mod]), Object.keys(d.gone || {}).length]);
   }
+  // ---------- word-check records (song analyses): IndexedDB, too big for localStorage ----------
+  let anDb = null;
+  const anOpen = () => anDb || (anDb = new Promise((ok, no) => {
+    const r = indexedDB.open('kc-analysis', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('rec', { keyPath: 'k' });
+    r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
+  }));
+  const anTx = async (mode, fn) => { const db = await anOpen(); return new Promise((ok, no) => { const t = db.transaction('rec', mode); const st = t.objectStore('rec'); const out = fn(st); t.oncomplete = () => ok(out && out.result !== undefined ? out.result : out); t.onerror = () => no(t.error); }); };
+  const anGet = k => anTx('readonly', st => st.get(k));
+  const anAll = () => anTx('readonly', st => st.getAll());
+  async function anSave(rec, fromHere) {
+    if (!rec || !rec.k || !/^[A-Za-z0-9_-]{6,20}$/.test(rec.k)) return false;
+    const old = await anGet(rec.k);
+    if (old && ((old.made && old.made.at) || 0) > ((rec.made && rec.made.at) || 0)) return false;
+    await anTx('readwrite', st => st.put(rec));
+    if (fromHere) {   // made or changed on this iPad: goes to the PC with the next Send to PC
+      let out = {}; try { out = JSON.parse(localStorage.getItem('kp-anout') || '{}'); } catch {}
+      out[rec.k] = rec; try { localStorage.setItem('kp-anout', JSON.stringify(out)); } catch {}
+      S.syncDirty = true; saveS(); window.dispatchEvent(new Event('kp-sync-dirty'));
+    }
+    return true;
+  }
+
   // ---------- the stand-in server ----------
   window.fetch = function (input, init) {
     const url = typeof input === 'string' ? input : input.url;
@@ -103,6 +126,9 @@
           let other = null; try { other = JSON.parse(localStorage.getItem('kp-pc') || 'null'); } catch {}
           return json({ other, updated: S.pcDate || '' });
         }
+        if (p === '/api/analysis/index') { const all = await anAll(); const o = {}; all.forEach(a => { o[a.k] = a.redo ? 0 : ((a.made && a.made.at) || 1); }); return json(o); }
+        if (p === '/api/analysis' && method === 'POST') return json({ ok: true, saved: await anSave(body, true) });
+        if (p === '/api/analysis') return json((await anGet(u.searchParams.get('k') || '')) || null);
         if (p === '/api/songs') return json(S.list);
         if (p === '/api/ranking') return json(S.ranking);
         if (p === '/api/embedstatus') return json({ running: false });
@@ -170,24 +196,27 @@
     // Writes this iPad's practice data to the vault as iPad.md, through the Obsidian app. Must run inside a tap.
     saveToVault(data) {
       const d = Object.assign({}, data); delete d.inbox;
+      try { const out = JSON.parse(localStorage.getItem('kp-anout') || '{}'); if (Object.keys(out).length) d.analyses = out; } catch {}
       const z = n => String(n).padStart(2, '0'), n = new Date();
       const stamp = n.getFullYear() + '-' + z(n.getMonth() + 1) + '-' + z(n.getDate()) + ' ' + z(n.getHours()) + ':' + z(n.getMinutes());
       const md = '---\nupdated: ' + stamp + '\n---\nKaraoke Coach data from the iPad. Written by the app. Do not edit.\n\n```json\n' + JSON.stringify(d) + '\n```\n';
-      S.vaultSaved = stamp; S.sentSig = practiceSig(d); saveS();
+      S.vaultSaved = stamp; S.sentSig = practiceSig(d); saveS(); localStorage.removeItem('kp-anout');
       location.href = 'obsidian://new?vault=' + encodeURIComponent(S.vault) + '&file=' + encodeURIComponent(SYNC_DIR + 'iPad') +
         '&overwrite=true&silent=true&content=' + encodeURIComponent(md);
     },
     // Reads "Karaoke Coach for iPad" (songs + ranking + practice data), or the older single files.
-    loadAny(text) {
+    async loadAny(text) {
       const blocks = [...text.matchAll(/```json\s*\r?\n([\s\S]*?)\r?\n```/g)].map(x => { try { return JSON.parse(x[1]); } catch { return undefined; } });
       const songs = blocks.find(b => Array.isArray(b) && b.length && typeof b[0] === 'object');
       const rank = blocks.find(b => Array.isArray(b) && (!b.length || typeof b[0] === 'string'));
       const pc = blocks.find(b => b && !Array.isArray(b) && typeof b.songs === 'object');
+      const an = blocks.find(b => b && !Array.isArray(b) && !b.songs && Object.values(b).some(r => r && r.k && Array.isArray(r.words)));
       const date = (text.match(/^updated:\s*(.+)$/m) || [])[1] || '';
       const out = { songs: 0, pc: 0 };
       if (songs) { S.list = songs; if (rank) S.ranking = rank; S.listDate = date.replace('T', ' ').slice(0, 16) || new Date().toISOString().slice(0, 10); S.noLink = false; out.songs = songs.length; }
       if (pc) { localStorage.setItem('kp-pc', JSON.stringify(pc)); S.pcDate = date; S.mergeQuiet = true; out.pc = Object.keys(pc.songs).length; }
-      if (!songs && !pc) throw new Error('not a Karaoke Coach file');
+      if (an) { let n = 0; for (const r of Object.values(an)) if (await anSave(r, false)) n++; out.an = n; out.anAll = Object.keys(an).length; }
+      if (!songs && !pc && !an) throw new Error('not a Karaoke Coach file');
       saveS(); return out;
     },
     loadListFile(text) {

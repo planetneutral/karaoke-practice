@@ -76,6 +76,10 @@ rep("toast('Merged practice from your iPad.')", "toast('Merged practice from you
 rep("  if (q.length >= 3 && !vaultHits(q).length) ytAuto = setTimeout(",
     "  if (window.kpIpad.S.ytKey && !ytId(q) && q.length >= 3 && !vaultHits(q).length) ytAuto = setTimeout(")
 
+# ---- PC-only stream overlay and overnight batch ----
+rep('<button id="batchBtn">', '<button id="batchBtn" style="display:none">')
+rep('<div class="checks" id="ovChecks" style="margin:10px 0 0">', '<div class="checks" id="ovChecks" style="display:none">')
+
 # ---- top of page: first-run guide and banners ----
 rep('</header>', '</header>\n<div id="ipadTop"></div>')
 
@@ -92,6 +96,7 @@ rep('  <div id="setupState" style="display:none"></div>', '''  <div id="setupSta
         <button id="listBtn" class="big">Update from PC</button>
         <input type="file" id="listFile" multiple style="display:none">
         <p class="hint">In your vault, open <strong>Karaoke Top-Level</strong>. Pick <strong>Karaoke Coach for iPad</strong>. Do this after you add songs or practice on the PC.</p>
+        <p class="hint">Word checks made on the PC: also pick <strong>analysis</strong> in <strong>Karaoke Coach data</strong>. You can pick both at once.</p>
       </div>
       <div>
         <strong>Send this iPad's practice to the PC</strong>
@@ -190,9 +195,10 @@ rep("""  const s = document.createElement('script'); s.src = 'https://www.youtub
     const said = []; let ok = false;
     for (const f of fs) {
       try {
-        const r = K.loadAny(await f.text()); ok = true;
+        const r = await K.loadAny(await f.text()); ok = true;
         if (r.songs) said.push(r.songs + ' songs loaded.');
         if (r.pc) said.push('Practice for ' + r.pc + ' songs merged.');
+        if (r.anAll !== undefined) said.push('Word checks: ' + r.an + ' new or updated.');
       } catch { said.push('"' + f.name.replace(/\\.md$/i, '') + '" is not a Karaoke Coach file. Pick "Karaoke Coach for iPad".'); }
     }
     toast(said.join(' ')); if (ok) setTimeout(() => location.reload(), 1400);

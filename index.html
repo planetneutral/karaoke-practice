@@ -353,6 +353,28 @@ input.switch:checked::after{left:36px;background:var(--bg)}
 ul.spaced li{margin:12px 0}
 .kbox .meter{height:14px;background:var(--raise);border-radius:999px;overflow:hidden;margin-top:16px}
 .kbox .meter>div{height:100%;background:var(--sel)}
+.sjCounts{display:flex;gap:28px;flex-wrap:wrap;font-size:calc(26px*var(--fs));font-weight:700;margin:8px 0 16px}
+.sjCounts .clean,.sw.clean{color:var(--clean)}
+.sjCounts .close,.sw.close{color:var(--close)}
+.sjCounts .wrong,.sw.wrong{color:var(--missed)}
+.sw.wrong{text-decoration:underline wavy;text-underline-offset:6px}
+.sw{display:inline-flex;flex-direction:column;margin:0 6px 10px 0;vertical-align:top}
+.sw small{font-size:calc(20px*var(--fs));color:var(--dim);text-decoration:none}
+.sw.nj{color:var(--dim)}
+.sjLine{padding:10px 0;border-top:1px solid var(--line);font-size:calc(24px*var(--fs))}
+.sjLine>.hint{display:inline-block;min-width:48px}
+.sjFails{font-size:calc(30px*var(--fs));line-height:1.4}
+.sjFails li{margin:8px 0}
+#strip{background:var(--panel);border-radius:0 0 18px 18px;padding:14px 20px 10px;margin-top:-6px}
+#stripWords{font-size:calc(34px*var(--fs));font-weight:700;line-height:1.5;display:flex;flex-wrap:wrap;gap:4px 14px}
+.stw{position:relative;display:inline-flex;flex-direction:column;color:var(--dim)}
+.stw.now{color:var(--ink)}
+.stw.clean{color:var(--clean)}
+.stw.close{color:var(--close)}
+.stw.wrong{color:var(--missed);text-decoration:underline wavy;text-underline-offset:8px}
+.stw em{font-style:normal;font-size:calc(20px*var(--fs));font-weight:400;color:var(--missed);text-decoration:none}
+.stw .tick{position:absolute;top:-6px;width:3px;height:10px;background:currentColor;border-radius:2px}
+#stripPitch{width:100%;height:70px;display:block;margin-top:6px}
 /* iPad portrait and narrow windows: one column */
 @media(max-width:1100px){
   #practice{grid-template-columns:minmax(0,1fr);gap:28px;padding:8px 24px 32px}
@@ -431,6 +453,7 @@ ul.spaced li{margin:12px 0}
     <button id="cmdBtn"><span>Voice and key commands</span><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
     <a href="#advanced" id="advLink"><span>Advanced search</span><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
     <a href="#repertoire"><span>Repertoire</span><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
+    <button id="batchBtn" style="display:none"><span>Word check for all songs</span><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
     <button id="micDelayBtn"><span>Mic delay <em id="micDelayTxt" class="newTag"></em></span><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
     <button id="rankOpenD"><span>Channel ranking <em id="rankNewD" class="newTag" style="display:none">New</em></span><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
   </nav>
@@ -447,6 +470,7 @@ ul.spaced li{margin:12px 0}
         <button id="listBtn" class="big">Update from PC</button>
         <input type="file" id="listFile" multiple style="display:none">
         <p class="hint">In your vault, open <strong>Karaoke Top-Level</strong>. Pick <strong>Karaoke Coach for iPad</strong>. Do this after you add songs or practice on the PC.</p>
+        <p class="hint">Word checks made on the PC: also pick <strong>analysis</strong> in <strong>Karaoke Coach data</strong>. You can pick both at once.</p>
       </div>
       <div>
         <strong>Send this iPad's practice to the PC</strong>
@@ -506,6 +530,7 @@ ul.spaced li{margin:12px 0}
       <div class="vbox" id="kBox"><div class="vid live" id="kWrap"><div id="kPlayer"></div></div><div class="vlabel">Karaoke</div></div>
       <div class="vbox off" id="oBox"><div class="vid" id="oWrap"><div id="oPlayer"></div></div><div class="vlabel">Original</div></div>
     </div>
+    <div id="strip" style="display:none"><div id="stripWords"></div><canvas id="stripPitch"></canvas><div id="stripNote" class="hint"></div></div>
     <div id="bar">
       <div class="row ctl">
         <span id="clock">0:00.0</span>
@@ -517,12 +542,15 @@ ul.spaced li{margin:12px 0}
         <span id="pitchPill" class="pill" style="display:none">Pitch: …</span>
       </div>
       <div id="popBanner" class="banner" style="display:none"><span id="popWarn"></span><button id="popSetup">Use a playable version</button></div>
+      <span id="anPill" class="pill" style="display:none"></span>
       <div id="heard" aria-live="polite"></div>
       <details id="moreTools"><summary><strong>More tools</strong> <span class="mtSub">Mark a spot, lyric page, voice, notes, lyrics, history, links</span></summary>
         <div class="row small" id="loopOpts">
           <label class="hint">Start early <select id="lead"><option value="0">None</option><option value="2" selected>2 s</option><option value="4">4 s</option></select></label>
           <label class="hint">Rest between loops <select id="gap"><option value="0" selected>None</option><option value="2">2 s</option><option value="4">4 s</option></select></label>
           <button id="addSetBtn">Add to setlist</button>
+          <label class="hint"><input type="checkbox" id="stripSw"> Live word strip</label>
+          <label class="hint"><input type="checkbox" id="strictSw"> Strict judging</label>
         </div>
         <div class="row">
           <button id="markA">Trouble spot start</button>
@@ -586,6 +614,14 @@ ul.spaced li{margin:12px 0}
       <p class="hint" style="margin-top:12px">Quick sync: pause the karaoke on a sung word, press 1. Switch to the original, pause on the same word, press 2. If it already matches, press Looks right.</p>
       <div class="row small"><button id="syncK">1. Karaoke moment</button><button id="syncO">2. Original moment</button><button id="syncOk">Looks right</button></div>
     </section>
+    <section id="anSec">
+      <h2>Word check (strict judging)</h2>
+      <p class="hint">Finds when each word of the song starts, so runs can be judged word by word. Once per song, on this device.</p>
+      <p id="anState" class="hint">Not checked yet.</p>
+      <div class="meter" style="display:none;height:14px;background:var(--raise);border-radius:999px;overflow:hidden;margin:8px 0"><div id="anBar" style="height:100%;width:0;background:var(--sel)"></div></div>
+      <div class="row small"><button id="anBtn">Run word check</button><label class="hint">Voice isolation <select id="anIso"><option value="auto">Auto</option><option value="on">On</option><option value="off">Off (faster)</option></select></label></div>
+      <input type="file" id="anFile" accept="audio/*" style="display:none">
+    </section>
     <section>
       <h2>Song links</h2>
       <label class="hint">Karaoke video link<input id="linkK"></label>
@@ -604,6 +640,15 @@ ul.spaced li{margin:12px 0}
       <div class="row"><span id="sbState" style="display:none"></span></div>
       <div class="checks" style="margin:10px 0 0">
         <label style="display:none"><input type="checkbox" id="histTw"> Post new bests to Twitch chat</label>
+      </div>
+      <h3>Overlay: strict judging parts</h3>
+      <div class="checks" id="ovChecks" style="display:none">
+        <label><input type="checkbox" data-ov="line"> Current line, word colours</label>
+        <label><input type="checkbox" data-ov="score"> Live run score</label>
+        <label><input type="checkbox" data-ov="streak"> Clean words in a row</label>
+        <label><input type="checkbox" data-ov="miss"> Miss tags</label>
+        <label><input type="checkbox" data-ov="habit"> Tonight’s top habit</label>
+        <label><input type="checkbox" data-ov="best"> New-best banner</label>
       </div>
     </section>
     <section style="display:none">
@@ -726,6 +771,84 @@ ul.spaced li{margin:12px 0}
 
 <div id="toast"><span id="toastMsg"></span><button id="toastUndo" style="display:none">Undo</button></div>
 
+<script type="text/plain" id="kcWorkerSrc">
+// Karaoke Coach song analysis worker: voice isolation (htdemucs) + Whisper word times.
+const TJS = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/dist/transformers.min.js';
+const ORT = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/';
+const DEMUCS = 'https://cdn.jsdelivr.net/npm/demucs-web@1.0.2/src/index.js';
+const DEMUCS_MODEL = 'https://huggingface.co/timcsy/demucs-web-onnx/resolve/main/htdemucs_embedded.onnx';
+const WHISPER = 'onnx-community/whisper-base_timestamped';
+const post = (type, o) => self.postMessage(Object.assign({ type }, o));
+const prog = (stage, frac, msg) => post('progress', { stage, frac, msg });
+function resample(x, from, to) {
+  if (from === to) return x;
+  const n = Math.floor(x.length * to / from), y = new Float32Array(n), r = from / to;
+  for (let i = 0; i < n; i++) { const p = i * r, j = Math.floor(p), f = p - j; y[i] = (x[j] || 0) * (1 - f) + (x[j + 1] || 0) * f; }
+  return y;
+}
+async function cachedFetch(url, onBytes) {
+  let cache = null; try { cache = await caches.open('kc-models'); const hit = await cache.match(url); if (hit) return await hit.arrayBuffer(); } catch {}
+  const r = await fetch(url); if (!r.ok) throw new Error('Download failed: ' + r.status);
+  const total = +r.headers.get('content-length') || 0, reader = r.body.getReader(), parts = []; let got = 0;
+  for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); got += value.length; if (onBytes) onBytes(got, total); }
+  const buf = new Uint8Array(got); let o = 0; for (const p of parts) { buf.set(p, o); o += p.length; }
+  try { if (cache) await cache.put(url, new Response(buf, { headers: { 'content-type': 'application/octet-stream' } })); } catch {}
+  return buf.buffer;
+}
+let demucs = null, asr = null, live = null;
+const hasGPU = async () => { try { const a = self.navigator.gpu && await self.navigator.gpu.requestAdapter(); return !!a && !a.isFallbackAdapter && !(a.info && a.info.isFallbackAdapter); } catch { return false; } };
+async function transcribe(m) {
+  try {
+    if (!live) {
+      const gpu = await hasGPU(); const { pipeline, env } = await import(TJS); env.allowLocalModels = false;
+      live = await pipeline('automatic-speech-recognition', m.model, { device: gpu ? 'webgpu' : 'wasm', dtype: gpu ? { encoder_model: 'fp32', decoder_model_merged: 'q4' } : 'q8' });
+    }
+    const out = await live(m.pcm, {});
+    post('text', { id: m.id, text: out.text || '' });
+  } catch (err) { post('text', { id: m.id, text: null, err: String(err && err.message || err) }); }
+}
+self.onmessage = async e => {
+  const m = e.data; if (m.type === 'transcribe') { transcribe(m); return; } if (m.type !== 'analyse') return;
+  const T = {}, t0 = performance.now(); const lap = k => { T[k] = Math.round(performance.now() - t0); };
+  try {
+    const gpu = m.noGPU ? false : await hasGPU();
+    let vocal16; const iso = m.isolate !== false;
+    if (iso) {
+      prog('load', 0, 'Getting the voice-isolation model (about 170 MB, once)…');
+      if (!demucs) {
+        const ort = await import(ORT + (gpu ? 'ort.webgpu.bundle.min.mjs' : 'ort.wasm.bundle.min.mjs'));
+        ort.env.wasm.wasmPaths = ORT; ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 2) : 1;
+        const { DemucsProcessor } = await import(DEMUCS);
+        const buf = await cachedFetch(DEMUCS_MODEL, (g, t) => prog('load', t ? g / t : 0, 'Getting the voice-isolation model: ' + Math.round(g / 1e6) + ' MB'));
+        demucs = new DemucsProcessor({ ort, sessionOptions: { executionProviders: gpu ? ['webgpu', 'wasm'] : ['wasm'] } });
+        await demucs.loadModel(buf);
+      }
+      lap('sepLoad');
+      const x = resample(m.pcm, m.sr, 44100);
+      demucs.onProgress = p => prog('separate', p.progress, 'Isolating the voice…');
+      prog('separate', 0, 'Isolating the voice…');
+      const res = await demucs.separate(x, x);
+      const v = res.vocals, mono = new Float32Array(v.left.length); for (let i = 0; i < mono.length; i++) mono[i] = (v.left[i] + v.right[i]) / 2;
+      lap('separate');
+      vocal16 = resample(mono, 44100, 16000);
+    } else vocal16 = resample(m.pcm, m.sr, 16000);
+    prog('asr', 0, 'Getting the word model (about 80 MB, once)…');
+    if (!asr) {
+      const { pipeline, env } = await import(TJS);
+      env.allowLocalModels = false;
+      asr = await pipeline('automatic-speech-recognition', WHISPER, {
+        device: gpu ? 'webgpu' : 'wasm', dtype: gpu ? { encoder_model: 'fp32', decoder_model_merged: 'q4' } : 'q8',
+        progress_callback: p => { if (p.status === 'progress' && p.total) prog('asr', p.loaded / p.total * 0.3, 'Getting the word model: ' + Math.round(p.loaded / 1e6) + ' MB'); } });
+    }
+    lap('asrLoad');
+    prog('asr', 0.3, 'Finding each word…');
+    const out = await asr(vocal16, { return_timestamps: 'word', chunk_length_s: 30, stride_length_s: 5, language: 'english', task: 'transcribe' });
+    lap('asr');
+    const words = (out.chunks || []).map(c => [String(c.text).trim(), c.timestamp[0], c.timestamp[1] ?? c.timestamp[0] + 0.3]).filter(w => w[0]);
+    post('done', { words, text: out.text, timings: T, gpu, isolated: iso, audioSec: m.pcm.length / m.sr });
+  } catch (err) { post('error', { msg: String(err && err.message || err), timings: T }); }
+};
+</script>
 <script>
 // Karaoke Coach for iPad: stands in for the PC app's local server (/api/...) inside the browser.
 // The page code is the desktop app's, unchanged where possible. Everything here runs on the iPad.
@@ -801,6 +924,29 @@ ul.spaced li{margin:12px 0}
     return JSON.stringify([Object.keys(songs).sort().map(k => [k, (songs[k].runs || []).map(r => r.id), (songs[k].spots || []).map(x => [x.id, x.reps, x.status, x.a, x.b])]),
       (d.setlists || []).map(x => [x.id, x.mod]), Object.keys(d.gone || {}).length]);
   }
+  // ---------- word-check records (song analyses): IndexedDB, too big for localStorage ----------
+  let anDb = null;
+  const anOpen = () => anDb || (anDb = new Promise((ok, no) => {
+    const r = indexedDB.open('kc-analysis', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('rec', { keyPath: 'k' });
+    r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
+  }));
+  const anTx = async (mode, fn) => { const db = await anOpen(); return new Promise((ok, no) => { const t = db.transaction('rec', mode); const st = t.objectStore('rec'); const out = fn(st); t.oncomplete = () => ok(out && out.result !== undefined ? out.result : out); t.onerror = () => no(t.error); }); };
+  const anGet = k => anTx('readonly', st => st.get(k));
+  const anAll = () => anTx('readonly', st => st.getAll());
+  async function anSave(rec, fromHere) {
+    if (!rec || !rec.k || !/^[A-Za-z0-9_-]{6,20}$/.test(rec.k)) return false;
+    const old = await anGet(rec.k);
+    if (old && ((old.made && old.made.at) || 0) > ((rec.made && rec.made.at) || 0)) return false;
+    await anTx('readwrite', st => st.put(rec));
+    if (fromHere) {   // made or changed on this iPad: goes to the PC with the next Send to PC
+      let out = {}; try { out = JSON.parse(localStorage.getItem('kp-anout') || '{}'); } catch {}
+      out[rec.k] = rec; try { localStorage.setItem('kp-anout', JSON.stringify(out)); } catch {}
+      S.syncDirty = true; saveS(); window.dispatchEvent(new Event('kp-sync-dirty'));
+    }
+    return true;
+  }
+
   // ---------- the stand-in server ----------
   window.fetch = function (input, init) {
     const url = typeof input === 'string' ? input : input.url;
@@ -832,6 +978,9 @@ ul.spaced li{margin:12px 0}
           let other = null; try { other = JSON.parse(localStorage.getItem('kp-pc') || 'null'); } catch {}
           return json({ other, updated: S.pcDate || '' });
         }
+        if (p === '/api/analysis/index') { const all = await anAll(); const o = {}; all.forEach(a => { o[a.k] = a.redo ? 0 : ((a.made && a.made.at) || 1); }); return json(o); }
+        if (p === '/api/analysis' && method === 'POST') return json({ ok: true, saved: await anSave(body, true) });
+        if (p === '/api/analysis') return json((await anGet(u.searchParams.get('k') || '')) || null);
         if (p === '/api/songs') return json(S.list);
         if (p === '/api/ranking') return json(S.ranking);
         if (p === '/api/embedstatus') return json({ running: false });
@@ -899,24 +1048,27 @@ ul.spaced li{margin:12px 0}
     // Writes this iPad's practice data to the vault as iPad.md, through the Obsidian app. Must run inside a tap.
     saveToVault(data) {
       const d = Object.assign({}, data); delete d.inbox;
+      try { const out = JSON.parse(localStorage.getItem('kp-anout') || '{}'); if (Object.keys(out).length) d.analyses = out; } catch {}
       const z = n => String(n).padStart(2, '0'), n = new Date();
       const stamp = n.getFullYear() + '-' + z(n.getMonth() + 1) + '-' + z(n.getDate()) + ' ' + z(n.getHours()) + ':' + z(n.getMinutes());
       const md = '---\nupdated: ' + stamp + '\n---\nKaraoke Coach data from the iPad. Written by the app. Do not edit.\n\n```json\n' + JSON.stringify(d) + '\n```\n';
-      S.vaultSaved = stamp; S.sentSig = practiceSig(d); saveS();
+      S.vaultSaved = stamp; S.sentSig = practiceSig(d); saveS(); localStorage.removeItem('kp-anout');
       location.href = 'obsidian://new?vault=' + encodeURIComponent(S.vault) + '&file=' + encodeURIComponent(SYNC_DIR + 'iPad') +
         '&overwrite=true&silent=true&content=' + encodeURIComponent(md);
     },
     // Reads "Karaoke Coach for iPad" (songs + ranking + practice data), or the older single files.
-    loadAny(text) {
+    async loadAny(text) {
       const blocks = [...text.matchAll(/```json\s*\r?\n([\s\S]*?)\r?\n```/g)].map(x => { try { return JSON.parse(x[1]); } catch { return undefined; } });
       const songs = blocks.find(b => Array.isArray(b) && b.length && typeof b[0] === 'object');
       const rank = blocks.find(b => Array.isArray(b) && (!b.length || typeof b[0] === 'string'));
       const pc = blocks.find(b => b && !Array.isArray(b) && typeof b.songs === 'object');
+      const an = blocks.find(b => b && !Array.isArray(b) && !b.songs && Object.values(b).some(r => r && r.k && Array.isArray(r.words)));
       const date = (text.match(/^updated:\s*(.+)$/m) || [])[1] || '';
       const out = { songs: 0, pc: 0 };
       if (songs) { S.list = songs; if (rank) S.ranking = rank; S.listDate = date.replace('T', ' ').slice(0, 16) || new Date().toISOString().slice(0, 10); S.noLink = false; out.songs = songs.length; }
       if (pc) { localStorage.setItem('kp-pc', JSON.stringify(pc)); S.pcDate = date; S.mergeQuiet = true; out.pc = Object.keys(pc.songs).length; }
-      if (!songs && !pc) throw new Error('not a Karaoke Coach file');
+      if (an) { let n = 0; for (const r of Object.values(an)) if (await anSave(r, false)) n++; out.an = n; out.anAll = Object.keys(an).length; }
+      if (!songs && !pc && !an) throw new Error('not a Karaoke Coach file');
       saveS(); return out;
     },
     loadListFile(text) {
@@ -1472,7 +1624,7 @@ const AT = {
     let lag = bi;
     if (bi > 0 && bi < scores.length - 1) { const y0 = scores[bi - 1], y1 = scores[bi], y2 = scores[bi + 1], d = y0 - 2 * y1 + y2; if (d < 0) lag = bi + 0.5 * (y0 - y2) / d; }
     const away = Math.round(1.5 / 0.05); let second = -1; scores.forEach((v, i) => { if (Math.abs(i - bi) > away && v > second) second = v; });
-    return { lag, score: scores[bi], z: (scores[bi] - mean) / sd, margin: scores[bi] - second };
+    return { lag, score: scores[bi], z: (scores[bi] - mean) / sd, margin: scores[bi] - second, sd };
   },
   // Krumhansl-Schmuckler key from chroma frames
   key(frames) {
@@ -1573,7 +1725,7 @@ async function quickListen() {
     if (key && key.r > 0.25 && !rec.analysis?.key) rec.musicKey = key.name;
     window.__ql = { r, kStart: kc.startSec, oStart: oc.startSec, kLen: kc.pcm.length, oLen: oc.pcm.length, key };
     if (toEnd) try { onOriginalCapture({ pcm: oc.pcm, sr: oc.sr, startSec: oc.startSec, song: rec, karaoke: kc }); } catch {}
-    if (!r || r.score < 0.3 || (r.margin < 0.01 && r.z < 3)) {
+    if (!r || r.score < 0.3 || r.sd < 0.001 || !(r.margin >= 0.01 || r.z >= 3 || r.score >= 0.6)) {
       dlg(`<h2 style="margin-top:0">Couldn’t match them</h2><p>The two didn’t sound alike enough. Turn the speakers up a little and try again, or use Adjust in Fix-ups.</p>`,
         [['Try again', () => quickListen(), 'next'], ['Close', dlgClose]]);
       return;
@@ -1624,7 +1776,498 @@ async function micDelayRun() {
 }
 function renderMicDelay() { const e = $('micDelayTxt'); if (e) e.textContent = micLagTxt(); }
 
+// ---------- word times: line up the word finder's words with the lyric words ----------
+const wNorm = s => String(s || '').toLowerCase().replace(/[’‘]/g, "'").replace(/[^a-z0-9']/g, '').replace(/^'+|'+$/g, '');
+function wSim(a, b) {
+  if (!a || !b) return 0; if (a === b) return 1;
+  const m = a.length, n = b.length; let prev = Array.from({ length: n + 1 }, (_, j) => j);
+  for (let i = 1; i <= m; i++) { const cur = [i]; for (let j = 1; j <= n; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = cur; }
+  return 1 - prev[n] / Math.max(m, n);
+}
+// lines: [{t, text}] in original seconds. asr: [[text, start, end]] in capture seconds. capStart: original second of capture 0.
+// Returns { words: [[text, kStart, kEnd, soft?]], wl: [words per line], matched }
+function alignWords(lines, asr, capStart, offset) {
+  const L = []; lines.forEach((ln, li) => String(ln.text).split(/\s+/).filter(Boolean).forEach(w => { const n = wNorm(w); if (n) L.push({ text: w, n, li }); }));
+  const A = asr.map(([t, s, e]) => ({ n: wNorm(t), s: capStart + s, e: capStart + e })).filter(a => a.n);
+  const win = li => { const a = lines[li].t - 2.5, nx = lines[li + 1] ? lines[li + 1].t : lines[li].t + 12; return [a, nx + 2]; };
+  const n = L.length, m = A.length, GAP = -0.4, NEG = -1e9;
+  const S = Array.from({ length: n + 1 }, () => new Float64Array(m + 1)), P = Array.from({ length: n + 1 }, () => new Int8Array(m + 1));
+  for (let i = 1; i <= n; i++) { S[i][0] = i * GAP; P[i][0] = 1; } for (let j = 1; j <= m; j++) { S[0][j] = j * GAP * 0.5; P[0][j] = 2; }
+  for (let i = 1; i <= n; i++) { const [lo, hi] = win(L[i - 1].li);
+    for (let j = 1; j <= m; j++) {
+      const a = A[j - 1], sim = wSim(L[i - 1].n, a.n), inWin = a.s >= lo && a.s <= hi;
+      const d = sim >= 0.5 && inWin ? S[i - 1][j - 1] + 2 * sim : NEG;
+      const up = S[i - 1][j] + GAP, left = S[i][j - 1] + GAP * 0.5;
+      if (d >= up && d >= left) { S[i][j] = d; P[i][j] = 0; } else if (up >= left) { S[i][j] = up; P[i][j] = 1; } else { S[i][j] = left; P[i][j] = 2; }
+    } }
+  let i = n, j = m; while (i > 0 && j > 0) { const p = P[i][j]; if (p === 0) { L[i - 1].s = A[j - 1].s; L[i - 1].e = A[j - 1].e; i--; j--; } else if (p === 1) i--; else j--; }
+  // fill gaps: interpolate inside the line, else spread over the line window
+  let matched = 0;
+  lines.forEach((ln, li) => {
+    const ws = L.filter(w => w.li === li); if (!ws.length) return;
+    const end = lines[li + 1] ? Math.min(lines[li + 1].t, ln.t + 10) : ln.t + 5;
+    ws.forEach((w, k) => {
+      if (w.s != null) { matched++; return; }
+      w.soft = 1;
+      let a = k - 1; while (a >= 0 && ws[a].s == null) a--;
+      let b = k + 1; while (b < ws.length && (ws[b].s == null || ws[b].soft)) b++;
+      const t1 = b < ws.length ? ws[b].s : end; let t0 = a >= 0 ? ws[a].e ?? ws[a].s : ln.t; if (a < 0 && t0 > t1 - 0.25 * (b - a)) t0 = t1 - 0.25 * (b - a);
+      const cnt = (b < ws.length ? b : ws.length) - a - 1, pos = k - a;
+      const step = Math.max(0.1, (t1 - t0) / (cnt + (b < ws.length ? 1 : 0) || 1));
+      w.s = t0 + step * (pos - (b < ws.length ? 0 : 1)) + (b < ws.length ? 0 : 0); w.e = w.s + Math.min(step, 0.6);
+    });
+  });
+  const r2 = x => Math.round(x * 100) / 100;
+  return { words: L.map(w => { const o = [w.text, r2(w.s - offset), r2(Math.max(w.e, w.s + 0.05) - offset)]; if (w.soft) o.push(1); return o; }),
+           wl: lines.map((_, li) => L.filter(w => w.li === li).length), matched, total: n };
+}
+
+// ---------- song analysis (word times + key), on this device ----------
+const ANALYSIS_V = 1;
+// Analyses live in their own store (/api/analysis), not in data.songs, so practice data stays small.
+// song.analysis is a hidden property backed by that store, keyed by karaoke video id.
+const AN = {}, AN_IDX = {}, anLoading = {};
+function anPut(a) {
+  if (!a || !a.k) return;
+  AN[a.k] = a; AN_IDX[a.k] = a.redo ? 0 : (a.made?.at || 0);
+  fetch('/api/analysis', { method: 'POST', body: JSON.stringify(a) }).catch(() => {});
+}
+function anMerge(a) {   // from the iPad or an old record: keep it only if newer
+  if (!a || !a.k || !a.made) return false;
+  const have = AN[a.k]?.made?.at ?? (a.k in AN_IDX ? AN_IDX[a.k] : -1);
+  if ((a.made.at || 0) <= have) return false;
+  anPut(a); return true;
+}
+function anAttach(rec) {
+  if (!rec || typeof rec !== 'object') return;
+  const d = Object.getOwnPropertyDescriptor(rec, 'analysis');
+  if (d && !d.get) { delete rec.analysis; if (d.value) anMerge(d.value); }
+  if (d && d.get) return;
+  Object.defineProperty(rec, 'analysis', { enumerable: false, configurable: true,
+    get() { return (this.k && AN[this.k]) || null; },
+    set(v) { if (v) anPut(v); } });
+}
+function anAttachAll() { Object.values(data.songs || {}).forEach(anAttach); }
+async function anLoadIndex() {
+  try { const r = await fetch('/api/analysis/index'); if (r.ok) Object.assign(AN_IDX, await r.json()); } catch {}
+}
+async function anLoad(k) {
+  if (!k || AN[k] || !(k in AN_IDX) || anLoading[k]) return AN[k] || null;
+  anLoading[k] = true;
+  try { const r = await fetch('/api/analysis?k=' + encodeURIComponent(k)); if (r.ok) { const a = await r.json(); if (a && a.k === k && !AN[k]) AN[k] = a; } } catch {}
+  delete anLoading[k];
+  return AN[k] || null;
+}
+let anWorker = null, anJob = null, anHandler = null;
+function anState(msg, frac) {
+  const e = $('anState'); if (e) e.textContent = msg;
+  const b = $('anBar'); if (b) { b.parentNode.style.display = frac == null ? 'none' : ''; b.style.width = Math.round((frac || 0) * 100) + '%'; }
+  const p = $('anPill'); if (p) { p.style.display = anJob ? '' : 'none'; p.textContent = msg; }
+}
+function renderAnalysis() {
+  if (anJob) return;
+  const a = song?.analysis, e = $('anState'); if (!e) return;
+  if (!song) { anState('Pick a song first.'); return; }
+  if (a && a.k === song.k) anState('Word check ready: ' + a.words.length + ' words' + (a.key ? ', key ' + a.key : '') + '. Made ' + new Date(a.made.at).toLocaleDateString() + (a.made.iso === false ? ' (without voice isolation)' : '') + '.');
+  else anState(a ? 'The karaoke video changed since the word check. Run it again.' : 'Not checked yet. Strict judging needs this once per song.');
+}
+function analysisOk(s) { s = s || song; return !!(s && s.analysis && s.analysis.k === s.k && s.analysis.words?.length); }
+function getWorker() {
+  if (!anWorker) {
+    const src = $('kcWorkerSrc').textContent;
+    anWorker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })), { type: 'module' });
+    anWorker.onmessage = e => { const m = e.data; if (m.type === 'text') { const f = txWait[m.id]; delete txWait[m.id]; if (f) f(m.text); return; } if (anHandler) anHandler(m); };
+    anWorker.onerror = ev => { if (anJob) { anJob = null; anState('Word check could not start: ' + (ev.message || 'this browser blocked it') + '.'); } };
+  }
+  return anWorker;
+}
+function askAnalyse() {
+  if (!needOriginal()) return;
+  if (song.lrc?.state !== 'found') { toast('No timed lyrics found for this song, so the word check can’t run.'); return; }
+  if (anJob) { toast('A word check is already running.'); return; }
+  dlg(`<h2 style="margin-top:0">Word check</h2>
+    <p>The app plays the whole original once, out loud, and lines it up. Then it finds when each word starts. You can keep practising while it works.</p>
+    <ul class="spaced"><li>Speakers on, not headphones. Quiet room.</li><li>First time only: it downloads about 250 MB of models.</li><li>Or use a song file instead (no playing aloud).</li></ul>`,
+    [['Start word check', () => { onOriginalCapture = c => startAnalysis(c.song, c.pcm, c.sr, c.startSec, 'listen'); quickListen().finally(() => { onOriginalCapture = null; }); }, 'next'],
+     ['Use a song file', () => { dlgClose(); $('anFile').click(); }], ['Cancel', dlgClose]]);
+}
+async function analyseFile(file) {
+  if (!file || !song) return;
+  const rec = song;
+  try {
+    anState('Reading the song file…', 0);
+    const ab = await file.arrayBuffer(), ctx = new OfflineAudioContext(1, 1, 44100), buf = await ctx.decodeAudioData(ab);
+    const ch = buf.numberOfChannels, pcm = new Float32Array(buf.length);
+    for (let c = 0; c < ch; c++) { const d = buf.getChannelData(c); for (let i = 0; i < d.length; i++) pcm[i] += d[i] / ch; }
+    startAnalysis(rec, pcm, buf.sampleRate, 0, 'file');
+  } catch (e) { anState('Could not read that file. Try an MP3 or M4A.'); }
+}
+function startAnalysis(rec, pcm, sr, startSec, via) {
+  if (anJob) return;
+  const lines = rec.lrc?.state === 'found' ? rec.lrc.lines : null;
+  if (!lines) { toast('No timed lyrics found, so the word check can’t run.'); return; }
+  anJob = { rec, t0: performance.now(), via, startSec };
+  const w = getWorker();
+  anState('Word check starting…', 0);
+  anHandler = m => {
+    if (m.type === 'progress') { const base = { load: 0, separate: 0.15, asr: 0.6 }[m.stage] || 0, span = { load: 0.15, separate: 0.45, asr: 0.4 }[m.stage] || 0; anState(m.msg, base + span * (m.frac || 0)); return; }
+    const job = anJob; anJob = null;
+    if (m.type === 'error') { anState('Word check stopped: ' + m.msg + '. Lyric line timing is still used.'); return; }
+    const al = alignWords(lines, m.words, job.startSec, job.rec.offset || 0);
+    const secs = Math.round((performance.now() - job.t0) / 1000);
+    anAttach(job.rec);
+    job.rec.analysis = { v: ANALYSIS_V, k: job.rec.k, o: job.rec.o, offset: job.rec.offset || 0, key: job.rec.musicKey || '', words: al.words, wl: al.wl,
+      made: { at: Date.now(), app: location.hostname === 'localhost' ? 'pc' : 'ipad', via: job.via, iso: m.isolated !== false, secs, audio: Math.round(m.audioSec), gpu: !!m.gpu, matched: al.matched } };
+    try { localStorage.setItem('kc-anspeed', JSON.stringify({ secs, audio: Math.round(m.audioSec), gpu: !!m.gpu, iso: m.isolated !== false, t: m.timings })); } catch {}
+    if (job.rec === song) { renderAnalysis(); if (typeof renderStrip === 'function') renderStrip(); }
+    toast('Word check done for ' + job.rec.title + ': ' + al.matched + ' of ' + al.total + ' words found by ear. Took ' + Math.round(secs / 60) + ' min.');
+  };
+  const iso = cfg().isolate || 'auto';
+  w.postMessage({ type: 'analyse', pcm, sr, isolate: iso === 'off' ? false : iso === 'on' ? true : 'auto' });
+}
+
+// ---------- strict judging: every word, right word and right start ----------
+// Grades: c Clean, k Close, l Late, e Early, w Wrong word, m Missed, x Cut short. Points: c 1, k 0.5, others 0.
+const SJ_CLEAN = 0.08, SJ_CLOSE = 0.15, SJ_LIVE_MODEL = 'onnx-community/whisper-tiny.en';
+const GRADE_PTS = { c: 1, k: 0.5 };
+let sj = null;   // { frames: {kt:[], e:[]}, blocks: [{pcm, k0, k1}], grades: {idx: g}, pending: Set, lineDone: Set }
+let txId = 0; const txWait = {};
+function strictOn() { return cfg().strict !== false && analysisOk(); }
+function sjLines(s) {
+  s = s || song; const a = s?.analysis; if (!a) return [];
+  const out = []; let i = 0;
+  (a.wl || [a.words.length]).forEach((n, li) => { if (n) out.push({ li, from: i, to: i + n - 1, s: a.words[i][1], e: a.words[i + n - 1][2] }); i += n; });
+  return out;
+}
+function sjReset() { sj = { frames: { kt: [], e: [] }, blocks: [], grades: {}, pending: new Set(), lineDone: new Set(), rate }; }
+// Called for every mic block while playing: maps samples to karaoke time.
+function sjFeed(pcm, sr) {
+  if (!sj || !playing()) return;
+  const kEnd = smoothK() - micLag() * rate, dur = pcm.length / sr * rate, k0 = kEnd - dur;
+  sj.blocks.push({ pcm, k0, k1: kEnd, sr });
+  const fl = Math.round(sr * 0.01);
+  for (let s = 0; s + fl <= pcm.length; s += fl) { let e = 0; for (let i = 0; i < fl; i++) e += pcm[s + i] * pcm[s + i]; sj.frames.kt.push(k0 + (s + fl / 2) / sr * rate); sj.frames.e.push(Math.sqrt(e / fl)); }
+  // keep about the last 60 s
+  while (sj.blocks.length && sj.blocks[0].k1 < kEnd - 60 * rate) sj.blocks.shift();
+  if (sj.frames.kt.length > 9000) { sj.frames.kt.splice(0, 3000); sj.frames.e.splice(0, 3000); }
+}
+function sjThr() {
+  const E = sj.frames.e.slice(-1500); if (!E.length) return 0.01;
+  const s = [...E].sort((a, b) => a - b); return Math.max(s[Math.floor(s.length * 0.2)] * 3, 0.006);
+}
+function sjRange(a, b) { const K = sj.frames.kt, out = []; for (let i = 0; i < K.length; i++) if (K[i] >= a && K[i] <= b) out.push(i); return out; }
+// Nearest clear voice start to karaoke time ws. Returns {d (real s), voiced} or null when no voice near.
+function sjOnset(ws, r, thr) {
+  const K = sj.frames.kt, E = sj.frames.e, idx = sjRange(ws - 0.4 * r, ws + 0.4 * r);
+  if (!idx.length) return null;
+  let best = null, voiced = 0;
+  for (const i of idx) {
+    if (E[i] > thr) voiced++;
+    let lo = Infinity; for (let j = Math.max(0, i - 6); j < i - 1; j++) lo = Math.min(lo, E[j]);
+    if (E[i] > thr && E[i] >= 1.8 * lo && E[i] > E[i - 1]) { const d = (K[i] - ws) / r; if (!best || Math.abs(d) < Math.abs(best)) best = d; }
+  }
+  return { d: best, voiced: voiced / idx.length };
+}
+function voicedFrac(a, b, thr) { const idx = sjRange(a, b); if (!idx.length) return null; return idx.filter(i => sj.frames.e[i] > thr).length / idx.length; }
+// Timing and sound for one line, right after it ends. Then asks the word model what was sung.
+function sjJudgeLine(L) {
+  const A = song.analysis.words, r = rate, thr = sjThr();
+  for (let i = L.from; i <= L.to; i++) {
+    const [txt, ws, we, soft] = A[i]; const g = { t: 'c' };
+    const len = (we - ws) / r, vf = voicedFrac(ws, we, thr);
+    if (vf == null) continue;
+    if (vf < 0.15) { g.t = 'm'; sj.grades[i] = g; continue; }
+    const o = sjOnset(ws, r, thr);
+    if (soft) g.soft = 1;
+    if (o && o.d != null) { g.d = Math.round(o.d * 100) / 100; const ad = Math.abs(o.d); g.t = ad <= SJ_CLEAN ? 'c' : ad <= SJ_CLOSE ? 'k' : o.d > 0 ? 'l' : 'e'; }
+    else g.t = 'k', g.unclear = 1;          // voice there, start not clear (joined to the word before)
+    if (soft && (g.t === 'l' || g.t === 'e')) g.t = 'k';   // word time not sure: never worse than Close
+    if (len > 0.4) { const from = ws + Math.max(0, g.d || 0) * r, vf2 = we - from > 0.1 * r ? voicedFrac(from, we, thr) : 1; if (vf2 != null && vf2 < 0.8) g.t = 'x'; }
+    sj.grades[i] = g;
+  }
+  sj.lineDone.add(L.li);
+  sjTranscribe(L);
+  if (typeof renderStrip === 'function') renderStrip();
+}
+function linePcm(a, b) {
+  const bl = sj.blocks.filter(x => x.k1 >= a && x.k0 <= b); if (!bl.length) return null;
+  const sr = bl[0].sr, n = bl.reduce((s, x) => s + x.pcm.length, 0), out = new Float32Array(n); let o = 0; bl.forEach(x => { out.set(x.pcm, o); o += x.pcm.length; });
+  return { pcm: out, sr };
+}
+function sjTranscribe(L) {
+  const A = song.analysis.words, seg = linePcm(L.s - 0.3 * rate, L.e + 0.4 * rate); if (!seg) return;
+  const id = ++txId, S = sj; S.pending.add(id);
+  txWait[id] = text => {
+    S.pending.delete(id); if (S !== sj) return;
+    const sung = String(text || '').split(/\s+/).map(wNorm).filter(Boolean), lyr = []; for (let i = L.from; i <= L.to; i++) lyr.push(i);
+    // align lyric words to sung words
+    const n = lyr.length, m = sung.length, D = Array.from({ length: n + 1 }, (_, i) => Array.from({ length: m + 1 }, (_, j) => i === 0 ? -0.5 * j : j === 0 ? -1 * i : 0)), P = Array.from({ length: n + 1 }, () => new Int8Array(m + 1));
+    for (let i = 1; i <= n; i++) for (let j = 1; j <= m; j++) { const sim = wSim(wNorm(A[lyr[i - 1]][0]), sung[j - 1]), d = D[i - 1][j - 1] + (sim >= 0.75 ? 2 * sim : -0.6), u = D[i - 1][j] - 1, l = D[i][j - 1] - 0.5; if (d >= u && d >= l) { D[i][j] = d; P[i][j] = 0; } else if (u >= l) { D[i][j] = u; P[i][j] = 1; } else { D[i][j] = l; P[i][j] = 2; } }
+    let i = n, j = m; const got = {}; let extra = 0;
+    while (i > 0 || j > 0) { if (i > 0 && j > 0 && P[i][j] === 0) { got[lyr[i - 1]] = sung[j - 1]; i--; j--; } else if (i > 0 && (j === 0 || P[i][j] === 1)) { got[lyr[i - 1]] = null; i--; } else { extra++; j--; } }
+    lyr.forEach(k => {
+      const g = S.grades[k]; if (!g || g.t === 'm') return;
+      const want = wNorm(A[k][0]), s2 = got[k];
+      if (s2 == null) { if (m > 0) { g.w = 'w'; g.sung = ''; } }
+      else if (wSim(want, s2) < 0.75) { g.w = 'w'; g.sung = s2; }
+    });
+    if (extra) S.extra = (S.extra || 0) + extra;
+    if (typeof renderStrip === 'function') renderStrip();
+  };
+  const w = getWorker(), x = seg.sr === 16000 ? seg.pcm : resample16(seg.pcm, seg.sr);
+  w.postMessage({ type: 'transcribe', id, li: L.li, pcm: x, model: SJ_LIVE_MODEL });
+  setTimeout(() => { if (txWait[id]) { S.pending.delete(id); delete txWait[id]; } }, 15000);
+}
+function resample16(x, from) { const n = Math.floor(x.length * 16000 / from), y = new Float32Array(n), r = from / 16000; for (let i = 0; i < n; i++) { const p = i * r, j = Math.floor(p), f = p - j; y[i] = (x[j] || 0) * (1 - f) + (x[j + 1] || 0) * f; } return y; }
+const finalGrade = g => !g ? null : (g.t === 'm' ? 'm' : g.t === 'x' ? 'x' : g.w ? 'w' : g.t);
+// Live judging: when playback passes the end of a line, judge it.
+setInterval(() => {
+  if (!sj || !song || !analysisOk() || !playing()) return;
+  const t = smoothK() - micLag() * rate;
+  for (const L of sjLines()) if (!sj.lineDone.has(L.li) && t > L.e + 0.35 * rate && t < L.e + 4 * rate && sj.frames.kt.length && sj.frames.kt[0] < L.s) sjJudgeLine(L);
+}, 120);
+async function sjSettle(ms = 4000) { const end = performance.now() + ms; while (sj && sj.pending.size && performance.now() < end) await sleepMs(150); }
+function sjWordReason(i, g, s) {
+  const A = (s || song).analysis.words, w = A[i][0];
+  const f = finalGrade(g);
+  if (f === 'w') return g.sung ? w + ': sang “' + g.sung + '”' : w + ': not heard clearly';
+  if (f === 'm') return w + ': missed';
+  if (f === 'x') return w + ': cut short';
+  if (f === 'l') return w + ': ' + Math.abs(g.d).toFixed(2) + ' s late';
+  if (f === 'e') return w + ': ' + Math.abs(g.d).toFixed(2) + ' s early';
+  if (f === 'k') return w + (g.unclear ? ': start not clear' : ': ' + Math.abs(g.d).toFixed(2) + ' s ' + (g.d > 0 ? 'late' : 'early'));
+  return w;
+}
+// Score words from..to. Returns { score, clean, close, wrong, n, g: grade string }
+function sjScore(grades, from, to) {
+  let pts = 0, n = 0, clean = 0, close = 0, wrong = 0, gs = '';
+  for (let i = from; i <= to; i++) { const f = finalGrade(grades[i]); gs += f || '-'; if (!f) continue; n++; pts += GRADE_PTS[f] || 0; if (f === 'c') clean++; else if (f === 'k') close++; else wrong++; }
+  return { score: n ? Math.floor(pts / n * 100) : 0, clean, close, wrong, n, g: gs };
+}
+function sjHabits(rec, s) {
+  const A = s.analysis.words, out = [], lines = sjLines(s), G = rec.g;
+  const firsts = lines.map(L => L.from), lasts = lines.map(L => L.to);
+  const lateFirst = firsts.filter(i => G[i] === 'l').length, judgedFirst = firsts.filter(i => G[i] && G[i] !== '-').length;
+  if (lateFirst >= 2) out.push([lateFirst / Math.max(1, judgedFirst), 'Late after breaths: ' + lateFirst + ' of ' + judgedFirst + ' line starts']);
+  const earlyFirst = firsts.filter(i => G[i] === 'e').length; if (earlyFirst >= 2) out.push([earlyFirst / Math.max(1, judgedFirst), 'Early on line starts: ' + earlyFirst + ' of ' + judgedFirst]);
+  const cutLast = lasts.filter(i => G[i] === 'x').length; if (cutLast >= 2) out.push([cutLast / lasts.length, 'Last word cut short: ' + cutLast]);
+  const miss = {}; [...G].forEach((g, i) => { if (g === 'm' || (g === 'w' && !(rec.sw || {})[i])) { const k = wNorm(A[i][0]); miss[k] = (miss[k] || 0) + 1; } });
+  Object.entries(miss).filter(([, c]) => c >= 2).sort((a, b) => b[1] - a[1]).slice(0, 2).forEach(([k, c]) => out.push([c / 10 + 0.2, 'Dropped “' + k + '”: ' + c]));
+  const late = [...G].filter(g => g === 'l').length, early = [...G].filter(g => g === 'e').length;
+  if (late >= 4 && late > early * 2) out.push([late / G.length, 'Late overall: ' + late + ' words']);
+  if (early >= 4 && early > late * 2) out.push([early / G.length, 'Rushing: ' + early + ' words early']);
+  const wrongs = Object.keys(rec.sw || {}).length; if (wrongs >= 2) out.push([wrongs / G.length + 0.1, 'Wrong words: ' + wrongs]);
+  return out.sort((a, b) => b[0] - a[0]).slice(0, 3).map(x => x[1]);
+}
+
+// ----- strict runs: finish, card -----
+function inKeyPct(samples, keyName) {
+  const m = /^([A-G][b#]?) (major|minor)$/.exec(keyName || ''); if (!m) return null;
+  const names = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'], tonic = names.indexOf(m[1]); if (tonic < 0) return null;
+  const scale = (m[2] === 'major' ? [0, 2, 4, 5, 7, 9, 11] : [0, 2, 3, 5, 7, 8, 10]).map(x => (x + tonic) % 12);
+  const v = samples.filter(p => p[1] != null); if (v.length < 40) return null;
+  return Math.round(100 * v.filter(p => scale.includes(((Math.round(p[1]) % 12) + 12) % 12)).length / v.length);
+}
+async function finishStrict(r) {
+  const s = r.song, S = sj;
+  if (!mic || !S || S.frames.kt.length < 200) {
+    s.njRuns = (s.njRuns || 0) + 1; save();
+    runResult = { nj: true, s, rec: { rate: +r.minRate.toFixed(2) } }; renderRunCard(); return;
+  }
+  // judge any line not judged yet, then wait for the word model
+  for (const L of sjLines(s)) if (!S.lineDone.has(L.li)) sjJudgeLine(L);
+  runResult = { pending: true, s, rec: { rate: +r.minRate.toFixed(2) } }; renderRunCard();
+  await sjSettle(6000);
+  const A = s.analysis.words, sc = sjScore(S.grades, 0, A.length - 1);
+  let streak = 0, cur = 0; [...sc.g].forEach(g => { cur = g === 'c' ? cur + 1 : (g === '-' ? cur : 0); streak = Math.max(streak, cur); });
+  const sw = {}, dd = {}; Object.entries(S.grades).forEach(([i, g]) => { if (g.w === 'w') sw[i] = g.sung || ''; if (g.d != null && finalGrade(g) !== 'c') dd[i] = g.d; });
+  const lines = sjLines(s).map(L => ({ li: L.li, ...sjScore(S.grades, L.from, L.to) })).filter(x => x.n);
+  const rec = { id: Date.now(), at: new Date().toISOString(), rate: +r.minRate.toFixed(2), v: 2, score: sc.score, good: sc.clean, close: sc.close, wrong: sc.wrong, total: sc.n, streak,
+    unit: 'word', method: 'strict', g: sc.g, sw, dd, polish: lines.filter(x => x.score < 100).sort((a, b) => a.score - b.score).map(x => x.li) };
+  if (r.pitch.length) { const ps = pitchStats(r.pitch, r.U.list, s.pitchRef); if (ps) { rec.steady = ps.steady; if (ps.match != null) rec.pitch = ps.match; } const ik = inKeyPct(r.pitch, s.analysis.key || s.musicKey); if (ik != null) rec.inKey = ik; }
+  s.runs = s.runs || []; const before = [...s.runs];
+  const prevBest = before.filter(x => x.v === 2 && sameSpeed(x, rec)).reduce((m, x) => Math.max(m, x.score), -1);
+  s.runs.push(rec); save();
+  runResult = { rec, s, praise: { lines: [], best: prevBest >= 0 && rec.score > prevBest }, noted: false };
+  sjStats.lastRun = rec;
+  renderRunCard(); renderHistory(); renderAdv();
+  if (reh) rehSongDone(rec);
+  if (runResult.praise.best && cfg().twitchBest && sbOk) sbSay('New strict best on ' + s.title + ': ' + rec.score + ' at ' + speedTxt(rec.rate).toLowerCase() + '.');
+}
+const sjStats = { lastRun: null };
+const GRADE_NAME = { c: 'Clean', k: 'Close', l: 'Late', e: 'Early', w: 'Wrong word', m: 'Missed', x: 'Cut short' };
+function wordSpan(i, g, s, gradesObj) {
+  const A = s.analysis.words, f = g; if (!f || f === '-') return `<span class="sw nj">${esc(A[i][0])}</span>`;
+  const cls = f === 'c' ? 'clean' : f === 'k' ? 'close' : 'wrong';
+  const go = gradesObj ? gradesObj[i] : { t: f, d: (runResult.rec.dd || {})[i], w: f === 'w' ? 'w' : null, sung: (runResult.rec.sw || {})[i] };
+  const why = f === 'c' ? '' : sjWordReason(i, go, s).replace(/^[^:]*:\s*/, '');
+  return `<span class="sw ${cls}">${esc(A[i][0])}${why ? `<small>${esc(why)}</small>` : ''}</span>`;
+}
+function strictCard(rec, s) {
+  const lines = sjLines(s), habits = sjHabits(rec, s);
+  const scored = lines.map(L => ({ L, sc: sjScore(Object.fromEntries([...rec.g].map((g, i) => [i, g === '-' ? null : { t: g, w: g === 'w' ? 'w' : null }])), L.from, L.to) })).filter(x => x.sc.n);
+  scored.sort((a, b) => a.sc.score - b.sc.score || a.L.li - b.L.li);
+  const lineHtml = x => `<div class="sjLine"><span class="hint">${x.sc.score}</span> ${Array.from({ length: x.L.to - x.L.from + 1 }, (_, k) => wordSpan(x.L.from + k, rec.g[x.L.from + k], s)).join(' ')}</div>`;
+  return `<div class="row" style="justify-content:space-between;margin:0"><h2 style="margin:0">Run judged</h2><span class="pill">${esc(speedTxt(rec.rate))}</span></div>
+    <div class="runScore">${rec.score}</div>
+    <div class="sjCounts"><span class="clean">${rec.good} Clean</span><span class="close">${rec.close} Close</span><span class="wrong">${rec.wrong} Wrong</span></div>
+    ${habits.length ? `<h3>Habits</h3><ul class="spaced">${habits.map(h => `<li>${esc(h)}</li>`).join('')}</ul>` : ''}
+    <h3>Every line, worst first</h3><div class="sjLines">${scored.map(lineHtml).join('')}</div>
+    ${rec.steady != null || rec.inKey != null || rec.pitch != null ? `<p class="hint">Pitch (not in the score): ${[rec.inKey != null ? 'in key ' + rec.inKey + '%' : '', rec.steady != null ? 'steady ' + rec.steady + '%' : '', rec.pitch != null ? 'match ' + rec.pitch + '%' : ''].filter(Boolean).join(' · ')}</p>` : ''}
+    <div class="row">${rec.polish.length ? '<button id="runSpots" class="next">Make spots to polish</button>' : ''}<button id="runWrongTime">A word’s timing is wrong</button><button id="runDrop">Don't keep this one</button><button id="runClose">Close</button></div>`;
+}
+
+// ---------- live feedback strip ----------
+let stripLine = -2, pitchHist = [];
+function stripOn() { return cfg().strip !== false; }
+function initStrictUi() { document.querySelectorAll('[data-ov]').forEach(c => c.checked = ovOn(c.dataset.ov)); $('anIso').value = cfg().isolate || 'auto'; $('stripSw').checked = stripOn(); $('strictSw').checked = cfg().strict !== false; renderMicDelay(); }
+function renderStrip() {
+  const box = $('strip'); if (!box) return;
+  if (!song || !stripOn() || document.body.classList.contains('home')) { box.style.display = 'none'; return; }
+  const t = kReady ? smoothK() : 0;
+  if (analysisOk()) {
+    const Ls = sjLines(); let cur = Ls.findIndex(L => t < L.e + 0.3); if (cur < 0) cur = Ls.length - 1;
+    // show the line just sung until the next one is close
+    if (cur > 0 && Ls[cur].s - t > 1.2 && t - Ls[cur - 1].e < 2.5) cur--;
+    const L = Ls[cur]; if (!L) { box.style.display = 'none'; return; }
+    box.style.display = '';
+    const A = song.analysis.words;
+    let h = '';
+    for (let i = L.from; i <= L.to; i++) {
+      const g = sj ? sj.grades[i] : null, f = finalGrade(g), cls = !f ? (t >= A[i][1] ? 'now' : '') : f === 'c' ? 'clean' : f === 'k' ? 'close' : 'wrong';
+      const tick = g && g.d != null ? `<i class="tick" style="left:calc(50% + ${Math.max(-40, Math.min(40, g.d * 100))}px)"></i>` : '';
+      const tag = f === 'w' ? (g.sung ? '“' + g.sung + '”' : 'wrong word') : f === 'x' ? 'cut short' : f === 'm' ? 'missed' : (f === 'l' || f === 'e') ? Math.abs(g.d).toFixed(1) + ' s ' + (f === 'l' ? 'late' : 'early') : '';
+      h += `<span class="stw ${cls}">${tick}${esc(A[i][0])}${tag ? `<em>${esc(tag)}</em>` : ''}</span>`;
+    }
+    $('stripWords').innerHTML = h;
+    $('stripNote').textContent = sj ? '' : 'Judging starts when a run or drill starts.';
+  } else {
+    const L = timedLines(); const l = L.filter(x => x.s <= t + 0.3).pop();
+    if (!l) { box.style.display = 'none'; return; }
+    box.style.display = ''; $('stripWords').innerHTML = `<span class="stw">${esc(l.text)}</span>`;
+    $('stripNote').textContent = song.lrc?.state === 'found' ? 'Line timing only. Run the word check in Fix-ups for word-by-word judging.' : '';
+  }
+  drawPitchLane();
+}
+function drawPitchLane() {
+  const c = $('stripPitch'); if (!c) return;
+  const key = song?.analysis?.key || song?.musicKey;
+  if (!sj || !mic || !key) { c.style.display = 'none'; return; }
+  c.style.display = '';
+  const W = c.width = c.clientWidth || 600, H = c.height = 70, g = c.getContext && c.getContext('2d'); if (!g) return;
+  g.clearRect(0, 0, W, H);
+  const m = /^([A-G][b#]?) (major|minor)$/.exec(key), names = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
+  const tonic = m ? names.indexOf(m[1]) : 0, scale = (m && m[2] === 'minor' ? [0, 2, 3, 5, 7, 8, 10] : [0, 2, 4, 5, 7, 9, 11]).map(x => (x + tonic) % 12);
+  const now = performance.now(), recent = pitchHist.filter(p => now - p[0] < 4000 && p[1] != null);
+  const mid = recent.length ? recent.reduce((a, p) => a + p[1], 0) / recent.length : 60, lo = mid - 7, hi = mid + 7, y = v => H - (v - lo) / (hi - lo) * H;
+  g.strokeStyle = '#3A3049'; g.lineWidth = 1;
+  for (let n = Math.floor(lo); n <= hi; n++) if (scale.includes(((n % 12) + 12) % 12)) { g.beginPath(); g.moveTo(0, y(n)); g.lineTo(W, y(n)); g.stroke(); }
+  g.strokeStyle = '#F6F1F8'; g.lineWidth = 3; g.beginPath(); let started = false;
+  recent.forEach(p => { const x = W - (now - p[0]) / 4000 * W; if (!started) { g.moveTo(x, y(p[1])); started = true; } else g.lineTo(x, y(p[1])); });
+  g.stroke();
+}
+setInterval(() => { if (sj && mic) { pitchHist.push([performance.now(), pitchNow]); if (pitchHist.length > 200) pitchHist.shift(); } }, 50);
+setInterval(() => { if (song && stripOn() && !document.body.classList.contains('home')) renderStrip(); }, 150);
+
+$('stripSw').onchange = e => { cfg().strip = e.target.checked; save(); renderStrip(); };
+$('strictSw').onchange = e => { cfg().strict = e.target.checked; save(); };
+// ---------- overnight word check for vault songs (PC) ----------
+let batch = null;
+const waitFor = async (fn, ms) => { const end = performance.now() + ms; while (performance.now() < end) { try { if (fn()) return true; } catch {} await sleepMs(250); } return false; };
+function parseCsv(text) {
+  const rows = []; let row = [], cur = '', q = false;
+  for (let i = 0; i < text.length; i++) { const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; }
+    else if (c === '"') q = true; else if (c === ',') { row.push(cur); cur = ''; } else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cur); rows.push(row); row = []; cur = ''; } else cur += c; }
+  if (cur || row.length) { row.push(cur); rows.push(row); }
+  const head = (rows.shift() || []).map(h => h.replace(/^\uFEFF/, '').trim());
+  return rows.filter(r => r.length > 1).map(r => Object.fromEntries(head.map((h, i) => [h, r[i] || ''])));
+}
+async function loadMatches() {
+  try { const t = await (await fetch('/api/matches')).text(); const m = {}; parseCsv(t).forEach(r => { if (r.VaultPath && r.Confidence !== 'None' && r.BestFile) m[r.VaultPath.replace(/\\/g, '/')] = [r.BestFile, ...String(r.OtherCandidates || '').split(' | ').filter(Boolean)]; }); return m; }
+  catch { return {}; }
+}
+function batchQueue(matches) {
+  const q = vaultSongs.filter(v => ytId(v.video) && ytId(v.audio)).filter(v => { const r = data.songs['vault:' + v.path]; const k = r?.kChosen || ytId(v.video); return !(AN_IDX[k] > 0); });
+  return q.sort((a, b) => (matches[b.path] ? 1 : 0) - (matches[a.path] ? 1 : 0));
+}
+async function askBatch() {
+  const matches = await loadMatches(), q = batchQueue(matches), withFile = q.filter(v => matches[v.path]).length;
+  dlg(`<h2 style="margin-top:0">Word check for all songs</h2>
+    <p>${q.length} vault songs still need a word check. ${withFile} of them match your own music files, so they are fast: only 15 seconds of karaoke plays aloud. The rest play the whole original aloud once.</p>
+    <ul class="spaced"><li>Speakers on, room quiet. Leave this tab open.</li><li>About 6 to 8 hours per 100 songs without files; much faster with files.</li><li>Songs that still fail are listed at the end.</li></ul>`,
+    q.length ? [['Start the batch', () => runBatch(q, matches), 'next'], ['Cancel', dlgClose]] : [['Close', dlgClose]]);
+}
+function batchShow() {
+  if (!batch) return;
+  const d = batch, el = Math.round((Date.now() - d.t0) / 60000);
+  dlgBody(`<h2 style="margin-top:0">Batch running</h2>
+    <p style="font-size:calc(30px*var(--fs))">${d.i + 1} of ${d.q.length}: <strong>${esc(d.now || '')}</strong></p>
+    <p>${esc(d.step || '')}</p>
+    <p class="hint">Done ${d.ok} · Still failing ${d.fails.length} · ${el} min so far. Speakers on, room quiet.</p>`);
+}
+async function runBatch(q, matches) {
+  batch = { q, i: 0, ok: 0, fails: [], t0: Date.now(), stop: false };
+  dlg('', [['Stop after this song', () => { batch.stop = true; batch.step = 'Stopping after this song…'; batchShow(); }]]);
+  for (; batch.i < q.length && !batch.stop; batch.i++) {
+    const v = q[batch.i]; batch.now = v.title; batch.step = 'Opening…'; batchShow();
+    let why = '';
+    try { why = await batchOne(v, matches[v.path] || []); } catch (e) { why = e.message || 'error'; }
+    if (why) batch.fails.push({ path: v.path, title: v.title, why }); else batch.ok++;
+  }
+  const fails = batch.fails; data.batchFails = fails; save();
+  dlg(`<h2 style="margin-top:0">Batch ${batch.stop ? 'stopped' : 'finished'}</h2><p>${batch.ok} songs checked. ${fails.length ? fails.length + ' still need a look:' : 'None failed.'}</p>
+    ${fails.length ? `<ul class="spaced">${fails.slice(0, 40).map(f => `<li><strong>${esc(f.title)}</strong>: ${esc(f.why)}</li>`).join('')}</ul>` : ''}`, [['Close', dlgClose, 'next']]);
+  batch = null;
+}
+async function waitAnalysis() { await waitFor(() => !anJob, 3 * 3600 * 1000); }
+async function batchOne(v, files) {
+  openVault(v); const rec = song;
+  if (!rec || rec.path !== v.path) return 'could not open';
+  const at0 = rec.analysis?.made?.at || 0, fresh = () => analysisOk(rec) && (rec.analysis.made?.at || 0) > at0;
+  await waitFor(() => rec.lrc && rec.lrc.state !== 'looking', 25000);
+  if (rec.lrc?.state !== 'found') return 'no timed lyrics on LRCLIB';
+  await sleepMs(1500);
+  if (files.length) {
+    batch.step = 'Listening to 15 s of the karaoke…'; batchShow();
+    let m; try { m = await AT.openMic(); } catch { return 'microphone not available'; }
+    let kc; try { const dur = kp.getDuration?.() || 180; kc = await captureFrom(m, kp, Math.max(10, Math.min(dur * 0.3, dur - 40)), 15); } finally { AT.close(m); }
+    const K = AT.chroma(kc.pcm, kc.sr), oDur = op?.getDuration?.() || 0;
+    for (const f of files) {
+      batch.step = 'Matching your file: ' + f.split('\\').pop(); batchShow();
+      let pcm, sr;
+      try { const ab = await (await fetch('/api/music?f=' + encodeURIComponent(f))).arrayBuffer(); const ctx = new OfflineAudioContext(1, 1, 44100), buf = await ctx.decodeAudioData(ab);
+        sr = buf.sampleRate; pcm = new Float32Array(buf.length); for (let c = 0; c < buf.numberOfChannels; c++) { const d = buf.getChannelData(c); for (let i = 0; i < d.length; i++) pcm[i] += d[i] / buf.numberOfChannels; } } catch { continue; }
+      const F = AT.chroma(pcm, sr), r = AT.bestLag(K.frames, F.frames), fDur = pcm.length / sr;
+      batch.last = { f, r, fDur, oDur };
+      if (!r || r.score < 0.3 || r.sd < 0.001 || !(r.margin >= 0.01 || r.z >= 3 || r.score >= 0.6)) continue;
+      if (oDur && Math.abs(fDur - oDur) > 3) continue;
+      const fileOff = +(r.lag * F.hop - kc.startSec).toFixed(2);
+      rec.offset = fileOff; rec.offsetVia = 'file'; rec.synced = true; rec.musicFile = f;
+      const key = AT.key(K.frames); if (key && key.r > 0.25) rec.musicKey = key.name;
+      save(); if (rec === song) { showOffset(); buildMarks(); renderTiming(); }
+      batch.step = 'Finding each word (from your file)…'; batchShow();
+      startAnalysis(rec, pcm, sr, 0, 'file'); await waitAnalysis();
+      return fresh() ? '' : 'word check failed on the file';
+    }
+  }
+  // no file fits: listen once
+  batch.step = 'No file fits. Playing the original aloud once…'; batchShow();
+  let started = false;
+  onOriginalCapture = c => { started = true; startAnalysis(c.song, c.pcm, c.sr, c.startSec, 'listen'); };
+  try { await quickListen(); } finally { onOriginalCapture = null; }
+  dlg('', [['Stop after this song', () => { batch.stop = true; }]]); batchShow();
+  if (!started || !rec.synced) return 'could not line up the original by ear';
+  batch.step = 'Finding each word…'; batchShow();
+  await waitAnalysis();
+  return fresh() ? '' : 'word check failed';
+}
+
+$('batchBtn').onclick = askBatch;
 $('qlBtn').onclick = askQuickListen;
+$('anBtn').onclick = askAnalyse;
+$('anFile').onchange = e => { analyseFile(e.target.files[0]); e.target.value = ''; };
+$('anIso').onchange = e => { cfg().isolate = e.target.value; save(); };
 $('micDelayBtn').onclick = askMicDelay;
 renderMicDelay();
 
@@ -1747,12 +2390,13 @@ function openOutside(id, title, artist) {
 }
 function openSong(rec) {
   noteRun(); runResult = null; run = null;
-  song = rec; song.used = Date.now(); song.spots = song.spots || []; loopId = null; pendingA = null; save();
+  song = rec; anAttach(song); song.used = Date.now(); song.spots = song.spots || []; loopId = null; pendingA = null; save();
+  if (song.k && !AN[song.k] && song.k in AN_IDX) anLoad(song.k).then(a => { if (a && song === rec) { renderAnalysis(); if (typeof renderStrip === 'function') renderStrip(); } });
   $('qsPanel').classList.remove('open'); $('altBox').style.display = 'none'; popNeed.k = popNeed.o = false; $('popBanner').style.display = 'none';
   $('songName').innerHTML = '<strong>' + esc(song.title) + '</strong>' + (song.artist ? '<span class="dim">' + esc(song.artist) + '</span>' : '');
   $('hdrSearch').classList.remove('open');
   $('pending').textContent = ''; heard('');
-  showOffset(); showLinks(); renderSpots(); layout(); renderAdv(); buildMarks(); renderTiming(); renderRunCard(); renderHistory(); renderBest();
+  showOffset(); showLinks(); renderSpots(); layout(); renderAdv(); buildMarks(); renderTiming(); renderRunCard(); renderHistory(); renderBest(); renderAnalysis();
   cueSong();
   loadNote().then(lookupLyrics);
   announceSong();
@@ -2096,13 +2740,26 @@ $('cmdBtn').onclick = openCmds; $('cmdClose').onclick = closeCmds;
 $('cmdDlg').onclick = e => { if (e.target.id === 'cmdDlg') closeCmds(); };
 
 // ---------- live status: OBS overlay ----------
+function ovOn(k) { const o = cfg().ov || {}; return o[k] !== false; }
+function strictStatus() {
+  if (!sj || !analysisOk()) return null;
+  const A = song.analysis.words, t = smoothK(), Ls = sjLines(); let L = Ls.find(x => t < x.e + 0.3) || Ls[Ls.length - 1];
+  const out = {};
+  if (ovOn('line') && L) out.line = A.slice(L.from, L.to + 1).map((w, k) => [w[0], finalGrade(sj.grades[L.from + k]) || '']);
+  const keys = Object.keys(sj.grades).map(Number).sort((a, b) => a - b);
+  if (ovOn('score') && keys.length) out.score = sjScore(sj.grades, keys[0], keys[keys.length - 1]).score;
+  if (ovOn('streak')) { let n = 0; for (let i = keys.length - 1; i >= 0; i--) { if (finalGrade(sj.grades[keys[i]]) === 'c') n++; else break; } out.streak = n; }
+  if (ovOn('miss')) { for (let i = keys.length - 1; i >= 0 && i >= keys.length - 6; i--) { const g = sj.grades[keys[i]], f = finalGrade(g); if (f && f !== 'c' && f !== 'k') { out.miss = f === 'w' ? 'wrong word' : f === 'x' ? 'cut short' : f === 'm' ? 'missed' : Math.abs(g.d).toFixed(1) + ' s ' + (f === 'l' ? 'late' : 'early'); break; } } }
+  if (ovOn('habit')) { const todays = (song.runs || []).filter(r => r.v === 2 && r.at && r.at.slice(0, 10) === new Date().toISOString().slice(0, 10)); const last = todays[todays.length - 1]; if (last) out.habit = sjHabits(last, song)[0] || ''; }
+  return out;
+}
 function statusNow() {
   const s = spotNow();
   return { song: song?.title || '', artist: song?.artist || '', spot: s?.name || '', loops: s ? (s.reps || 0) : 0,
            speed: Math.round(rate * 100), source: mode === 'k' ? 'Karaoke' : 'Original',
            best: (song?.runs || []).filter(r => r.rate >= 0.999).reduce((m, r) => Math.max(m, r.score), -1), runs: (song?.runs || []).length, cheers: song?.cheers || 0,
            cheer: lastCheer && Date.now() - lastCheer.at < 8000 ? lastCheer : null,
-           newBest: runResult?.praise?.best && runResult.s === song && Date.now() - runResult.rec.id < 15000 ? runResult.rec.score : null };
+           newBest: ovOn('best') && runResult?.praise?.best && runResult.s === song && Date.now() - runResult.rec.id < 15000 ? runResult.rec.score : null, strict: strictStatus() };
 }
 let lastStatus = '';
 setInterval(() => {
@@ -2110,7 +2767,8 @@ setInterval(() => {
   if (j === lastStatus) return;
   lastStatus = j;
   fetch('/api/status', { method: 'POST', body: j }).catch(() => { lastStatus = ''; });
-}, 1000);
+}, 300);
+document.querySelectorAll('[data-ov]').forEach(c => { c.onchange = () => { const o = cfg().ov = cfg().ov || {}; o[c.dataset.ov] = c.checked; save(); }; });
 
 // ---------- Streamer.bot link (its WebSocket Server) ----------
 const SB_URL = 'ws://127.0.0.1:8080/';
@@ -2297,8 +2955,12 @@ async function micOn() {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: false } });
     const ctx = new (window.AudioContext || window.webkitAudioContext)();
     const an = ctx.createAnalyser(); an.fftSize = 2048;
-    ctx.createMediaStreamSource(stream).connect(an);
-    mic = { ctx, an, stream, buf: new Float32Array(an.fftSize), thr: 0.02, floor: 0.005 };
+    const src = ctx.createMediaStreamSource(stream); src.connect(an);
+    let proc = null;
+    try { proc = ctx.createScriptProcessor(4096, 1, 1); const sink = ctx.createGain(); sink.gain.value = 0;
+      src.connect(proc); proc.connect(sink); sink.connect(ctx.destination);
+      proc.onaudioprocess = e => { if (sj) sjFeed(new Float32Array(e.inputBuffer.getChannelData(0)), ctx.sampleRate); }; } catch { proc = null; }
+    mic = { ctx, an, stream, proc, buf: new Float32Array(an.fftSize), thr: 0.02, floor: 0.005 };
     return true;
   } catch { toast('Microphone not available. Allow it in Chrome and try again.'); return false; }
 }
@@ -2470,6 +3132,7 @@ function beginSpot() {
 function attempt() {
   const s = guideSpot(); if (!s) return;
   G.attempt = 'playing'; G.verdict = null; clearTimeout(G.autoT);
+  if (strictOn()) { sjReset(); if (!mic) micOn(); }
   setRate(LADDER[G.rung]);
   micSamples = micSamples.filter(x => x[0] < s.a - 3 || x[0] > s.b + 2);
   seekK(s.a - +$('lead').value); play();
@@ -2479,12 +3142,28 @@ function afterAttempt() {
   const s = guideSpot(); if (!s) return;
   s.reps = (s.reps || 0) + 1; save(); renderSpots();
   G.attempt = 'rate';
+  if (strictOn() && sj && mic) { strictVerdict(s); renderGuide(); return; }
   if (micReady() && timedLines().some(l => l.s >= s.a - 0.2 && l.s <= s.b - 0.5)) {
     const f = judge(s.a, s.b);
     G.verdict = { pass: !f.length, text: f.length ? whyText(f.map(x => x.kind)) : 'on time' };
     G.count = 3; tickAuto();
   }
   renderGuide();
+}
+async function strictVerdict(s) {
+  const A = song.analysis.words, S = sj;
+  for (const L of sjLines()) if (!S.lineDone.has(L.li) && L.s < s.b && L.e > s.a) sjJudgeLine(L);
+  G.verdict = { pass: false, text: 'Checking the words…', wait: true }; renderGuide();
+  await sjSettle(5000);
+  if (!G || S !== sj) return;
+  const idx = A.map((w, i) => i).filter(i => A[i][1] >= s.a - 0.1 && A[i][1] < s.b);
+  const fs = idx.map(i => [i, finalGrade(S.grades[i])]).filter(x => x[1]);
+  if (!fs.length) { G.verdict = null; renderGuide(); return; }
+  const bad = fs.filter(x => !(x[1] === 'c' || x[1] === 'k')), close = fs.filter(x => x[1] === 'k');
+  const allClean = !bad.length && !close.length;
+  G.verdict = { pass: !bad.length, allClean, text: !bad.length ? (allClean ? 'every word Clean' : close.length + ' Close') : bad.length + ' word' + (bad.length > 1 ? 's' : '') + ' to fix',
+    fails: [...bad, ...close].slice(0, 8).map(([i]) => sjWordReason(i, S.grades[i])) };
+  G.count = 4; tickAuto(); renderGuide();
 }
 function tickAuto() {
   clearTimeout(G.autoT);
@@ -2503,6 +3182,7 @@ function rateAttempt(pass) {
   if (pass) {
     G.fails = 0; r.best = Math.max(r.best, LADDER[G.rung]);
     if (LADDER[G.rung] === 1) {
+      if (G.verdict && G.verdict.allClean === false) { G.passes = 0; heard('Good. Make every word Clean to master it.'); save(); G.attempt = 'gap'; renderGuide(); setTimeout(() => { if (G && G.step === 'drill' && G.attempt === 'gap') attempt(); }, 1500); return; }
       G.passes++;
       if (G.passes >= 2) { s.status = 'Mastered'; r.mastered = true; save(); renderSpots(); heard(s.name + ' mastered at full speed.'); nextSpot(); return; }
       heard('Good at full speed. One more to master it.');
@@ -2577,7 +3257,7 @@ function renderGuide() {
       <div class="ladder">${LADDER.slice(1).map(x => `<span class="${x === r ? 'cur' : x < r ? 'past' : ''}">${Math.round(x * 100)}%</span>`).join('')}</div>
       ${r === 0.5 ? '<p class="hint">At 50% for now.</p>' : ''}
       ${G.attempt === 'playing' ? '<p>Singing…</p>' : G.attempt === 'gap' ? '<p>Next try…</p>' : ''}
-      ${G.attempt === 'rate' && G.verdict ? `<p class="${G.verdict.pass ? 'gOk' : 'gWarn'}">Mic: ${esc(G.verdict.text)}. ${G.verdict.pass ? 'Moving up' : 'Trying again'} in ${G.count}…</p>` : ''}
+      ${G.attempt === 'rate' && G.verdict ? (G.verdict.wait ? `<p class="gSay">${esc(G.verdict.text)}</p>` : `<p class="${G.verdict.pass ? 'gOk' : 'gWarn'}">${G.verdict.fails ? '' : 'Mic: '}${esc(G.verdict.text)}. ${G.verdict.pass ? 'Moving up' : 'Trying again'} in ${G.count}…</p>${(G.verdict.fails || []).length ? `<ul class="sjFails">${G.verdict.fails.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}`) : ''}
       ${G.attempt === 'rate' && !G.verdict ? '<p class="gSay">How was that?</p>' : ''}
       <div class="row"><button class="big" id="gGood">Good <kbd>1</kbd></button><button class="big" id="gBad">Not yet <kbd>2</kbd></button></div>
       <div class="row"><button id="gNext">Next spot</button></div>`;
@@ -2757,7 +3437,11 @@ function runUnits() {
   return { kind: 'part', list };
 }
 function micScoring() { return !!(cfg().micScore && mic); }
-function newRun(U) { return { U, seen: new Set(), rough: [], minRate: rate, samples: [], pitch: [], song, startedAt: Date.now() }; }
+function newRun(U) {
+  const strict = strictOn();
+  if (strict) { sjReset(); if (!mic) micOn(); }
+  return { U, seen: new Set(), rough: [], minRate: rate, samples: [], pitch: [], song, startedAt: Date.now(), strict };
+}
 
 setInterval(() => {
   if (!song || !kReady) { runPrevT = null; return; }
@@ -2776,7 +3460,7 @@ setInterval(() => {
     else {
       if (runPrevT != null && t >= runPrevT && t - runPrevT < 2) L.forEach(u => { if (u.s > runPrevT - 0.05 && u.s <= t) run.seen.add(u.i); });
       run.minRate = Math.min(run.minRate, rate);
-      if (mic) { run.samples.push([t - micLag() * rate, micLevel()]); if (cfg().micScore) run.pitch.push([t - micLag() * rate, pitchNow]); }
+      if (mic) { run.samples.push([t - micLag() * rate, micLevel()]); if (cfg().micScore || run.strict) run.pitch.push([t - micLag() * rate, pitchNow]); }
       const dur = kp?.getDuration?.() || 0;
       if (t >= last.e - 0.3 || (dur && t >= dur - 0.6)) finishRun();
     }
@@ -2788,6 +3472,7 @@ function finishRun() {
   const r = run; run = null;
   const L = r.U.list;
   if (r.seen.size < Math.ceil(L.length * 0.9)) return;     // big parts skipped: practice, not a run
+  if (r.strict && analysisOk(r.song)) { finishStrict(r); return; }
   let good = L.map(u => r.seen.has(u.i));                   // units sung through
   let method = 'self';
   if (micScoring() && r.U.kind === 'line' && r.samples.length > 50) {
@@ -2849,6 +3534,9 @@ function streakText(rec, s) {
 function renderRunCard() {
   const box = $('runBox');
   if (!runResult || runResult.s !== song) { box.style.display = 'none'; return; }
+  if (runResult.nj) { box.style.display = ''; box.innerHTML = '<h2 style="margin-top:0">Not judged</h2><p>The microphone was off, so this run wasn’t judged and isn’t in your history. Allow the mic and sing again.</p><div class="row"><button id="runClose">Close</button></div>'; return; }
+  if (runResult.pending) { box.style.display = ''; box.innerHTML = '<h2 style="margin-top:0">Judging your run…</h2><p>Checking the last words.</p>'; return; }
+  if (runResult.rec.v === 2) { box.style.display = ''; box.innerHTML = strictCard(runResult.rec, runResult.s); return; }
   const { rec, s, praise } = runResult, L = s.lrc?.lines || [];
   const unitName = rec.unit === 'line' ? 'lines' : 'parts';
   const polish = rec.unit === 'line' ? rec.polish.slice(0, 3).map(i => L[i]?.text).filter(Boolean) : [];
@@ -2870,10 +3558,12 @@ async function noteRun() {
 }
 $('runBox').onclick = e => {
   const id = e.target.closest('button')?.id; if (!runResult) return;
+  if (runResult.nj || runResult.pending) { if (id === 'runClose') { runResult = null; renderRunCard(); } return; }
   const { rec, s } = runResult;
   if (id === 'runDrop') { markGone(s.key, 'run', rec.id); s.runs = s.runs.filter(x => x !== rec); save(); runResult = null; renderRunCard(); renderHistory(); renderAdv(); toast('Not kept. It is out of your history.'); }
   else if (id === 'runClose') { noteRun(); runResult = null; renderRunCard(); }
   else if (id === 'runRef') { s.pitchRef = { runId: rec.id, at: rec.at, rate: rec.rate, bins: runResult.con }; save(); renderRunCard(); renderHistory(); toast('Pitch reference set. Later runs show how closely you match it.'); }
+  else if (id === 'runWrongTime') { if (s.analysis) { s.analysis.redo = true; anPut(s.analysis); } showTab('fix'); $('anSec').scrollIntoView({ behavior: 'smooth', block: 'start' }); toast('Thanks. Run the word check again to redo the word times.'); }
   else if (id === 'runSpots') {
     const T = timedLines(), byI = {}; T.forEach(l => byI[l.i] = l);
     let made = 0;
@@ -2894,7 +3584,7 @@ function renderHistory() {
   const bests = speeds.map(sp => `<span class="pill ok">${esc(speedTxt(sp))}: best ${bestOf(R2, sp)}</span>`).join(' ');
   box.innerHTML = `<div class="row">${bests}</div>${sparkline(R2)}
     <table class="hist"><thead><tr><th>When</th><th>Speed</th><th>Score</th><th>Streak</th><th>How</th><th>Pitch</th><th></th></tr></thead><tbody>
-    ${R2.map(r => `<tr><td>${esc(new Date(r.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}</td><td>${pctStr(r.rate)}</td><td class="num"><strong>${r.score}</strong> <span class="hint">(${r.good}/${r.total})</span></td><td class="num">${r.streak}</td><td>${r.method === 'mic' ? 'Mic' : 'Self'}</td><td>${r.pitch != null ? 'match ' + r.pitch + '%' : r.steady != null ? 'steady ' + r.steady + '%' : ''}${song.pitchRef?.runId === r.id ? ' <span class="pill ok">reference</span>' : ''}</td><td><button class="small" data-del="${r.id}" aria-label="Delete this run">Delete</button></td></tr>`).join('')}
+    ${R2.map(r => `<tr><td>${esc(new Date(r.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}</td><td>${pctStr(r.rate)}</td><td class="num"><strong>${r.score}</strong> <span class="hint">(${r.good}/${r.total})</span></td><td class="num">${r.streak}</td><td>${r.v === 2 ? 'Strict' : (r.method === 'mic' ? 'Mic' : 'Self') + (R2.some(x => x.v === 2) ? ' <span class="hint">old scoring</span>' : '')}</td><td>${r.pitch != null ? 'match ' + r.pitch + '%' : r.steady != null ? 'steady ' + r.steady + '%' : ''}${song.pitchRef?.runId === r.id ? ' <span class="pill ok">reference</span>' : ''}</td><td><button class="small" data-del="${r.id}" aria-label="Delete this run">Delete</button></td></tr>`).join('')}
     </tbody></table>`;
 }
 function sparkline(R2) {
@@ -3177,7 +3867,11 @@ async function pullSync(quiet) {
     const r = await fetch('/api/sync'); if (!r.ok) return;
     const j = await r.json();
     syncInfo = j.other ? 'PC data from ' + (j.updated || 'the vault') : 'No PC data loaded yet';
+    let newAn = 0;
+    if (j.other && j.other.analyses && typeof j.other.analyses === 'object') Object.values(j.other.analyses).forEach(a => { if (anMerge(a)) newAn++; });
+    if (newAn && song) { renderAnalysis(); if (typeof renderStrip === 'function') renderStrip(); }
     if (j.other && mergeData(data, j.other)) {
+      anAttachAll();
       if (song) song = data.songs[song.key] || song;
       save(); renderSpots(); renderHistory(); renderAdv(); renderSetlist();
       if (!quiet) toast('Merged practice from your PC.');
@@ -3218,9 +3912,9 @@ const semiDiff = (a, b) => { let d = (a - b) % 12; if (d > 6) d -= 12; if (d < -
 let pitchNow = null;
 setInterval(() => {
   const pill = $('pitchPill');
-  if (!mic || !cfg().micScore) { pill.style.display = 'none'; pitchNow = null; return; }
+  if (!mic || !(cfg().micScore || sj)) { pill.style.display = 'none'; pitchNow = null; return; }
   pitchNow = detectPitch();
-  pill.style.display = '';
+  pill.style.display = cfg().micScore ? '' : 'none';
   if (pitchNow == null) { pill.textContent = 'Pitch: …'; return; }
   const c = Math.round((pitchNow - Math.round(pitchNow)) * 100);
   pill.textContent = 'Pitch: ' + noteName(pitchNow) + ' ' + (c >= 0 ? '+' : '') + c + '¢';
@@ -3274,7 +3968,7 @@ function pitchCard(rec, s) {
 // ---------- start ----------
 renderSpeeds(); layout(); sbShow(); renderSpots(); renderTiming(); renderVoice(); renderGuide();
 (async () => {
-  await loadData(); if (cfg().textSize) applyFs(cfg().textSize); renderRecent(); await pullSync(true); renderHistory(); restoreMicScore(); await loadVault(false); await loadRanking(); renderRank(); renderInbox(); applyStream(); renderPickUp(); renderBest(); pollCheck();
+  await anLoadIndex(); await loadData(); anAttachAll(); if (cfg().textSize) applyFs(cfg().textSize); renderRecent(); await pullSync(true); renderHistory(); restoreMicScore(); await loadVault(false); await loadRanking(); renderRank(); renderInbox(); applyStream(); renderPickUp(); renderBest(); initStrictUi(); pollCheck();
   const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; document.body.appendChild(s);
 })();
 {
@@ -3287,9 +3981,10 @@ renderSpeeds(); layout(); sbShow(); renderSpots(); renderTiming(); renderVoice()
     const said = []; let ok = false;
     for (const f of fs) {
       try {
-        const r = K.loadAny(await f.text()); ok = true;
+        const r = await K.loadAny(await f.text()); ok = true;
         if (r.songs) said.push(r.songs + ' songs loaded.');
         if (r.pc) said.push('Practice for ' + r.pc + ' songs merged.');
+        if (r.anAll !== undefined) said.push('Word checks: ' + r.an + ' new or updated.');
       } catch { said.push('"' + f.name.replace(/\.md$/i, '') + '" is not a Karaoke Coach file. Pick "Karaoke Coach for iPad".'); }
     }
     toast(said.join(' ')); if (ok) setTimeout(() => location.reload(), 1400);
