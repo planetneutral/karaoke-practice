@@ -345,6 +345,14 @@ input.switch:checked::after{left:36px;background:var(--bg)}
 #altBox>summary::-webkit-details-marker{display:none}
 #altBox>summary::after{content:'';margin-left:auto;width:10px;height:10px;border-right:3px solid currentColor;border-bottom:3px solid currentColor;transform:rotate(45deg)}
 #altBox[open]>summary::after{transform:rotate(225deg)}
+.kdlg{position:fixed;inset:0;background:#000c;display:none;z-index:30;padding:30px;overflow:auto}
+.kdlg.open{display:block}
+.kbox{background:var(--panel);border-radius:22px;max-width:760px;margin:8vh auto 0;padding:32px}
+.kbox h2{font-size:calc(32px*var(--fs));font-weight:800}
+.kbox p{font-size:calc(24px*var(--fs))}
+ul.spaced li{margin:12px 0}
+.kbox .meter{height:14px;background:var(--raise);border-radius:999px;overflow:hidden;margin-top:16px}
+.kbox .meter>div{height:100%;background:var(--sel)}
 /* iPad portrait and narrow windows: one column */
 @media(max-width:1100px){
   #practice{grid-template-columns:minmax(0,1fr);gap:28px;padding:8px 24px 32px}
@@ -423,6 +431,7 @@ input.switch:checked::after{left:36px;background:var(--bg)}
     <button id="cmdBtn"><span>Voice and key commands</span><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
     <a href="#advanced" id="advLink"><span>Advanced search</span><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
     <a href="#repertoire"><span>Repertoire</span><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
+    <button id="micDelayBtn"><span>Mic delay <em id="micDelayTxt" class="newTag"></em></span><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
     <button id="rankOpenD"><span>Channel ranking <em id="rankNewD" class="newTag" style="display:none">New</em></span><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
   </nav>
   <button id="rankBtn" style="display:none">Review channel ranking</button>
@@ -568,6 +577,7 @@ input.switch:checked::after{left:36px;background:var(--bg)}
     <section id="syncSection">
       <h2>Match the original’s timing</h2>
       <p class="hint">The original often starts earlier or later than the karaoke track. Lyric timing needs this.</p>
+      <div class="row"><button id="qlBtn" class="next">Line it up for me</button><span class="hint">Quick listen: about 45 seconds, speakers on.</span></div>
       <div class="row"><span>Time difference</span><strong id="offsetTxt" class="times">0.0 s</strong><span id="syncState" class="pill">Not matched yet</span></div>
       <div class="row small" style="margin-top:10px">
         <button data-nudge="-0.5">−0.5 s</button><button data-nudge="-0.1">−0.1 s</button>
@@ -623,7 +633,7 @@ input.switch:checked::after{left:36px;background:var(--bg)}
       <ul id="altList"></ul>
     </details>
     <div id="timingBox">
-      <div class="row tbRow"><span id="timingBadge" class="pill">Lyric timing: no song</span><button id="timingSet">Set up</button></div>
+      <div class="row tbRow"><span id="timingBadge" class="pill">Lyric timing: no song</span><button id="timingSet">Line it up for me</button></div>
       <div id="timingAsk" class="row" style="margin-top:8px;display:none">
         <span class="hint">No timed lyrics found.</span>
         <button id="tapYes">Tap pages on this run</button>
@@ -1253,7 +1263,7 @@ function renderTiming() {
   const pages = (song.pages || []).length;
   if (st === 'looking') b.textContent = 'Lyric timing: looking up…';
   else if (st === 'found') {
-    if (!song.synced) { b.textContent = 'Lyric timing found. Match the original’s timing to turn it on.'; b.classList.add('warn', 'go'); }
+    if (!song.synced) { b.textContent = 'Lyric timing found. The app can line up the original for you.'; b.classList.add('warn', 'go'); }
     else { b.textContent = 'Lyric timing: on (' + song.lrc.lines.length + ' lines)'; b.classList.add('ok'); }
   } else {
     b.textContent = pages ? 'Lyric timing: not found. Using page marks (' + pages + ')' : 'Lyric timing: off';
@@ -1271,7 +1281,7 @@ $('timingBadge').onclick = () => {
   s.scrollIntoView({ behavior: 'smooth', block: 'start' });
   s.classList.remove('flash'); void s.offsetWidth; s.classList.add('flash');
 };
-$('timingSet').onclick = () => $('timingBadge').onclick();
+$('timingSet').onclick = askQuickListen;
 $('addSetBtn').onclick = () => { if (!song) { toast('Pick a song first.'); return; } addToSet(song.key || Object.keys(data.songs).find(k => data.songs[k] === song)); };
 $('tapYes').onclick = () => { if (!song) return; song.pageMode = 'tap'; song.pages = []; save(); renderTiming(); heard('Page tapping on. Press P at each page turn.'); };
 $('tapSkip').onclick = () => { if (!song) return; song.pageMode = 'skip'; save(); renderTiming(); heard('Skipped. "Seconds ago" commands still work.'); };
@@ -1398,6 +1408,225 @@ $('syncO').onclick = () => {
   toast('Matched. Time difference is ' + $('offsetTxt').textContent + '.');
 };
 $('syncOk').onclick = () => { if (song) { setSynced(); toast('Marked as matched.'); } };
+
+// ---------- audio tools: capture, FFT, chroma, key ----------
+// Shared capture: records the microphone as one mono Float32Array at the device's native rate.
+const AT = {
+  async openMic() {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    if (ctx.state === 'suspended') { try { await ctx.resume(); } catch {} }
+    const src = ctx.createMediaStreamSource(stream);
+    const proc = ctx.createScriptProcessor(4096, 1, 1);
+    const sink = ctx.createGain(); sink.gain.value = 0;
+    src.connect(proc); proc.connect(sink); sink.connect(ctx.destination);
+    const m = { stream, ctx, proc, chunks: null, ends: null, sr: ctx.sampleRate };
+    proc.onaudioprocess = e => { if (!m.chunks) return; m.chunks.push(new Float32Array(e.inputBuffer.getChannelData(0))); m.ends.push(ctx.currentTime); };
+    return m;
+  },
+  start(m) { m.chunks = []; m.ends = []; },
+  stop(m) {
+    const ch = m.chunks || [], n = ch.reduce((a, c) => a + c.length, 0), out = new Float32Array(n);
+    let o = 0; for (const c of ch) { out.set(c, o); o += c.length; }
+    // ctx time of the first sample: end time of the first block minus its length
+    const t0 = m.ends && m.ends.length ? m.ends[0] - ch[0].length / m.sr : 0;
+    m.chunks = null; return { pcm: out, sr: m.sr, t0 };
+  },
+  close(m) { try { m.stream.getTracks().forEach(t => t.stop()); m.proc.disconnect(); m.ctx.close(); } catch {} },
+  fft(re, im) {   // in place, length power of 2
+    const n = re.length;
+    for (let i = 1, j = 0; i < n; i++) { let b = n >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; } }
+    for (let len = 2; len <= n; len <<= 1) {
+      const a = -2 * Math.PI / len, wr = Math.cos(a), wi = Math.sin(a);
+      for (let i = 0; i < n; i += len) { let cr = 1, ci = 0;
+        for (let k = 0; k < len / 2; k++) { const p = i + k, q = p + len / 2, tr = re[q] * cr - im[q] * ci, ti = re[q] * ci + im[q] * cr;
+          re[q] = re[p] - tr; im[q] = im[p] - ti; re[p] += tr; im[p] += ti; const nc = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = nc; } }
+    }
+  },
+  // 12-bin chroma per frame. hop in seconds. Returns { frames: [Float32Array(12)], hop }
+  chroma(pcm, sr, hopSec = 0.05) {
+    const N = sr > 30000 ? 8192 : 4096, hop = Math.round(hopSec * sr), win = new Float32Array(N);
+    for (let i = 0; i < N; i++) win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N);
+    const map = new Int8Array(N / 2).fill(-1);
+    for (let b = 1; b < N / 2; b++) { const f = b * sr / N; if (f < 65 || f > 4200) continue; map[b] = ((Math.round(12 * Math.log2(f / 440)) % 12) + 12 + 9) % 12; }  // 0 = C
+    const frames = [], re = new Float32Array(N), im = new Float32Array(N);
+    for (let s = 0; s + N <= pcm.length; s += hop) {
+      for (let i = 0; i < N; i++) { re[i] = pcm[s + i] * win[i]; im[i] = 0; }
+      AT.fft(re, im);
+      const c = new Float32Array(12);
+      for (let b = 1; b < N / 2; b++) if (map[b] >= 0) c[map[b]] += Math.log1p(100 * Math.hypot(re[b], im[b]));
+      let mean = 0; for (const v of c) mean += v / 12;
+      let nrm = 0; for (let k = 0; k < 12; k++) { c[k] -= mean; nrm += c[k] * c[k]; }
+      nrm = Math.sqrt(nrm) || 1; for (let k = 0; k < 12; k++) c[k] /= nrm;
+      frames.push(c);
+    }
+    return { frames, hop: hop / sr };
+  },
+  // Best lag (in frames) of short sequence A inside long sequence B. Returns { lag, score, z }
+  bestLag(A, B) {
+    const n = A.length, scores = [];
+    for (let L = 0; L + n <= B.length; L++) { let s = 0; for (let i = 0; i < n; i++) { const a = A[i], b = B[i + L]; let d = 0; for (let k = 0; k < 12; k++) d += a[k] * b[k]; s += d; } scores.push(s / n); }
+    if (!scores.length) return null;
+    let bi = 0; scores.forEach((s, i) => { if (s > scores[bi]) bi = i; });
+    const mean = scores.reduce((a, b) => a + b, 0) / scores.length, sd = Math.sqrt(scores.reduce((a, b) => a + (b - mean) ** 2, 0) / scores.length) || 1;
+    let lag = bi;
+    if (bi > 0 && bi < scores.length - 1) { const y0 = scores[bi - 1], y1 = scores[bi], y2 = scores[bi + 1], d = y0 - 2 * y1 + y2; if (d < 0) lag = bi + 0.5 * (y0 - y2) / d; }
+    const away = Math.round(1.5 / 0.05); let second = -1; scores.forEach((v, i) => { if (Math.abs(i - bi) > away && v > second) second = v; });
+    return { lag, score: scores[bi], z: (scores[bi] - mean) / sd, margin: scores[bi] - second };
+  },
+  // Krumhansl-Schmuckler key from chroma frames
+  key(frames) {
+    const maj = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88], min = [6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17];
+    const names = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
+    const avg = new Array(12).fill(0); frames.forEach(f => f.forEach((v, k) => avg[k] += Math.max(0, v)));
+    const corr = (x, y) => { const mx = x.reduce((a, b) => a + b) / 12, my = y.reduce((a, b) => a + b) / 12; let n = 0, dx = 0, dy = 0; for (let i = 0; i < 12; i++) { n += (x[i] - mx) * (y[i] - my); dx += (x[i] - mx) ** 2; dy += (y[i] - my) ** 2; } return n / Math.sqrt(dx * dy || 1); };
+    let best = { r: -2 };
+    for (let t = 0; t < 12; t++) for (const [prof, kind] of [[maj, 'major'], [min, 'minor']]) {
+      const rot = prof.map((_, i) => prof[(i - t + 12) % 12]); const r = corr(avg, rot);
+      if (r > best.r) best = { r, name: names[t] + ' ' + kind, tonic: t, minor: kind === 'minor' };
+    }
+    return best;
+  },
+  // Energy onsets (seconds) in a recording: quiet-to-loud rises in 10 ms frames.
+  onsets(pcm, sr) {
+    const fl = Math.round(sr * 0.01), E = [];
+    for (let s = 0; s + fl <= pcm.length; s += fl) { let e = 0; for (let i = 0; i < fl; i++) e += pcm[s + i] * pcm[s + i]; E.push(Math.sqrt(e / fl)); }
+    const sorted = [...E].sort((a, b) => a - b), floor = sorted[Math.floor(sorted.length * 0.2)] || 0.001, thr = Math.max(floor * 4, 0.01);
+    const out = []; let quiet = 0;
+    for (let i = 1; i < E.length; i++) { if (E[i] < thr) { quiet++; continue; } if (quiet >= 5) out.push(i * 0.01); quiet = 0; }
+    return out;
+  }
+};
+
+// Video time at the start of a capture: fit (wall clock, video time) pairs taken while it played.
+function videoTimeFit(pairs, atMs) {
+  if (pairs.length < 2) return pairs.length ? pairs[0][1] : 0;
+  const n = pairs.length, mx = pairs.reduce((a, p) => a + p[0], 0) / n, my = pairs.reduce((a, p) => a + p[1], 0) / n;
+  let sxy = 0, sxx = 0; pairs.forEach(([x, y]) => { sxy += (x - mx) * (y - my); sxx += (x - mx) ** 2; });
+  const slope = sxx ? sxy / sxx : 0.001; return my + slope * (atMs - mx);
+}
+const sleepMs = ms => new Promise(r => setTimeout(r, ms));
+// Plays one player aloud from `from` (video seconds) and records `secs`. Returns { pcm, sr, startSec }.
+async function captureFrom(m, player, from, secs, onTick) {
+  player.seekTo(Math.max(0, from), true); player.playVideo();
+  for (let i = 0; i < 40 && player.getPlayerState() !== 1; i++) await sleepMs(100);
+  await sleepMs(500);
+  const pairs = []; let last = -1;
+  AT.start(m); const wall0 = performance.now(), ctx0 = m.ctx.currentTime;
+  const end = wall0 + secs * 1000;
+  while (performance.now() < end) {
+    const t = player.getCurrentTime(); if (t !== last) { pairs.push([performance.now(), t]); last = t; }
+    if (onTick) onTick((performance.now() - wall0) / 1000);
+    await sleepMs(50);
+  }
+  const rec = AT.stop(m); player.pauseVideo();
+  const firstWall = wall0 + (rec.t0 - ctx0) * 1000;   // wall time of the first captured sample
+  return { pcm: rec.pcm, sr: rec.sr, startSec: videoTimeFit(pairs, firstWall) };
+}
+
+// ---------- quick listen: the app lines up the original by itself ----------
+// Hook for strict judging: when set, the original capture runs to the end of the song and is handed over.
+let onOriginalCapture = null;
+function dlg(html, buttons) {
+  let d = $('kcDlg'); if (!d) { d = document.createElement('div'); d.id = 'kcDlg'; d.className = 'kdlg'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); document.body.appendChild(d); }
+  d.innerHTML = '<div class="kbox"><div id="kcBody">' + html + '</div><div class="row" id="kcBtns" style="margin-top:20px"></div></div>';
+  (buttons || []).forEach(([txt, fn, cls]) => { const b = document.createElement('button'); b.textContent = txt; if (cls) b.className = cls; b.onclick = fn; $('kcBtns').appendChild(b); });
+  d.classList.add('open'); const f = d.querySelector('#kcBtns button'); if (f) f.focus({ focusVisible: false });
+}
+function dlgClose() { const d = $('kcDlg'); if (d) d.classList.remove('open'); }
+function dlgBody(html) { const b = $('kcBody'); if (b) b.innerHTML = html; }
+
+function askQuickListen() {
+  if (!needOriginal()) return;
+  dlg(`<h2 style="margin-top:0">Quick listen</h2>
+    <p>The app plays a short part of the karaoke, then the original, out loud. The microphone hears both and lines them up.</p>
+    <ul class="spaced"><li>Use speakers, not headphones.</li><li>Keep the room quiet. Don’t sing along.</li><li>Takes about 45 seconds. Once per song.</li></ul>`,
+    [['Start quick listen', () => quickListen(), 'next'], ['Cancel', dlgClose]]);
+}
+let qlBusy = false;
+async function quickListen() {
+  if (qlBusy || !song || !song.o) return;
+  if (!kReady || !oReady) { toast('The videos are still loading. Try again in a moment.'); return; }
+  qlBusy = true; const rec = song;
+  let m;
+  try { m = await AT.openMic(); } catch { qlBusy = false; dlgBody('<h2>Microphone not available</h2><p>Allow the microphone for this page, then try again.</p>'); return; }
+  try {
+    if (mode !== 'k') toggleSource('k');
+    pause();
+    const dur = kp.getDuration?.() || 180;
+    const kFrom = Math.max(10, Math.min(dur * 0.3, dur - 40)), KS = 12;
+    const guess = rec.offset || 0, oFrom = Math.max(0, kFrom + guess - 12), OS = 36;
+    const show = (step, t, total) => dlgBody(`<h2 style="margin-top:0">Quick listen</h2><p>${step}</p><div class="meter"><div style="width:${Math.min(100, t / total * 100)}%"></div></div>`);
+    const kc = await captureFrom(m, kp, kFrom, KS, t => show('Step 1 of 2: listening to the karaoke…', t, KS));
+    if (rec !== song) throw new Error('song changed');
+    op.unMute(); op.setVolume?.(100);
+    const toEnd = !!onOriginalCapture;
+    const oDur = op.getDuration?.() || 0;
+    const OS2 = toEnd && oDur ? Math.max(OS, oDur - oFrom) : OS;
+    const oc = await captureFrom(m, op, oFrom, OS2, t => show('Step 2 of 2: listening to the original…' + (toEnd ? ' It plays to the end for the word check.' : ''), t, OS2));
+    op.mute();
+    dlgBody('<h2 style="margin-top:0">Quick listen</h2><p>Matching…</p>');
+    await sleepMs(30);
+    const K = AT.chroma(kc.pcm, kc.sr), O = AT.chroma(oc.pcm.subarray(0, Math.min(oc.pcm.length, Math.round(OS * oc.sr))), oc.sr);
+    const r = AT.bestLag(K.frames, O.frames);
+    const key = AT.key(K.frames);
+    if (key && key.r > 0.25 && !rec.analysis?.key) rec.musicKey = key.name;
+    window.__ql = { r, kStart: kc.startSec, oStart: oc.startSec, kLen: kc.pcm.length, oLen: oc.pcm.length, key };
+    if (toEnd) try { onOriginalCapture({ pcm: oc.pcm, sr: oc.sr, startSec: oc.startSec, song: rec, karaoke: kc }); } catch {}
+    if (!r || r.score < 0.3 || (r.margin < 0.01 && r.z < 3)) {
+      dlg(`<h2 style="margin-top:0">Couldn’t match them</h2><p>The two didn’t sound alike enough. Turn the speakers up a little and try again, or use Adjust in Fix-ups.</p>`,
+        [['Try again', () => quickListen(), 'next'], ['Close', dlgClose]]);
+      return;
+    }
+    const off = +(oc.startSec + r.lag * O.hop - kc.startSec).toFixed(2);
+    rec.offset = off; rec.offsetVia = 'listen'; rec.synced = true; save();
+    if (rec === song) { showOffset(); buildMarks(); renderTiming(); }
+    dlg(`<h2 style="margin-top:0">Lined up</h2><p>The original is ${Math.abs(off).toFixed(1)} s ${off >= 0 ? 'later' : 'earlier'} than the karaoke. Lyric timing is on.</p>${rec.musicKey ? `<p class="hint">Song key: ${esc(rec.musicKey)}</p>` : ''}`,
+      [['Done', dlgClose, 'next'], ['Try again', () => quickListen()]]);
+  } catch (e) {
+    try { op.mute(); } catch {}
+    if (String(e.message) !== 'song changed') dlg(`<h2 style="margin-top:0">Quick listen stopped</h2><p>${esc(e.message || 'Something went wrong.')}</p>`, [['Close', dlgClose]]);
+    else dlgClose();
+  } finally { AT.close(m); qlBusy = false; }
+}
+
+// ---------- mic delay check (once per device) ----------
+function micLag() { const v = parseFloat(localStorage.getItem('kc-micdelay')); return isFinite(v) ? v : 0.12; }
+function micLagTxt() { const v = parseFloat(localStorage.getItem('kc-micdelay')); return isFinite(v) ? Math.round(v * 1000) + ' ms' : 'not checked yet'; }
+function askMicDelay() {
+  dlg(`<h2 style="margin-top:0">Check mic delay</h2>
+    <p>You’ll hear 4 count-in clicks, then 8 more. Sing a short “ta” exactly on each of the 8.</p>
+    <ul class="spaced"><li>Use the headphones you practise with.</li><li>Once per device. Now: ${esc(micLagTxt())}.</li></ul>`,
+    [['Start', () => micDelayRun(), 'next'], ['Cancel', dlgClose]]);
+}
+async function micDelayRun() {
+  let m; try { m = await AT.openMic(); } catch { dlgBody('<h2>Microphone not available</h2><p>Allow the microphone for this page, then try again.</p>'); return; }
+  try {
+    const ctx = m.ctx, gap = 0.75, t0 = ctx.currentTime + 0.6, clicks = [];
+    for (let i = 0; i < 12; i++) {
+      const t = t0 + i * gap, o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.value = i < 4 ? 660 : 1000; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.6, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
+      o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 0.08);
+      if (i >= 4) clicks.push(t);
+    }
+    AT.start(m);
+    dlgBody('<h2 style="margin-top:0">Check mic delay</h2><p style="font-size:calc(32px*var(--fs))">Listen… then “ta” on each click.</p>');
+    await sleepMs((0.6 + 12 * gap + 0.6) * 1000);
+    const rec = AT.stop(m);
+    const on = AT.onsets(rec.pcm, rec.sr).map(s => s + rec.t0);
+    const d = clicks.map(c => { const hit = on.find(x => x > c - 0.25 && x < c + 0.45); return hit == null ? null : hit - c; }).filter(x => x != null).sort((a, b) => a - b);
+    if (d.length < 5) { dlg('<h2 style="margin-top:0">Didn’t hear enough “ta”s</h2><p>Sing a bit louder, right on each click, and try again.</p>', [['Try again', () => micDelayRun(), 'next'], ['Close', dlgClose]]); return; }
+    const med = d[Math.floor(d.length / 2)], val = Math.max(0, Math.min(0.5, med));
+    localStorage.setItem('kc-micdelay', val.toFixed(3));
+    renderMicDelay();
+    dlg(`<h2 style="margin-top:0">Mic delay: ${Math.round(val * 1000)} ms</h2><p>Saved for this device. Heard ${d.length} of 8.</p>`, [['Done', dlgClose, 'next']]);
+  } finally { AT.close(m); }
+}
+function renderMicDelay() { const e = $('micDelayTxt'); if (e) e.textContent = micLagTxt(); }
+
+$('qlBtn').onclick = askQuickListen;
+$('micDelayBtn').onclick = askMicDelay;
+renderMicDelay();
 
 // ---------- song links and original search ----------
 function showLinks() {
@@ -2046,7 +2275,7 @@ document.addEventListener('keyup', e => {
 // Run 1 at full speed (you flag rough parts; the mic can flag late or missed lines), then drill each spot
 // slower to faster, then a final run. Mic timing needs headphones and line timing.
 const LADDER = [0.5, 0.75, 0.85, 0.9, 1];
-const LATE = 0.6, MIC_LAG = 0.12;
+const LATE = 0.6;
 let G = null;            // guided session state
 let mic = null;          // { ctx, an, buf, stream, thr, floor }
 let micSamples = [];     // [karaoke time, loud] while playing
@@ -2121,7 +2350,7 @@ setInterval(() => {
     const lv = micLevel();
     $('gMeter').style.width = Math.min(100, lv / Math.max(mic.thr * 2, 0.01) * 50) + '%';
     $('gMeter').classList.toggle('loud', lv > mic.thr);
-    if (playing() && (G.step === 'run' || G.step === 'drill')) micSamples.push([t - MIC_LAG * rate, lv > mic.thr]);
+    if (playing() && (G.step === 'run' || G.step === 'drill')) micSamples.push([t - micLag() * rate, lv > mic.thr]);
   }
   if (G.step === 'run' && G.playingRun) {
     const dur = kp?.getDuration?.() || 0;
@@ -2547,7 +2776,7 @@ setInterval(() => {
     else {
       if (runPrevT != null && t >= runPrevT && t - runPrevT < 2) L.forEach(u => { if (u.s > runPrevT - 0.05 && u.s <= t) run.seen.add(u.i); });
       run.minRate = Math.min(run.minRate, rate);
-      if (mic) { run.samples.push([t - MIC_LAG * rate, micLevel()]); if (cfg().micScore) run.pitch.push([t - MIC_LAG * rate, pitchNow]); }
+      if (mic) { run.samples.push([t - micLag() * rate, micLevel()]); if (cfg().micScore) run.pitch.push([t - micLag() * rate, pitchNow]); }
       const dur = kp?.getDuration?.() || 0;
       if (t >= last.e - 0.3 || (dur && t >= dur - 0.6)) finishRun();
     }
