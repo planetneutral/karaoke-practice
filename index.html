@@ -375,6 +375,15 @@ ul.spaced li{margin:12px 0}
 .stw em{font-style:normal;font-size:calc(20px*var(--fs));font-weight:400;color:var(--missed);text-decoration:none}
 .stw .tick{position:absolute;top:-6px;width:3px;height:10px;background:currentColor;border-radius:2px}
 #stripPitch{width:100%;height:70px;display:block;margin-top:6px}
+/* blindfolded runs: smallest video YouTube allows (200 x 200), and the app's own lyrics hidden */
+#blindRow{background:var(--panel)}
+#blindRow>span>span{font-size:calc(24px*var(--fs));font-weight:700}
+body.blindOn .vid{width:200px;height:200px;aspect-ratio:auto;margin:0 auto;border-radius:0}
+body.blindOn #strip,body.blindOn #lyrics,body.blindOn #spots{display:none!important}
+#lyricsHid,#spotsHid{display:none}
+body.blindOn #lyricsHid,body.blindOn #spotsHid{display:block}
+.histSec{margin:26px 0 10px}
+.histSec:first-child{margin-top:0}
 /* iPad portrait and narrow windows: one column */
 @media(max-width:1100px){
   #practice{grid-template-columns:minmax(0,1fr);gap:28px;padding:8px 24px 32px}
@@ -570,6 +579,7 @@ ul.spaced li{margin:12px 0}
   <div class="tabPanel" data-panel="lyrics">
     <section>
       <h2>Lyrics</h2>
+      <p id="lyricsHid" class="hint">Hidden while Blindfolded is on.</p>
       <div id="lyrics" class="hint">Timed lyrics show here once line timing is on.</div>
     </section>
   </div>
@@ -671,6 +681,7 @@ ul.spaced li{margin:12px 0}
       <div id="gBody"></div>
     </div>
     <button id="guideBtn" class="next"><span class="nb">Start guided practice</span><small>One run, then it drills the hard parts.</small></button>
+    <label class="toggle" id="blindRow"><span><span>Blindfolded</span><small>Small video, lyrics hidden. Scored on its own.</small></span><input type="checkbox" id="blindSw" class="switch" role="switch"></label>
     <div id="bestBox"></div>
     <details id="altBox" style="display:none">
       <summary><strong id="altHead">Playable versions</strong><span id="altCount" class="hint"></span></summary>
@@ -690,6 +701,7 @@ ul.spaced li{margin:12px 0}
       <h2 style="margin:0">Trouble spots</h2>
       <span class="hint" id="pending"></span>
     </div>
+    <p id="spotsHid" class="hint">Hidden while Blindfolded is on.</p>
     <div id="spots"></div>
   </div>
 </div>
@@ -730,7 +742,7 @@ ul.spaced li{margin:12px 0}
       </select></label>
       <label>Sort by<select id="fSort">
         <option value="title">Title</option><option value="artist">Artist</option><option value="channel">Video channel</option><option value="status">Status</option>
-        <option value="used">Last practiced</option><option value="spots">Number of spots</option><option value="open">Unmastered spots</option><option value="reps">Total repeats</option><option value="best">Best score (full speed)</option><option value="last">Last score</option><option value="plays">Plays here</option>
+        <option value="used">Last practiced</option><option value="spots">Number of spots</option><option value="open">Unmastered spots</option><option value="reps">Total repeats</option><option value="best">Best score (full speed)</option><option value="blindBest">Best blindfolded (full speed)</option><option value="last">Last score</option><option value="plays">Plays here</option>
       </select></label>
       <label>Order<select id="fDir"><option value="asc">Low to high, A to Z</option><option value="desc">High to low, Z to A</option></select></label>
     </div>
@@ -2084,15 +2096,16 @@ async function finishStrict(r) {
   const lines = sjLines(s).map(L => ({ li: L.li, ...sjScore(S.grades, L.from, L.to) })).filter(x => x.n);
   const rec = { id: Date.now(), at: new Date().toISOString(), rate: +r.minRate.toFixed(2), v: 2, score: sc.score, good: sc.clean, close: sc.close, wrong: sc.wrong, total: sc.n, streak,
     unit: 'word', method: 'strict', g: sc.g, sw, dd, polish: lines.filter(x => x.score < 100).sort((a, b) => a.score - b.score).map(x => x.li) };
+  if (r.blind) rec.blind = true;
   if (r.pitch.length) { const ps = pitchStats(r.pitch, r.U.list, s.pitchRef); if (ps) { rec.steady = ps.steady; if (ps.match != null) rec.pitch = ps.match; } const ik = inKeyPct(r.pitch, s.analysis.key || s.musicKey); if (ik != null) rec.inKey = ik; }
   s.runs = s.runs || []; const before = [...s.runs];
-  const prevBest = before.filter(x => x.v === 2 && sameSpeed(x, rec)).reduce((m, x) => Math.max(m, x.score), -1);
+  const prevBest = before.filter(x => x.v === 2 && !!x.blind === !!rec.blind && sameSpeed(x, rec)).reduce((m, x) => Math.max(m, x.score), -1);
   s.runs.push(rec); save();
   runResult = { rec, s, praise: { lines: [], best: prevBest >= 0 && rec.score > prevBest }, noted: false };
   sjStats.lastRun = rec;
   renderRunCard(); renderHistory(); renderAdv();
   if (reh) rehSongDone(rec);
-  if (runResult.praise.best && cfg().twitchBest && sbOk) sbSay('New strict best on ' + s.title + ': ' + rec.score + ' at ' + speedTxt(rec.rate).toLowerCase() + '.');
+  if (runResult.praise.best && cfg().twitchBest && sbOk) sbSay((rec.blind ? 'New blindfolded best on ' : 'New strict best on ') + s.title + ': ' + rec.score + ' at ' + speedTxt(rec.rate).toLowerCase() + '.');
 }
 const sjStats = { lastRun: null };
 const GRADE_NAME = { c: 'Clean', k: 'Close', l: 'Late', e: 'Early', w: 'Wrong word', m: 'Missed', x: 'Cut short' };
@@ -2108,7 +2121,7 @@ function strictCard(rec, s) {
   const scored = lines.map(L => ({ L, sc: sjScore(Object.fromEntries([...rec.g].map((g, i) => [i, g === '-' ? null : { t: g, w: g === 'w' ? 'w' : null }])), L.from, L.to) })).filter(x => x.sc.n);
   scored.sort((a, b) => a.sc.score - b.sc.score || a.L.li - b.L.li);
   const lineHtml = x => `<div class="sjLine"><span class="hint">${x.sc.score}</span> ${Array.from({ length: x.L.to - x.L.from + 1 }, (_, k) => wordSpan(x.L.from + k, rec.g[x.L.from + k], s)).join(' ')}</div>`;
-  return `<div class="row" style="justify-content:space-between;margin:0"><h2 style="margin:0">Run judged</h2><span class="pill">${esc(speedTxt(rec.rate))}</span></div>
+  return `<div class="row" style="justify-content:space-between;margin:0"><h2 style="margin:0">Run judged</h2><span class="row" style="margin:0">${rec.blind ? '<span class="pill">Blindfolded</span>' : ''}<span class="pill">${esc(speedTxt(rec.rate))}</span></span></div>
     <div class="runScore">${rec.score}</div>
     <div class="sjCounts"><span class="clean">${rec.good} Clean</span><span class="close">${rec.close} Close</span><span class="wrong">${rec.wrong} Wrong</span></div>
     ${habits.length ? `<h3>Habits</h3><ul class="spaced">${habits.map(h => `<li>${esc(h)}</li>`).join('')}</ul>` : ''}
@@ -2389,7 +2402,7 @@ function openOutside(id, title, artist) {
   if (!rec.o) toast('No original yet. Use "Find the original on YouTube" below.');
 }
 function openSong(rec) {
-  noteRun(); runResult = null; run = null;
+  noteRun(); runResult = null; run = null; if (rec !== song) blind = false; applyBlind();
   song = rec; anAttach(song); song.used = Date.now(); song.spots = song.spots || []; loopId = null; pendingA = null; save();
   if (song.k && !AN[song.k] && song.k in AN_IDX) anLoad(song.k).then(a => { if (a && song === rec) { renderAnalysis(); if (typeof renderStrip === 'function') renderStrip(); } });
   $('qsPanel').classList.remove('open'); $('altBox').style.display = 'none'; popNeed.k = popNeed.o = false; $('popBanner').style.display = 'none';
@@ -2491,7 +2504,7 @@ function allRows() {
       plays: chosen ? 'Alternative' : v.embedK === 'no' ? 'Blocked here' : v.embedK === 'yes' ? 'Yes' : '', blocked: !chosen && (v.embedK === 'no' || v.embedO === 'no') };
   });
   Object.values(data.songs).filter(s => !String(s.key).startsWith('vault:')).forEach(s => rows.push({ kind: 'yt', ref: s, title: s.title, artist: s.artist || '', channel: s.creator || '', status: 'Not in vault', notes: false, orig: !!s.o, d: s, plays: '', blocked: false }));
-  rows.forEach(r => { const rn = r.d?.runs || []; r.best = rn.filter(x => x.rate >= 0.999).reduce((m, x) => Math.max(m, x.score), -1); r.last = rn.length ? rn.reduce((a, b) => b.id > a.id ? b : a).score : -1; r.lastRate = rn.length ? rn.reduce((a, b) => b.id > a.id ? b : a).rate : 1; });
+  rows.forEach(r => { const rn = normalRuns(r.d?.runs); r.best = bestFull(rn); r.blindBest = bestFull(blindRuns(r.d?.runs)); r.last = rn.length ? rn.reduce((a, b) => b.id > a.id ? b : a).score : -1; r.lastRate = rn.length ? rn.reduce((a, b) => b.id > a.id ? b : a).rate : 1; });
   rows.forEach(r => { const sp = r.d?.spots || []; r.spots = sp.length; r.open = sp.filter(x => x.status !== 'Mastered').length; r.reps = sp.reduce((a, x) => a + (x.reps || 0), 0); r.used = r.d?.used || 0; });
   return rows;
 }
@@ -2506,7 +2519,7 @@ function fillFilters() {
   fillSelect('fStatus', rows.map(r => r.status), 'Any status');
   fillSelect('fChannel', rows.map(r => r.channel), 'Any channel');
 }
-const COLS = [['title', 'Title'], ['artist', 'Artist'], ['channel', 'Video channel'], ['status', 'Status'], ['spots', 'Spots'], ['open', 'Unmastered'], ['reps', 'Repeats'], ['used', 'Last practiced'], ['best', 'Best score'], ['last', 'Last score'], ['plays', 'Plays here']];
+const COLS = [['title', 'Title'], ['artist', 'Artist'], ['channel', 'Video channel'], ['status', 'Status'], ['spots', 'Spots'], ['open', 'Unmastered'], ['reps', 'Repeats'], ['used', 'Last practiced'], ['best', 'Best score'], ['blindBest', 'Best blindfolded'], ['last', 'Last score'], ['plays', 'Plays here']];
 function renderAdv() {
   const q = norm($('fText').value), A = $('fArtist').value, S = $('fStatus').value, C = $('fChannel').value, W = $('fWhen').value;
   const now = Date.now();
@@ -2523,7 +2536,7 @@ function renderAdv() {
   $('advBody').innerHTML = rows.slice(0, 300).map((r, i) => `<tr data-i="${i}" tabindex="0">
     <td>${esc(r.title)}</td><td>${esc(r.artist)}</td><td>${esc(r.channel)}</td><td>${esc(statusName(r.status))}</td>
     <td class="num">${r.spots || ''}</td><td class="num">${r.open || ''}</td><td class="num">${r.reps || ''}</td>
-    <td>${r.used ? new Date(r.used).toLocaleDateString() : ''}</td><td class="num">${r.best >= 0 ? r.best : ''}</td><td class="num">${r.last >= 0 ? r.last + (r.lastRate < 0.999 ? ' <span class="hint">at ' + Math.round(r.lastRate * 100) + '%</span>' : '') : ''}</td><td>${esc(r.plays)}</td></tr>`).join('');
+    <td>${r.used ? new Date(r.used).toLocaleDateString() : ''}</td><td class="num">${r.best >= 0 ? r.best : ''}</td><td class="num">${r.blindBest >= 0 ? r.blindBest : ''}</td><td class="num">${r.last >= 0 ? r.last + (r.lastRate < 0.999 ? ' <span class="hint">at ' + Math.round(r.lastRate * 100) + '%</span>' : '') : ''}</td><td>${esc(r.plays)}</td></tr>`).join('');
   advRows = rows;
   clearTimeout(repT); repT = setTimeout(() => { try { renderRep(); } catch (e) { console.error(e); } }, 300);
 }
@@ -2757,9 +2770,9 @@ function statusNow() {
   const s = spotNow();
   return { song: song?.title || '', artist: song?.artist || '', spot: s?.name || '', loops: s ? (s.reps || 0) : 0,
            speed: Math.round(rate * 100), source: mode === 'k' ? 'Karaoke' : 'Original',
-           best: (song?.runs || []).filter(r => r.rate >= 0.999).reduce((m, r) => Math.max(m, r.score), -1), runs: (song?.runs || []).length, cheers: song?.cheers || 0,
+           best: bestFull(normalRuns(song?.runs)), runs: normalRuns(song?.runs).length, cheers: song?.cheers || 0,
            cheer: lastCheer && Date.now() - lastCheer.at < 8000 ? lastCheer : null,
-           newBest: ovOn('best') && runResult?.praise?.best && runResult.s === song && Date.now() - runResult.rec.id < 15000 ? runResult.rec.score : null, strict: strictStatus() };
+           newBest: ovOn('best') && runResult?.praise?.best && !runResult.rec.blind && runResult.s === song && Date.now() - runResult.rec.id < 15000 ? runResult.rec.score : null, strict: strictStatus() };
 }
 let lastStatus = '';
 setInterval(() => {
@@ -2816,11 +2829,12 @@ let lastProgress = 0, lastCheer = null;
 const cheerTimes = {};
 function progressLine() {
   if (!song) return 'Not practicing a song right now.';
-  const runs = song.runs || [], full = runs.filter(r => r.rate >= 0.999);
+  const runs = normalRuns(song.runs), bb = bestFull(blindRuns(song.runs)), full = runs.filter(r => r.rate >= 0.999);
   const best = full.reduce((m, r) => Math.max(m, r.score), -1), last = runs[runs.length - 1];
   const sp = song.spots || [], done = sp.filter(x => x.status === 'Mastered').length;
   let t = song.title + ': ';
   t += runs.length ? runs.length + ' scored run' + (runs.length > 1 ? 's' : '') + (best >= 0 ? ', best ' + best + ' at full speed' : '') + ', last ' + last.score + ' at ' + Math.round(last.rate * 100) + '%' : 'no scored runs yet. This is the beginning';
+  if (bb >= 0) t += ' | Blindfolded best ' + bb;
   if (sp.length) t += ' | Spots: ' + done + ' of ' + sp.length + ' mastered';
   return t + '. Cheer with !cheer';
 }
@@ -3225,6 +3239,7 @@ function finishGuide() {
 function renderGuide() {
   const box = $('guideBox');
   document.body.classList.toggle('guiding', !!G);
+  applyBlind();
   document.body.classList.toggle('micOn', !!G && !!G.mic);
   if (!G) { box.style.display = 'none'; return; }
   box.style.display = '';
@@ -3354,11 +3369,10 @@ function renderPickUp() {
   const box = $('pickUp');
   const e = Object.entries(data.songs || {}).filter(([k, v]) => v && v.used && v.title).sort((a, b) => b[1].used - a[1].used)[0];
   if (!e) { box.style.display = 'none'; box.innerHTML = ''; return; }
-  const [k, v] = e, runs = v.runs || [];
-  const best = runs.filter(r => r.rate >= 0.999).reduce((m, r) => Math.max(m, r.score), -1);
+  const [k, v] = e, best = bestFull(normalRuns(v.runs)), bb = bestFull(blindRuns(v.runs));
   const left = (v.spots || []).filter(x => x.status !== 'Mastered').length;
   box.innerHTML = `<span class="hint">Pick up where you left off</span><button class="title linkish" data-popen="${esc(k)}">${esc(v.title)}</button>${v.artist ? `<span class="dim">${esc(v.artist)}</span>` : ''}
-    <div class="stats"><span><strong>${best >= 0 ? best + '%' : 'No runs yet'}</strong><br><span class="hint">Best at full speed</span></span><span><strong>${left}</strong><br><span class="hint">Trouble spot${left === 1 ? '' : 's'} left</span></span></div>
+    <div class="stats"><span><strong>${best >= 0 ? best + '%' : 'No runs yet'}</strong><br><span class="hint">Best at full speed</span></span>${bb >= 0 ? `<span><strong>${bb}%</strong><br><span class="hint">Best blindfolded</span></span>` : ''}<span><strong>${left}</strong><br><span class="hint">Trouble spot${left === 1 ? '' : 's'} left</span></span></div>
     <button class="next" data-pgo="${esc(k)}">Start guided practice</button>`;
   box.style.display = '';
 }
@@ -3369,12 +3383,14 @@ $('pickUp').onclick = e => {
 };
 function renderBest() {
   const box = $('bestBox');
-  const runs = song ? (song.runs || []) : [];
-  if (!runs.length) { box.innerHTML = '<span class="hint">Best at full speed</span><span class="big">No runs yet</span>'; return; }
-  const best = runs.filter(r => r.rate >= 0.999).reduce((m, r) => Math.max(m, r.score), -1);
+  const all = song ? (song.runs || []) : [], runs = normalRuns(all), B = blindRuns(all);
+  const blindHtml = () => { const b = bestFull(B), l = B.reduce((m, r) => !m || r.id > m.id ? r : m, null); return `<span class="hint" style="margin-top:16px">Best blindfolded</span><span class="big">${b >= 0 ? b + '%' : 'None at full speed yet'}</span><span class="hint">Last blindfolded: ${l.score}% at ${Math.round(l.rate * 100)}% speed, ${esc(new Date(l.id).toLocaleDateString())}</span>`; };
+  const tail = B.length ? blindHtml() : '';
+  if (!runs.length) { box.innerHTML = '<span class="hint">Best at full speed</span><span class="big">No runs yet</span>' + tail; return; }
+  const best = bestFull(runs);
   const last = [...runs].sort((a, b) => b.id - a.id)[0];
   box.innerHTML = `<span class="hint">Best at full speed</span><span class="big">${best >= 0 ? best + '%' : 'None at full speed yet'}</span>
-    <span class="hint">Last run: ${last.score}% at ${Math.round(last.rate * 100)}% speed, ${esc(new Date(last.id).toLocaleDateString())}</span>`;
+    <span class="hint">Last run: ${last.score}% at ${Math.round(last.rate * 100)}% speed, ${esc(new Date(last.id).toLocaleDateString())}</span>${tail}`;
 }
 $('recentList').onclick = e => { const b = e.target.closest('[data-recent]'); if (!b) return; const r = data.songs[b.dataset.recent]; if (r) openSong(r); };
 $('homeBtn').onclick = goHome;
@@ -3424,6 +3440,24 @@ document.body.classList.add('home'); renderRecent();
 let run = null;            // the run in progress
 let runResult = null;      // the last finished run, shown in the result card
 let runPrevT = null;
+// Blindfolded runs carry blind: true. They never mix with normal bests, trends or "ready" checks.
+let blind = false;         // the Blindfolded switch, for the open song
+const normalRuns = runs => (runs || []).filter(r => !r.blind);
+const blindRuns = runs => (runs || []).filter(r => r.blind);
+const bestFull = runs => runs.filter(r => r.rate >= 0.999).reduce((m, r) => Math.max(m, r.score), -1);
+// Drills and the spot review need the words, so they show even when the switch is on.
+function applyBlind() {
+  document.body.classList.toggle('blindOn', blind && !(G && (G.step === 'review' || G.step === 'drill')));
+  $('blindSw').checked = blind;
+  placeAll();
+}
+function setBlind(on) {
+  if (on === blind) return;
+  blind = on; applyBlind();
+  if (on && run && run.song === song) heard('Blindfolded is on. This run started without it, so it stays a normal run.');
+  else if (!on && run?.blind) { run.blind = false; heard('Blindfolded is off. This run now counts as a normal run.'); }
+}
+$('blindSw').onchange = e => setBlind(e.target.checked);
 const pctStr = r => Math.round(r * 100) + '%';
 const speedTxt = r => r >= 0.999 ? 'Full speed (100%)' : 'Speed ' + pctStr(r);
 
@@ -3440,7 +3474,8 @@ function micScoring() { return !!(cfg().micScore && mic); }
 function newRun(U) {
   const strict = strictOn();
   if (strict) { sjReset(); if (!mic) micOn(); }
-  return { U, seen: new Set(), rough: [], minRate: rate, samples: [], pitch: [], song, startedAt: Date.now(), strict };
+  if (blind && runResult) { noteRun(); runResult = null; renderRunCard(); }   // the last result card shows lyrics
+  return { U, seen: new Set(), rough: [], minRate: rate, samples: [], pitch: [], song, startedAt: Date.now(), strict, blind };
 }
 
 setInterval(() => {
@@ -3496,15 +3531,16 @@ function finishRun() {
     unit: r.U.kind, method, streakFrom: sEnd >= 0 ? sEnd - streak + 1 : -1, streakTo: sEnd,
     polish: good.map((g, i) => g ? -1 : i).filter(i => i >= 0)
   };
+  if (r.blind) rec.blind = true;
   const s = r.song; s.runs = s.runs || [];
   let ps = null;
   if (r.U.kind === 'line' && r.pitch.length) { ps = pitchStats(r.pitch, L, s.pitchRef); if (ps) { rec.steady = ps.steady; if (ps.match != null) rec.pitch = ps.match; } }
   const before = [...s.runs];
   s.runs.push(rec); save();
-  runResult = { rec, s, praise: praiseFor(rec, before), noted: false, con: ps?.con || null, bestLine: ps?.bestLine ?? null };
+  runResult = { rec, s, praise: praiseFor(rec, before.filter(x => !!x.blind === !!rec.blind)), noted: false, con: ps?.con || null, bestLine: ps?.bestLine ?? null };
   renderRunCard(); renderHistory(); renderAdv();
   if (reh) rehSongDone(rec);
-  if (runResult.praise.best && cfg().twitchBest && sbOk) sbSay('New personal best on ' + s.title + ': ' + rec.score + ' at ' + speedTxt(rec.rate).toLowerCase() + '!');
+  if (runResult.praise.best && cfg().twitchBest && sbOk) sbSay((rec.blind ? 'New blindfolded best on ' : 'New personal best on ') + s.title + ': ' + rec.score + ' at ' + speedTxt(rec.rate).toLowerCase() + '!');
 }
 
 // Encouragement: gains and bests only. A lower run gets something good from the run itself.
@@ -3514,15 +3550,15 @@ function praiseFor(rec, before) {
   const out = [], same = before.filter(x => sameSpeed(x, rec));
   const prevBest = bestOf(before, rec.rate), last = same[same.length - 1];
   const best = !same.length || rec.score > prevBest;
-  if (!before.length) out.push('Your first scored run of this song. Welcome to your history!');
+  if (!before.length) out.push(rec.blind ? 'Your first blindfolded run of this song!' : 'Your first scored run of this song. Welcome to your history!');
   else if (!same.length) out.push('Your first run at ' + pctStr(rec.rate) + '.');
-  else if (best) out.push((rec.rate >= 0.999 ? 'New personal best!' : 'New best at ' + pctStr(rec.rate) + '!') + ' Up from ' + prevBest + '.');
+  else if (best) out.push((rec.rate >= 0.999 ? (rec.blind ? 'New blindfolded best!' : 'New personal best!') : 'New best at ' + pctStr(rec.rate) + '!') + ' Up from ' + prevBest + '.');
   else if (last && rec.score > last.score) out.push('+' + (rec.score - last.score) + ' since your last run at this speed.');
   const longest = before.reduce((m, x) => Math.max(m, x.streak || 0), 0);
   if (before.length && rec.streak > longest) out.push('Longest streak yet: ' + rec.streak + ' in a row.');
-  if (rec.score >= 90 && rec.rate >= 0.999 && !before.some(x => x.score >= 90 && x.rate >= 0.999)) out.push('First full-speed run above 90. Big one!');
+  if (rec.score >= 90 && rec.rate >= 0.999 && !before.some(x => x.score >= 90 && x.rate >= 0.999)) out.push('First full-speed ' + (rec.blind ? 'blindfolded ' : '') + 'run above 90. Big one!');
   if (rec.score === 100) out.push('Every ' + (rec.unit === 'line' ? 'line' : 'part') + ' clean. Wow.');
-  if (out.length < 2) out.push('Run #' + (before.length + 1) + ' in your history. Every run counts.');
+  if (out.length < 2) out.push((rec.blind ? 'Blindfolded run #' : 'Run #') + (before.length + 1) + ' in your history. Every run counts.');
   return { lines: out, best: same.length > 0 && rec.score > prevBest };
 }
 function streakText(rec, s) {
@@ -3541,7 +3577,7 @@ function renderRunCard() {
   const unitName = rec.unit === 'line' ? 'lines' : 'parts';
   const polish = rec.unit === 'line' ? rec.polish.slice(0, 3).map(i => L[i]?.text).filter(Boolean) : [];
   box.style.display = '';
-  box.innerHTML = `<div class="row" style="justify-content:space-between;margin:0"><h2 style="margin:0">Run complete</h2><span class="pill ok">${esc(speedTxt(rec.rate))}</span></div>
+  box.innerHTML = `<div class="row" style="justify-content:space-between;margin:0"><h2 style="margin:0">Run complete</h2><span class="row" style="margin:0">${rec.blind ? '<span class="pill">Blindfolded</span>' : ''}<span class="pill ok">${esc(speedTxt(rec.rate))}</span></span></div>
     <div class="runScore">${rec.score}</div>
     <p><strong>${rec.good} of ${rec.total} ${unitName}</strong> ${rec.method === 'mic' ? 'on time' : 'smooth'}.</p>
     ${praise.lines.map(l => `<p class="gOk">${esc(l)}</p>`).join('')}
@@ -3553,7 +3589,7 @@ function renderRunCard() {
 async function noteRun() {
   const r = runResult; if (!r || r.noted || !cfg().noteRuns || !r.s.path || !r.s.runs.includes(r.rec)) return;
   r.noted = true;
-  const line = today() + ' · Run: score ' + r.rec.score + ' (' + r.rec.good + ' of ' + r.rec.total + '), ' + speedTxt(r.rec.rate).toLowerCase() + ', best streak ' + r.rec.streak + '.';
+  const line = today() + (r.rec.blind ? ' · Blindfolded run: score ' : ' · Run: score ') + r.rec.score + ' (' + r.rec.good + ' of ' + r.rec.total + '), ' + speedTxt(r.rec.rate).toLowerCase() + ', best streak ' + r.rec.streak + '.';
   try { await fetch('/api/note/append', { method: 'POST', body: JSON.stringify({ path: r.s.path, line }) }); if (r.s === song) loadNote(); } catch {}
 }
 $('runBox').onclick = e => {
@@ -3580,11 +3616,16 @@ function renderHistory() {
   const R2 = [...(song.runs || [])].sort((a, b) => b.id - a.id);
   $('histMic').checked = !!cfg().micScore; $('histNote').checked = !!cfg().noteRuns; $('histTw').checked = !!cfg().twitchBest;
   if (!R2.length) { box.innerHTML = '<p class="hint">No runs yet. Sing from the first line to the last, at any speed, and it shows up here.</p>'; return; }
+  const N = normalRuns(R2), B = blindRuns(R2);
+  box.innerHTML = !B.length ? histPart(N) : `<h3 class="histSec">Blindfolded runs</h3>${histPart(B)}<h3 class="histSec">Normal runs</h3>${N.length ? histPart(N) : '<p class="hint">No normal runs yet.</p>'}`;
+}
+// One group of runs: bests per speed, trend, table.
+function histPart(R2) {
   const speeds = [...new Set(R2.map(r => r.rate))].sort((a, b) => b - a);
   const bests = speeds.map(sp => `<span class="pill ok">${esc(speedTxt(sp))}: best ${bestOf(R2, sp)}</span>`).join(' ');
-  box.innerHTML = `<div class="row">${bests}</div>${sparkline(R2)}
+  return `<div class="row">${bests}</div>${sparkline(R2)}
     <table class="hist"><thead><tr><th>When</th><th>Speed</th><th>Score</th><th>Streak</th><th>How</th><th>Pitch</th><th></th></tr></thead><tbody>
-    ${R2.map(r => `<tr><td>${esc(new Date(r.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}</td><td>${pctStr(r.rate)}</td><td class="num"><strong>${r.score}</strong> <span class="hint">(${r.good}/${r.total})</span></td><td class="num">${r.streak}</td><td>${r.v === 2 ? 'Strict' : (r.method === 'mic' ? 'Mic' : 'Self') + (R2.some(x => x.v === 2) ? ' <span class="hint">old scoring</span>' : '')}</td><td>${r.pitch != null ? 'match ' + r.pitch + '%' : r.steady != null ? 'steady ' + r.steady + '%' : ''}${song.pitchRef?.runId === r.id ? ' <span class="pill ok">reference</span>' : ''}</td><td><button class="small" data-del="${r.id}" aria-label="Delete this run">Delete</button></td></tr>`).join('')}
+    ${R2.map(r => `<tr><td>${esc(new Date(r.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}</td><td>${pctStr(r.rate)}</td><td class="num"><strong>${r.score}</strong> <span class="hint">(${r.good}/${r.total})</span></td><td class="num">${r.streak}</td><td>${r.v === 2 ? 'Strict' : (r.method === 'mic' ? 'Mic' : 'Self') + (R2.some(x => x.v === 2) ? ' <span class="hint">old scoring</span>' : '')}</td><td>${r.pitch != null ? 'match ' + r.pitch + '%' : r.steady != null ? 'steady ' + r.steady + '%' : ''}${song.pitchRef?.runId === r.id ? ' <span class="pill ok">reference</span>' : ''}</td><td><button class="small" data-blind="${r.id}">${r.blind ? 'Make normal' : 'Make blindfolded'}</button> <button class="small" data-del="${r.id}" aria-label="Delete this run">Delete</button></td></tr>`).join('')}
     </tbody></table>`;
 }
 function sparkline(R2) {
@@ -3596,6 +3637,12 @@ function sparkline(R2) {
     <p class="hint">White: full speed. Grey: slower runs. Dashed line: 50.</p>`;
 }
 $('histBody').onclick = e => {
+  const c = e.target.closest('[data-blind]');
+  if (c && song) {
+    const r = song.runs.find(x => x.id === +c.dataset.blind); if (!r) return;
+    const s = song, flip = () => { r.blind = !r.blind; r.mod = Date.now(); save(); if (song === s) { renderHistory(); renderRunCard(); } renderAdv(); };
+    flip(); toast(r.blind ? 'Now a blindfolded run.' : 'Now a normal run.', flip); return;
+  }
   const b = e.target.closest('[data-del]'); if (!b || !song) return;
   const id = +b.dataset.del, i = song.runs.findIndex(r => r.id === id); if (i < 0) return;
   const [gone] = song.runs.splice(i, 1); const s = song; markGone(s.key, 'run', gone.id);
@@ -3621,18 +3668,18 @@ const statusName = s => /^kpg$/i.test(String(s || '').trim()) ? 'Proving Ground 
 const isKPG = s => /kpg|proving/i.test(s || ''), isActive = s => /active/i.test(s || '');
 function songInfo(v) {
   const d = data.songs['vault:' + v.path];
-  const runs = [...(d?.runs || [])].sort((a, b) => a.id - b.id);
+  const all = d?.runs || [], runs = normalRuns(all).sort((a, b) => a.id - b.id);
   const full = runs.filter(r => r.rate >= 0.999);
   const best = full.reduce((m, r) => Math.max(m, r.score), -1);
   const last = runs[runs.length - 1];
-  const lastAct = Math.max(d?.used || 0, last?.id || 0);
+  const lastAct = Math.max(d?.used || 0, ...all.map(r => r.id));
   const open = (d?.spots || []).filter(s => s.status !== 'Mastered').length;
   const lastTwo = full.slice(-2);
   const ready = isKPG(v.status) && (best >= READY_BEST || (lastTwo.length === 2 && lastTwo.every(r => r.score >= READY_TWO)));
   const days = lastAct ? Math.floor((Date.now() - lastAct) / DAY) : null;
   const dropped = full.length >= 2 && full[full.length - 1].score <= best - FADE_DROP;
   const fading = isActive(v.status) && !!lastAct && (days > FADE_DAYS || dropped);
-  return { v, d, runs, full, best, last, lastAct, days, open, ready, fading, dropped, has: !!lastAct || runs.length > 0 };
+  return { v, d, runs, full, best, last, lastAct, days, open, ready, fading, dropped, has: !!lastAct || all.length > 0 };
 }
 function repGroups() {
   const all = vaultSongs.map(songInfo);
@@ -3840,7 +3887,7 @@ function mergeData(local, remote) {
     if (newer) SONG_FIELDS.forEach(f => { if (R[f] !== undefined) L[f] = R[f]; });
     L.used = Math.max(L.used || 0, R.used || 0) || L.used;
     const runs = new Map((L.runs || []).map(r => [r.id, r]));
-    (R.runs || []).forEach(r => { if (!runs.has(r.id)) runs.set(r.id, r); });
+    (R.runs || []).forEach(r => { const m = runs.get(r.id); if (!m || (r.mod || 0) > (m.mod || 0)) runs.set(r.id, r); });
     L.runs = [...runs.values()].sort((a, b) => a.id - b.id);
     const spots = new Map((L.spots || []).map(s => [s.id, s]));
     (R.spots || []).forEach(s => { const m = spots.get(s.id); if (!m || (s.t || 0) > (m.t || 0)) spots.set(s.id, s); });
@@ -3957,7 +4004,7 @@ function pitchStats(samples, L, ref) {
 
 function pitchCard(rec, s) {
   if (rec.steady == null) return '';
-  const prev = (s.runs || []).filter(r => r !== rec && r.pitch != null).reduce((m, r) => Math.max(m, r.pitch), -1);
+  const prev = (s.runs || []).filter(r => r !== rec && !!r.blind === !!rec.blind && r.pitch != null).reduce((m, r) => Math.max(m, r.pitch), -1);
   const L = s.lrc?.lines || [], bl = runResult?.bestLine != null ? L[runResult.bestLine]?.text : '';
   let h = '<p>Pitch: <strong>' + rec.steady + '%</strong> steady notes.</p>';
   if (rec.pitch != null && (rec.pitch >= 50 || rec.pitch > prev)) h += '<p>Pitch match to your reference: <strong>' + rec.pitch + '%</strong>.' + (rec.pitch > prev && prev >= 0 ? ' <span class="gOk">Closest match yet!</span>' : '') + '</p>';
