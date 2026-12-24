@@ -1218,6 +1218,7 @@ function onErr(role, e) {
   if (blockedErr && song && (role === 'k' ? kp === kE : op === oE)) {
     const id = role === 'k' ? song.k : song.o;
     embedCache[id] = 'no';
+    if (AT.tab) return;   // silent run: no pop-ups
     if (extOk) { useRole(role, true, id); return; }
   }
   const which = role === 'k' ? 'karaoke' : 'original';
@@ -1316,8 +1317,8 @@ async function cueSong() {
   mode = 'k'; layout();
   const [kb, ob] = await Promise.all([embedOk(rec.k), embedOk(rec.o)]);
   if (rec !== song) return;
-  useRole('k', kb === 'no', rec.k);
-  useRole('o', ob === 'no', rec.o || '');
+  useRole('k', kb === 'no' && !AT.tab, rec.k);
+  useRole('o', ob === 'no' && !AT.tab, rec.o || '');   // no pop-ups during a silent run
   setRate(song.rate || 1);
 }
 
@@ -1700,7 +1701,31 @@ $('syncOk').onclick = () => { if (song) { setSynced(); toast('Marked as matched.
 // Shared capture: records the microphone as one mono Float32Array at the device's native rate.
 const AT = {
   async openMic() {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    return AT.listen(await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }));
+  },
+  // The all-songs run can hear this tab itself, straight from Chrome: no speakers, no microphone, nothing out loud.
+  tab: null,
+  canTab: () => !IOS && !!navigator.mediaDevices?.getDisplayMedia,
+  tabLive: () => AT.tab?.getAudioTracks()[0]?.readyState === 'live',
+  // A copy of the shared sound while a silent run is going, else the microphone.
+  async openSound() { return AT.tab ? AT.listen(new MediaStream(AT.tab.getAudioTracks().map(t => t.clone()))) : AT.openMic(); },
+  async openTab() {
+    const all = await navigator.mediaDevices.getDisplayMedia({ video: true, preferCurrentTab: true, selfBrowserSurface: 'include', surfaceSwitching: 'exclude', systemAudio: 'exclude',
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, suppressLocalAudioPlayback: true } });
+    all.getVideoTracks().forEach(t => t.stop());   // only the sound is used
+    if (!all.getAudioTracks().length) throw new Error('nosound');
+    AT.tab = new MediaStream(all.getAudioTracks());
+    // a short test tone shows that it is really this tab that is heard
+    let m = null, x = null, e = 0;
+    try {
+      m = await AT.openSound(); x = new (window.AudioContext || window.webkitAudioContext)(); if (x.state === 'suspended') await x.resume();
+      const o = x.createOscillator(), g = x.createGain(); g.gain.value = 0.1; o.connect(g); g.connect(x.destination); AT.start(m); o.start(); await sleepMs(900); o.stop();
+      const { pcm } = AT.stop(m); for (const v of pcm) e = Math.max(e, Math.abs(v));
+    } finally { if (m) AT.close(m); try { x?.close(); } catch {} }
+    if (e < 0.02) { AT.closeTab(); throw new Error('othertab'); }
+  },
+  closeTab() { try { AT.tab?.getTracks().forEach(t => t.stop()); } catch {} AT.tab = null; },
+  async listen(stream) {
     const ctx = new (window.AudioContext || window.webkitAudioContext)();
     if (ctx.state === 'suspended') { try { await ctx.resume(); } catch {} }
     const src = ctx.createMediaStreamSource(stream);
@@ -1792,10 +1817,15 @@ function videoTimeFit(pairs, atMs) {
   let sxy = 0, sxx = 0; pairs.forEach(([x, y]) => { sxy += (x - mx) * (y - my); sxx += (x - mx) ** 2; });
   const slope = sxx ? sxy / sxx : 0.001; return my + slope * (atMs - mx);
 }
-const sleepMs = ms => new Promise(r => setTimeout(r, ms));
+let slW = null, slN = 0; const slQ = {};
+const sleepMs = ms => {
+  if (!AT.tab) return new Promise(r => setTimeout(r, ms));
+  if (!slW) { slW = new Worker(URL.createObjectURL(new Blob(['onmessage=e=>setTimeout(()=>postMessage(e.data[0]),e.data[1])'], { type: 'text/javascript' }))); slW.onmessage = e => { slQ[e.data]?.(); delete slQ[e.data]; }; }
+  return new Promise(r => { slQ[++slN] = r; slW.postMessage([slN, ms]); });
+};
 // Plays one player aloud from `from` (video seconds) and records `secs`. Returns { pcm, sr, startSec }.
 async function captureFrom(m, player, from, secs, onTick, loudness) {
-  player.seekTo(Math.max(0, from), true); player.playVideo();
+  player.setPlaybackRate?.(1); player.seekTo(Math.max(0, from), true); player.playVideo();
   for (let i = 0; i < 40 && player.getPlayerState() !== 1; i++) await sleepMs(100);
   await sleepMs(500);
   const pairs = []; let last = -1, heardOk = false, movesOk = false;
@@ -1814,7 +1844,7 @@ async function captureFrom(m, player, from, secs, onTick, loudness) {
     if (onTick) onTick((performance.now() - wall0) / 1000);
     await sleepMs(50);
   }
-  const rec = AT.stop(m); player.pauseVideo();
+  const rec = AT.stop(m); player.pauseVideo(); player.setPlaybackRate?.(rate);
   const firstWall = wall0 + (rec.t0 - ctx0) * 1000;   // wall time of the first captured sample
   // how far the video really played (a blocked or stalled video doesn't move)
   const played = pairs.length > 1 ? pairs[pairs.length - 1][1] - pairs[0][1] : 0;
@@ -1851,7 +1881,7 @@ async function quickListen() {
   // Try again keeps what the listen was for (line-up only, or the word check too)
   const cap = onOriginalCapture, again = () => { onOriginalCapture = cap; quickListen().finally(() => { onOriginalCapture = null; }); };
   let m;
-  try { m = await AT.openMic(); } catch { qlBusy = false; dlgBody('<h2>Microphone not available</h2><p>Allow the microphone for this page, then try again.</p>'); return; }
+  try { m = await AT.openSound(); } catch { qlBusy = false; dlgBody('<h2>Microphone not available</h2><p>Allow the microphone for this page, then try again.</p>'); return; }
   try {
     if (mode !== 'k') toggleSource('k');
     pause();
@@ -1859,7 +1889,7 @@ async function quickListen() {
     const kFrom = Math.max(10, Math.min(dur * 0.3, dur - 40)), KS = 12;
     const guess = rec.offset || 0, mFrom = Math.max(0, kFrom + guess - 12), OS = 36, oFrom = onOriginalCapture ? 0 : mFrom;   // a word check hears the whole song
     qlCancel = false;
-    const loud = '<p class="hint">It plays out loud because the app has to hear it.' + (onOriginalCapture && IOS ? ' To keep this quiet, run the word check on the PC instead. It arrives here through the vault.' : '') + '</p>';
+    const loud = AT.tab ? '<p class="hint">Nothing plays out loud. The app hears this tab directly.</p>' : '<p class="hint">It plays out loud because the app has to hear it.' + (onOriginalCapture && IOS ? ' To keep this quiet, run the word check on the PC instead. It arrives here through the vault.' : '') + '</p>';
     const stepUI = step => dlg(`<h2 style="margin-top:0">Quick listen</h2><p>${step}</p><div class="meter"><div id="qlMeter" style="width:0%"></div></div>${loud}`,
       [['Cancel', () => { qlCancel = true; if (batch) batch.stop = true; }]]);
     const tick = total => t => { const b = $('qlMeter'); if (b) b.style.width = Math.min(100, t / total * 100) + '%'; };
@@ -2558,9 +2588,9 @@ async function askBatch() {
   const matches = await loadMatches(), q = batchQueue(matches), withFile = q.filter(v => matches[v.path]).length;
   dlg(`<h2 style="margin-top:0">Word check for all songs</h2>
     ${data.batch && data.batch.state !== 'done' && data.batch.state !== 'running' ? `<p><strong>Resuming.</strong> ${data.batch.done || 0} songs were already checked; they are skipped.</p>` : ''}
-    <p>${q.length} vault songs still need a word check. ${withFile} of them match your own music files, so they are fast: only 15 seconds of karaoke plays aloud. The rest play the whole original aloud once.</p>
-    <ul class="spaced"><li>Speakers on, room quiet. Leave this tab open.</li><li>About 6 to 8 hours per 100 songs without files; much faster with files.</li><li>Songs that still fail are listed at the end.</li></ul>`,
-    q.length ? [['Start the batch', () => runBatch(q, matches), 'next'], ['Cancel', dlgClose]] : [['Close', dlgClose]]);
+    <p>${q.length} vault songs still need a word check. ${withFile} of them match your own music files, so they are fast: only 15 seconds of karaoke plays${AT.canTab() ? '' : ' aloud'}. The rest play the whole original${AT.canTab() ? '' : ' aloud'} once.</p>
+    <ul class="spaced">${AT.canTab() ? '<li>Nothing plays out loud. Keep your headphones on.</li><li>Next, Chrome asks to share this tab. Leave “tab audio” on and press Share.</li><li>Leave this tab open. You can use other windows and tabs.</li>' : '<li>Speakers on, room quiet. Leave this tab open.</li>'}<li>About 6 to 8 hours per 100 songs without files; much faster with files.</li><li>Songs that still fail are listed at the end.</li></ul>`,
+    q.length ? [['Start the batch', () => AT.canTab() ? batchSilent(q, matches) : runBatch(q, matches), 'next'], ['Cancel', dlgClose]] : [['Close', dlgClose]]);
 }
 let batchShowSaved = 0;
 function batchShow() {
@@ -2570,7 +2600,7 @@ function batchShow() {
   dlgBody(`<h2 style="margin-top:0">Batch running</h2>
     <p style="font-size:calc(30px*var(--fs))">${d.i + 1} of ${d.q.length}: <strong>${esc(d.now || '')}</strong></p>
     <p>${esc(d.step || '')}</p>
-    <p class="hint">Done ${d.ok} · Still failing ${d.fails.length} · ${el} min so far. Speakers on, room quiet.</p>`);
+    <p class="hint">Done ${d.ok} · Still failing ${d.fails.length} · ${el} min so far. ${AT.tab ? 'Nothing plays out loud. Leave this tab open.' : 'Speakers on, room quiet.'}</p>`);
 }
 // The all-songs run keeps its progress in data.batch (saved to practice-data.json on the PC), so a crash,
 // reload or restart shows where it stopped. Starting again resumes: songs already checked are skipped.
@@ -2596,6 +2626,16 @@ function batchRecover() {
     setTimeout(() => toast('The word check for all songs stopped when the page closed, after ' + (data.batch.done || 0) + ' songs. Settings > Word check for all songs resumes it.'), 1500); }
   renderBatchState();
 }
+// Shares this tab's sound with the app, then runs. Only the run uses it; it ends with the run.
+async function batchSilent(q, matches) {
+  try { await AT.openTab(); }
+  catch (e) {
+    const why = { nosound: 'The tab was shared without its sound. Turn on “tab audio” in Chrome’s window, then press Share.', othertab: 'The app couldn’t hear this tab. Share this tab itself, with its sound on.' }[e.message] || 'Chrome didn’t share the tab, so nothing was started.';
+    dlg('<h2 style="margin-top:0">Not started yet</h2><p>' + why + '</p>', [['Try again', () => batchSilent(q, matches), 'next'], ['Cancel', dlgClose]]);
+    return;
+  }
+  try { await runBatch(q, matches); } finally { AT.closeTab(); if (song) cueSong(); }
+}
 async function runBatch(q, matches) {
   batch = { q, i: 0, ok: 0, fails: [], t0: Date.now(), stop: false, done0: Object.values(AN_IDX).filter(x => x > 0).length };
   data.batch = { state: 'running', started: Date.now(), total: q.length };
@@ -2605,17 +2645,23 @@ async function runBatch(q, matches) {
     const v = q[batch.i]; batch.now = v.title; batch.step = 'Opening…'; batchShow();
     let why = '';
     try { why = await batchOne(v, matches[v.path] || []); } catch (e) { why = e.message || 'error'; }
+    if (AT.tab && !AT.tabLive()) { batch.stop = batch.lost = true; if (why) break; }   // sharing was stopped: this song is not a failure
     if (why) batch.fails.push({ path: v.path, title: v.title, why }); else batch.ok++;
     batch.i++; batchSave(); batch.i--;   // save with this song counted as processed
   }
   batchSave(batch.stop && batch.i < q.length ? 'stopped' : 'done');
   const fails = batch.fails; data.batchFails = fails; save();
-  dlg(`<h2 style="margin-top:0">Batch ${batch.stop ? 'stopped' : 'finished'}</h2><p>${batch.ok} songs checked. ${fails.length ? fails.length + ' still need a look:' : 'None failed.'}</p>
+  dlg(`<h2 style="margin-top:0">Batch ${batch.stop ? 'stopped' : 'finished'}</h2>${batch.lost ? '<p><strong>Chrome stopped sharing this tab.</strong> Press Word check for all songs to carry on from here.</p>' : ''}<p>${batch.ok} songs checked. ${fails.length ? fails.length + ' still need a look:' : 'None failed.'}</p>
     ${fails.length ? `<ul class="spaced">${fails.slice(0, 40).map(f => `<li><strong>${esc(f.title)}</strong>: ${esc(f.why)}</li>`).join('')}</ul>` : ''}`, [['Close', dlgClose, 'next']]);
   batch = null; renderBatchState();
 }
 async function waitAnalysis() { await waitFor(() => !anJob, 3 * 3600 * 1000); }
+const NO_TAB = ' only plays in the pop-up window, which a silent run can’t hear';
 async function batchOne(v, files) {
+  if (AT.tab) {
+    const r0 = data.songs['vault:' + v.path];
+    if (await embedOk(r0?.kChosen || ytId(v.video)) === 'no') return 'the karaoke' + NO_TAB;
+  }
   openVault(v); const rec = song;
   if (!rec || rec.path !== v.path) return 'could not open';
   const at0 = rec.analysis?.made?.at || 0, fresh = () => analysisOk(rec) && (rec.analysis.made?.at || 0) > at0;
@@ -2628,7 +2674,7 @@ async function batchOne(v, files) {
   await sleepMs(1500);
   if (files.length) {
     batch.step = 'Listening to 15 s of the karaoke…'; batchShow();
-    let m; try { m = await AT.openMic(); } catch { return 'microphone not available'; }
+    let m; try { m = await AT.openSound(); } catch { return AT.tab ? 'the tab sound was not available' : 'microphone not available'; }
     let kc; try { const dur = kp.getDuration?.() || 180; kc = await captureFrom(m, kp, Math.max(10, Math.min(dur * 0.3, dur - 40)), 15); } finally { AT.close(m); }
     const K = AT.chroma(kc.pcm, kc.sr), oDur = op?.getDuration?.() || 0;
     for (const f of files) {
@@ -2650,7 +2696,8 @@ async function batchOne(v, files) {
     }
   }
   // no file fits: listen once
-  batch.step = 'No file fits. Playing the original aloud once…'; batchShow();
+  if (AT.tab && await embedOk(rec.o) === 'no') return 'no music file fits, and the original' + NO_TAB;
+  batch.step = AT.tab ? 'No file fits. Listening to the whole original, silently…' : 'No file fits. Playing the original aloud once…'; batchShow();
   let started = false;
   onOriginalCapture = c => { started = true; startAnalysis(c.song, c.pcm, c.sr, c.startSec, 'listen'); };
   try { await quickListen(); } finally { onOriginalCapture = null; }
@@ -3842,7 +3889,7 @@ document.addEventListener('click', e => {
 // ----- settings drawer and find box -----
 // Version numbers lead up to a public 1.0.0 (old 21.1 = 0.14.0). Only fixes and wording: raise the last number (0.15.1).
 // A new feature, or a change to practice, scoring or the look: raise the middle number (0.16.0). Set the date each time. Both apps show it at the top of Settings.
-const APP_VERSION = { number: '0.15.3', date: 'December 24, 2026' };
+const APP_VERSION = { number: '0.15.4', date: 'December 24, 2026' };
 $('appVersion').innerHTML = '<strong>Version ' + APP_VERSION.number + '</strong><br>' + APP_VERSION.date;
 // Updating from inside the app: read the published page, compare version numbers, then load the new page.
 let updNew = '', updBusy = false;
