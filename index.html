@@ -2547,7 +2547,7 @@ function parseCsv(text) {
   return rows.filter(r => r.length > 1).map(r => Object.fromEntries(head.map((h, i) => [h, r[i] || ''])));
 }
 async function loadMatches() {
-  try { const t = await (await fetch('/api/matches')).text(); const m = {}; parseCsv(t).forEach(r => { if (r.VaultPath && r.Confidence !== 'None' && r.BestFile) m[r.VaultPath.replace(/\\/g, '/')] = [r.BestFile, ...String(r.OtherCandidates || '').split(' | ').filter(Boolean)]; }); return m; }
+  try { const t = await (await fetch('/api/matches')).text(); const m = {}; parseCsv(t).forEach(r => { if (r.VaultPath && r.Confidence !== 'None' && r.BestFile) m[r.VaultPath.replace(/\\/g, '/')] = m[r.VaultPath.replace(/\//g, '\\')] = [r.BestFile, ...String(r.OtherCandidates || '').split(' | ').filter(Boolean)]; }); return m; }
   catch { return {}; }
 }
 function batchQueue(matches) {
@@ -3842,7 +3842,7 @@ document.addEventListener('click', e => {
 // ----- settings drawer and find box -----
 // Version numbers lead up to a public 1.0.0 (old 21.1 = 0.14.0). Only fixes and wording: raise the last number (0.15.1).
 // A new feature, or a change to practice, scoring or the look: raise the middle number (0.16.0). Set the date each time. Both apps show it at the top of Settings.
-const APP_VERSION = { number: '0.15.2', date: 'December 24, 2026' };
+const APP_VERSION = { number: '0.15.3', date: 'December 24, 2026' };
 $('appVersion').innerHTML = '<strong>Version ' + APP_VERSION.number + '</strong><br>' + APP_VERSION.date;
 // Updating from inside the app: read the published page, compare version numbers, then load the new page.
 let updNew = '', updBusy = false;
