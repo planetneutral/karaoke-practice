@@ -277,6 +277,7 @@ section .seg button,#drawer .seg button{background:transparent}
 #runBox{border:2px solid var(--line)}
 body.guiding #guideBtn,body.guiding #bestBox,body.guiding #moreTools{display:none}
 /* settings drawer */
+#appVersion{margin:0;font-size:calc(22px*var(--fs));line-height:1.5}
 #drawerBg{position:fixed;inset:0;background:rgba(8,6,11,.72);display:none;z-index:25}
 #drawer{position:fixed;top:0;right:0;bottom:0;width:min(580px,100vw);background:var(--panel);padding:28px 40px 32px;display:none;flex-direction:column;gap:24px;z-index:26;overflow:auto}
 body.drawer #drawerBg{display:block}
@@ -456,6 +457,7 @@ body.blindOn #lyricsHid,body.blindOn #spotsHid{display:block}
 <div id="drawerBg"></div>
 <aside id="drawer" role="dialog" aria-modal="true" aria-label="Settings">
   <div class="row" style="justify-content:space-between"><h2>Settings</h2><button id="drawerClose" aria-label="Close settings"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <p id="appVersion"></p>
   <div><div class="hint" style="margin-bottom:10px">Text size</div>
     <div class="seg" id="fsRow" role="group" aria-label="Text size"><button data-fs="1">Normal</button><button data-fs="2">Bigger</button><button data-fs="3">Biggest</button></div></div>
   <nav class="dList">
@@ -3406,6 +3408,9 @@ document.addEventListener('click', e => {
   else { e.preventDefault(); goHome(); $('repSec').classList.add('open'); setTimeout(() => $('repSec').scrollIntoView({ behavior: 'smooth', block: 'start' }), 30); }
 }, true);
 // ----- settings drawer and find box -----
+// Raise the number and set the date with every change to the app. Both apps show it at the top of Settings.
+const APP_VERSION = { number: 21, date: 'December 23, 2026' };
+$('appVersion').innerHTML = '<strong>Version ' + APP_VERSION.number + '</strong><br>' + APP_VERSION.date;
 function openDrawer() { document.body.classList.add('drawer'); $('setBtn').setAttribute('aria-expanded', 'true'); $('streamTools').checked = streamOn(); $('drawerClose').focus({ focusVisible: false }); }
 function closeDrawer() { document.body.classList.remove('drawer'); $('setBtn').setAttribute('aria-expanded', 'false'); }
 $('setBtn').onclick = () => document.body.classList.contains('drawer') ? closeDrawer() : openDrawer();
