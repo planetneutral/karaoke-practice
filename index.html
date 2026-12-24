@@ -1798,13 +1798,16 @@ async function captureFrom(m, player, from, secs, onTick, loudness) {
   player.seekTo(Math.max(0, from), true); player.playVideo();
   for (let i = 0; i < 40 && player.getPlayerState() !== 1; i++) await sleepMs(100);
   await sleepMs(500);
-  const pairs = []; let last = -1, heardOk = false;
+  const pairs = []; let last = -1, heardOk = false, movesOk = false;
   AT.start(m); const wall0 = performance.now(), ctx0 = m.ctx.currentTime;
   const end = wall0 + secs * 1000;
   while (performance.now() < end) {
-    if (loudness && !heardOk && performance.now() - wall0 > 8000) {   // 8 s in: is it really playing out loud?
+    if (loudness && !movesOk && performance.now() - wall0 > 8000) {   // 8 s in: is it playing, with its sound on?
+      movesOk = true; if (player.isMuted?.() === true || (last - from) < 2) { AT.stop(m); player.pauseVideo(); throw new Error('silent'); }
+    }
+    if (loudness && !heardOk && performance.now() - wall0 > (from < 1 ? 40000 : 8000)) {   // can the microphone hear it? Songs may start quietly
       heardOk = true; let e = 0, n = 0; for (const c of m.chunks || []) for (let i = 0; i < c.length; i += 4) { e += c[i] * c[i]; n++; }
-      if (player.isMuted?.() === true || Math.sqrt(e / Math.max(1, n)) < loudness || (last - from) < 2) { AT.stop(m); player.pauseVideo(); throw new Error('silent'); }
+      if (Math.sqrt(e / Math.max(1, n)) < loudness) { AT.stop(m); player.pauseVideo(); throw new Error('silent'); }
     }
     if (qlCancel) { AT.stop(m); player.pauseVideo(); throw new Error('cancelled'); }
     const t = player.getCurrentTime(); if (t !== last) { pairs.push([performance.now(), t]); last = t; }
@@ -1854,7 +1857,7 @@ async function quickListen() {
     pause();
     const dur = kp.getDuration?.() || 180;
     const kFrom = Math.max(10, Math.min(dur * 0.3, dur - 40)), KS = 12;
-    const guess = rec.offset || 0, oFrom = Math.max(0, kFrom + guess - 12), OS = 36;
+    const guess = rec.offset || 0, mFrom = Math.max(0, kFrom + guess - 12), OS = 36, oFrom = onOriginalCapture ? 0 : mFrom;   // a word check hears the whole song
     qlCancel = false;
     const loud = '<p class="hint">It plays out loud because the app has to hear it.' + (onOriginalCapture && IOS ? ' To keep this quiet, run the word check on the PC instead. It arrives here through the vault.' : '') + '</p>';
     const stepUI = step => dlg(`<h2 style="margin-top:0">Quick listen</h2><p>${step}</p><div class="meter"><div id="qlMeter" style="width:0%"></div></div>${loud}`,
@@ -1878,7 +1881,7 @@ async function quickListen() {
     if (oc.played < Math.min(OS2, 20) * 0.5 || oc.rms < minLoud) throw new Error('silent');   // must really have played, and be heard
     dlgBody('<h2 style="margin-top:0">Quick listen</h2><p>Matching…</p>');
     await sleepMs(30);
-    const K = AT.chroma(kc.pcm, kc.sr), O = AT.chroma(oc.pcm.subarray(0, Math.min(oc.pcm.length, Math.round(OS * oc.sr))), oc.sr);
+    const K = AT.chroma(kc.pcm, kc.sr), mAt = Math.max(0, Math.round((mFrom - oc.startSec) * oc.sr)), O = AT.chroma(oc.pcm.subarray(mAt, Math.min(oc.pcm.length, mAt + Math.round(OS * oc.sr))), oc.sr);   // match the same part of the song as before
     const r = AT.bestLag(K.frames, O.frames);
     const key = AT.key(K.frames);
     if (key && key.r > 0.25 && !rec.analysis?.key) rec.musicKey = key.name;
@@ -1888,7 +1891,7 @@ async function quickListen() {
         [['Try again', again, 'next'], ['Close', dlgClose]]);
       return;
     }
-    const off = +(oc.startSec + r.lag * O.hop - kc.startSec).toFixed(2);
+    const off = +(oc.startSec + mAt / oc.sr + r.lag * O.hop - kc.startSec).toFixed(2);
     rec.offset = off; rec.offsetVia = 'listen'; rec.synced = true; save();
     if (rec === song) { showOffset(); buildMarks(); renderTiming(); }
     // only a capture that matched the karaoke goes on to the word check
@@ -3839,7 +3842,7 @@ document.addEventListener('click', e => {
 // ----- settings drawer and find box -----
 // Version numbers lead up to a public 1.0.0 (old 21.1 = 0.14.0). Only fixes and wording: raise the last number (0.15.1).
 // A new feature, or a change to practice, scoring or the look: raise the middle number (0.16.0). Set the date each time. Both apps show it at the top of Settings.
-const APP_VERSION = { number: '0.15.1', date: 'December 23, 2026' };
+const APP_VERSION = { number: '0.15.2', date: 'December 24, 2026' };
 $('appVersion').innerHTML = '<strong>Version ' + APP_VERSION.number + '</strong><br>' + APP_VERSION.date;
 // Updating from inside the app: read the published page, compare version numbers, then load the new page.
 let updNew = '', updBusy = false;
