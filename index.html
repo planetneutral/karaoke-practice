@@ -841,6 +841,14 @@ function pitchTrack(x, sr) {
   }
   return { midi: out, hop: hop / sr };
 }
+// Model hosts sometimes refuse a download for a while (error 429): wait and try again, 4 tries in all
+const RETRY_WAIT = [5, 20, 60];
+async function retry(fn, stage) {
+  for (let i = 0; ; i++) {
+    try { return await fn(); }
+    catch (err) { if (i >= RETRY_WAIT.length) throw err; if (stage) prog(stage, 0, 'A model download didn’t work. Trying again in ' + RETRY_WAIT[i] + ' s…'); await new Promise(r => setTimeout(r, RETRY_WAIT[i] * 1000)); }
+  }
+}
 const hasGPU = async () => { try { const a = self.navigator.gpu && await self.navigator.gpu.requestAdapter(); return !!a && !a.isFallbackAdapter && !(a.info && a.info.isFallbackAdapter); } catch { return false; } };
 let txQ = Promise.resolve();   // one line at a time: the model is loaded once and never runs twice at once
 async function transcribe(m) {
@@ -859,13 +867,23 @@ self.onmessage = async e => {
   try {
     const gpu = m.noGPU ? false : await hasGPU();
     let vocal16; const iso = m.isolate !== false;
+    // the word model comes first: a refused download must not throw away minutes of voice isolation
+    prog('load', 0, 'Getting the word model (about 80 MB, once)…');
+    if (!asr) {
+      asr = await retry(async () => { const { pipeline, env } = await import(TJS);
+      env.allowLocalModels = false;
+      return pipeline('automatic-speech-recognition', WHISPER, {
+        device: gpu ? 'webgpu' : 'wasm', dtype: gpu ? { encoder_model: 'fp32', decoder_model_merged: 'q4' } : 'q8',
+        progress_callback: p => { if (p.status === 'progress' && p.total) prog('load', p.loaded / p.total, 'Getting the word model: ' + Math.round(p.loaded / 1e6) + ' MB'); } }); }, 'load');
+    }
+    lap('asrLoad');
     if (iso) {
       prog('load', 0, 'Getting the voice-isolation model (about 170 MB, once)…');
       if (!demucs) {
         const ort = await import(ORT + (gpu ? 'ort.webgpu.bundle.min.mjs' : 'ort.wasm.bundle.min.mjs'));
         ort.env.wasm.wasmPaths = ORT; ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 2) : 1;
         const { DemucsProcessor } = await import(DEMUCS);
-        const buf = await cachedFetch(DEMUCS_MODEL, (g, t) => prog('load', t ? g / t : 0, 'Getting the voice-isolation model: ' + Math.round(g / 1e6) + ' MB'));
+        const buf = await retry(() => cachedFetch(DEMUCS_MODEL, (g, t) => prog('load', t ? g / t : 0, 'Getting the voice-isolation model: ' + Math.round(g / 1e6) + ' MB')), 'load');
         demucs = new DemucsProcessor({ ort, sessionOptions: { executionProviders: gpu ? ['webgpu', 'wasm'] : ['wasm'] } });
         await demucs.loadModel(buf);
       }
@@ -880,15 +898,6 @@ self.onmessage = async e => {
     } else vocal16 = resample(m.pcm, m.sr, 16000);
     let pitch = null;
     if (iso) { prog('asr', 0, 'Finding the melody…'); pitch = pitchTrack(vocal16, 16000); lap('pitch'); }
-    prog('asr', 0, 'Getting the word model (about 80 MB, once)…');
-    if (!asr) {
-      const { pipeline, env } = await import(TJS);
-      env.allowLocalModels = false;
-      asr = await pipeline('automatic-speech-recognition', WHISPER, {
-        device: gpu ? 'webgpu' : 'wasm', dtype: gpu ? { encoder_model: 'fp32', decoder_model_merged: 'q4' } : 'q8',
-        progress_callback: p => { if (p.status === 'progress' && p.total) prog('asr', p.loaded / p.total * 0.3, 'Getting the word model: ' + Math.round(p.loaded / 1e6) + ' MB'); } });
-    }
-    lap('asrLoad');
     prog('asr', 0.3, 'Finding each word…');
     const out = await asr(vocal16, { return_timestamps: 'word', chunk_length_s: 30, stride_length_s: 5, language: 'english', task: 'transcribe' });
     lap('asr');
@@ -1506,24 +1515,92 @@ function tapPage() {
 $('pageBtn').onclick = tapPage;
 
 const cleanTitle = t => String(t || '').replace(/\s*\((?:live|[^)]*version|[^)]*remaster[^)]*)\)\s*$/i, '').trim();
+// ----- timed lyrics: find them on LRCLIB, and pick the version that is as long as the original -----
+const LRC_SEEN = {};   // songs whose lookup has finished this session
+const LRC_V = 2, LRC_C = {};   // LRC_C: the results found this session, per song, so the pick can change once the length is known
+const lrcNorm = s => String(s || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, ' and ').replace(/[-‐–\/]/g, ' ').replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
+const lrcBase = t => String(t || '').replace(/\s*[(\[][^)\]]*[)\]]/g, '').trim() || String(t || '');
+const lrcArtist = a => String(a || '').replace(/^(.*), (The|A)$/i, '$2 $1');
+const lrcMain = a => lrcArtist(a).split(/\s+(?:feat\.?|featuring|ft\.?|with)\s+|\s+(?:and|&)\s+the\s+|;|\s\/\s/i)[0].trim();
+const lrcTitleOk = (x, t) => { const a = lrcNorm(lrcBase(x)), b = lrcNorm(lrcBase(t)); return a === b || lrcNorm(x) === lrcNorm(t) || (b.length > 5 && (' ' + lrcNorm(x) + ' ').includes(' ' + b + ' ')); };
+const lrcArtistOk = (x, a) => { const w = s => lrcNorm(s).split(' ').filter(v => v && v !== 'the' && v !== 'and'), X = w(x), A = w(lrcMain(a)); return A.length > 0 && X.length > 0 && (A.every(v => X.includes(v)) || X.every(v => A.includes(v))); };
+function lrcLines(x) { return String(x?.syncedLyrics || '').split('\n').map(l => { const m = l.match(/^\[(\d+):(\d+(?:\.\d+)?)\]\s*(.*)$/); return m && m[3].trim() ? { t: +m[1] * 60 + +m[2], text: m[3].trim() } : null; }).filter(Boolean); }
+// How much of the note's own lyrics is in these lines (0 to 1).
+function lrcSameWords(x, lyrics) {
+  const W = s => new Set(lrcNorm(String(s || '').replace(/\[[^\]]*\]/g, ' ').replace(/\n/g, ' ')).split(' ').filter(w => w.length > 3)), A = W(lyrics), B = W(lrcLines(x).map(l => l.text).join(' '));
+  if (A.size < 8 || !B.size) return 0; let n = 0; A.forEach(w => { if (B.has(w)) n++; }); return n / A.size;
+}
+async function lrcAsk(params) {
+  const r = await fetch('https://lrclib.net/api/search?' + new URLSearchParams(params)); if (!r.ok) throw new Error('LRCLIB ' + r.status);
+  return (await r.json()).filter(x => x.syncedLyrics);
+}
+// Same search as always first; other spellings only when that gives nothing (or nothing of the right length).
+async function lrcFirst(rec) {
+  const r = await fetch('/api/lrc', { method: 'POST', body: JSON.stringify({ track: cleanTitle(rec.title), artist: rec.artist || '' }) });
+  if (!r.ok) throw new Error(await r.text());
+  const list = (await r.json()).filter(x => x.syncedLyrics), good = list.filter(x => lrcTitleOk(x.trackName, rec.title));
+  return good.length ? good : list;
+}
+async function lrcMore(rec, lyrics) {
+  const t = lrcBase(rec.title), a = lrcArtist(rec.artist), m = lrcMain(rec.artist), seen = new Set(), out = [];
+  const tries = [{ track_name: t, artist_name: a }, { track_name: t, artist_name: m }, { q: t.replace(/[^\p{L}\p{N}\s']/gu, ' ') + ' ' + m }, { track_name: t }];
+  for (const p of tries) {
+    const key = JSON.stringify(p); if (seen.has(key)) continue; seen.add(key);
+    const list = await lrcAsk(p);
+    // Another artist's name is accepted only when the words are those of the vault note.
+    const ok = list.filter(x => lrcTitleOk(x.trackName, rec.title) && (lrcArtistOk(x.artistName, rec.artist) || lrcSameWords(x, lyrics) >= 0.7));
+    if (ok.length) { out.push(...ok); break; }
+  }
+  return out;
+}
+const lrcOff = (x, dur) => Math.abs((x.duration || 0) - dur);
+function lrcPick(list, dur) {
+  const L = list.filter(x => lrcLines(x).length); if (!L.length) return null;
+  if (!dur) return L[0];
+  const min = Math.min(...L.map(x => lrcOff(x, dur))); return L.find(x => lrcOff(x, dur) <= min + 1);
+}
+// Length of the original video, only when the player really has this song's original loaded.
+function originalLength(rec) { try { return rec?.o && op?.getVideoData?.()?.video_id === rec.o ? op.getDuration() || 0 : 0; } catch { return 0; } }
+function lrcSet(rec, dur) {
+  const x = lrcPick(LRC_C[rec.key] || [], dur); if (!x) return false;
+  const before = rec.lrc?.id;
+  rec.lrc = { state: 'found', v: LRC_V, id: x.id, track: x.trackName, artist: x.artistName, len: x.duration, lines: lrcLines(x) };
+  if (dur) rec.lrc.dur = Math.round(dur);
+  return before !== x.id;
+}
+// Once the length is known, switch to the version that fits. Never after a word check, whose words belong to the lines it used.
+function lrcRefine(rec, dur) {
+  if (!rec || !(dur > 0) || !LRC_C[rec.key]?.length || rec.lrc?.state !== 'found' || rec.lrc.v !== LRC_V || rec.lrc.dur || analysisOk(rec) || anJob?.rec === rec) return;
+  const changed = lrcSet(rec, dur); save();
+  if (changed && rec === song) { buildMarks(); renderTiming(); }
+}
+// Is what is saved good enough to keep? Older lookups never checked the length, so they are looked up once more.
+function lrcKeep(rec) {
+  const L = rec.lrc; if (!L || L.state === 'looking') return false;
+  if (L.via || analysisOk(rec) && L.state === 'found') return true;   // via: your own timing, automatic timing or tapped lines
+  if (rec.k && AN_IDX[rec.k] > 0 && L.state === 'found') return true;   // checked already, record still loading
+  if (L.state === 'none') return L.v === LRC_V && Date.now() - (L.at || 0) < 7 * 864e5;
+  return L.v === LRC_V && !!L.dur;
+}
 async function lookupLyrics() {
   if (!song) return;
   const rec = song;
-  if (rec.lrc && rec.lrc.state !== 'looking') { buildMarks(); renderTiming(); return; }
+  if (lrcKeep(rec)) { LRC_SEEN[rec.key] = 1; buildMarks(); renderTiming(); return; }
+  delete LRC_SEEN[rec.key];
+  const old = rec.lrc?.state === 'found' ? rec.lrc : null, lyrics = noteLyrics;
   rec.lrc = { state: 'looking' }; renderTiming();
   try {
-    const r = await fetch('/api/lrc', { method: 'POST', body: JSON.stringify({ track: cleanTitle(rec.title), artist: rec.artist || '' }) });
-    if (!r.ok) throw new Error(await r.text());
-    const list = (await r.json()).filter(x => x.syncedLyrics);
-    let dur = 0; try { if (rec === song && op.getDuration) dur = op.getDuration() || 0; } catch {}
-    if (dur) list.sort((a, b) => Math.abs(a.duration - dur) - Math.abs(b.duration - dur));
-    const best = list[0];
-    const lines = best ? best.syncedLyrics.split('\n').map(l => { const m = l.match(/^\[(\d+):(\d+(?:\.\d+)?)\]\s*(.*)$/); return m && m[3].trim() ? { t: +m[1] * 60 + +m[2], text: m[3].trim() } : null; }).filter(Boolean) : [];
-    rec.lrc = lines.length ? { state: 'found', id: best.id, track: best.trackName, artist: best.artistName, lines } : { state: 'none' };
-  } catch (e) { rec.lrc = null; if (rec === song) heard('Could not reach LRCLIB. Lyric timing is off for now.'); }
-  save();
+    let list = await lrcFirst(rec), dur = originalLength(rec);
+    if (!list.some(x => lrcLines(x).length) || (dur && !list.some(x => lrcOff(x, dur) <= 3))) {
+      try { list = list.concat(await lrcMore(rec, lyrics)); } catch (e) { if (!list.length) throw e; }
+    }
+    LRC_C[rec.key] = list;
+    if (!lrcSet(rec, dur) && rec.lrc.state !== 'found') rec.lrc = old || { state: 'none', v: LRC_V, at: Date.now() };
+  } catch (e) { rec.lrc = old; if (rec === song && !old) heard('Could not reach LRCLIB. Lyric timing is off for now.'); }
+  LRC_SEEN[rec.key] = 1; save();
   if (rec === song) { buildMarks(); renderTiming(); }
 }
+setInterval(() => { if (song && !run && song.lrc?.state === 'found' && !song.lrc.dur && LRC_C[song.key]) lrcRefine(song, originalLength(song)); }, 2000);
 
 // ---------- trouble spots ----------
 function addSpot(a, b, how) {
@@ -2085,6 +2162,7 @@ function isoPlan(force) {
 }
 function startAnalysis(rec, pcm, sr, startSec, via, force) {
   if (anJob) return;
+  lrcRefine(rec, via === 'file' ? pcm.length / sr : originalLength(rec));   // the lines must fit the recording being checked
   const lines = rec.lrc?.state === 'found' ? rec.lrc.lines : null;
   if (!lines) { toast('No timed lyrics found, so the word check can’t run.'); return; }
   const plan = isoPlan(force || anForce); anForce = null;
@@ -2538,8 +2616,12 @@ async function batchOne(v, files) {
   openVault(v); const rec = song;
   if (!rec || rec.path !== v.path) return 'could not open';
   const at0 = rec.analysis?.made?.at || 0, fresh = () => analysisOk(rec) && (rec.analysis.made?.at || 0) > at0;
-  await waitFor(() => rec.lrc && rec.lrc.state !== 'looking', 25000);
-  if (rec.lrc?.state !== 'found') return 'no timed lyrics on LRCLIB';
+  delete LRC_SEEN[rec.key];   // wait for the lookup that opening the song just started
+  const seen = () => LRC_SEEN[rec.key] && rec.lrc?.state !== 'looking';
+  await waitFor(seen, 40000);
+  for (let i = 0; i < 2 && !rec.lrc && song === rec; i++) { batch.step = 'The lyrics site did not answer. Trying again…'; batchShow(); await sleepMs(15000); lookupLyrics(); await waitFor(seen, 40000); }
+  if (!rec.lrc || rec.lrc.state === 'looking') return 'the lyrics site could not be reached';
+  if (rec.lrc.state !== 'found') return 'no timed lyrics on LRCLIB';
   await sleepMs(1500);
   if (files.length) {
     batch.step = 'Listening to 15 s of the karaoke…'; batchShow();
@@ -3757,7 +3839,7 @@ document.addEventListener('click', e => {
 // ----- settings drawer and find box -----
 // Version numbers lead up to a public 1.0.0 (old 21.1 = 0.14.0). Only fixes and wording: raise the last number (0.15.1).
 // A new feature, or a change to practice, scoring or the look: raise the middle number (0.16.0). Set the date each time. Both apps show it at the top of Settings.
-const APP_VERSION = { number: '0.15.0', date: 'December 23, 2026' };
+const APP_VERSION = { number: '0.15.1', date: 'December 23, 2026' };
 $('appVersion').innerHTML = '<strong>Version ' + APP_VERSION.number + '</strong><br>' + APP_VERSION.date;
 // Updating from inside the app: read the published page, compare version numbers, then load the new page.
 let updNew = '', updBusy = false;
