@@ -37,6 +37,9 @@ a{color:var(--ink)}
 .pill.warn{background:var(--warn);color:#000;font-weight:700}
 .pill.go{cursor:pointer;text-decoration:underline}
 .flash{animation:flash 1.2s ease 2}
+@keyframes gReady{0%,100%{box-shadow:0 0 0 0 transparent}50%{box-shadow:0 0 0 10px color-mix(in srgb,var(--acc) 45%,transparent)}}
+#gRun.ready{animation:gReady 1.2s ease-in-out 6;min-height:84px;padding:0 44px;font-size:calc(30px*var(--fs))}
+@media(prefers-reduced-motion:reduce){#gRun.ready{animation:none;outline:4px solid var(--acc2);outline-offset:4px}}
 @keyframes flash{0%,100%{box-shadow:none}50%{box-shadow:0 0 0 6px var(--warn)}}
 section{background:var(--panel);border-radius:16px;padding:18px;margin-bottom:20px}
 
@@ -185,6 +188,7 @@ svg.spark{width:100%;height:auto;margin-top:10px;background:#0e0b13;border-radiu
 @media(max-width:1300px){#repertoire{grid-template-columns:minmax(0,1fr)}}
 #repertoire section:last-child{grid-column:1/-1}
 .repList{list-style:none;padding:0;margin:8px 0}
+#adLink{background:none;border:0;padding:12px 4px;min-height:44px;text-decoration:underline;text-underline-offset:4px;font-size:calc(20px*var(--fs))}
 .gKeep{border-left:4px solid var(--accent,#FF4F8B);padding:4px 0 4px 16px;margin-bottom:20px}
 .repWhy{font-weight:700;font-size:calc(22px*var(--fs));margin-top:4px}
 .repList li{border-top:1px solid var(--line);padding:10px 0;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center}
@@ -477,6 +481,7 @@ body.blindOn #lyricsHid,body.blindOn #spotsHid{display:block}
     <a href="#advanced" id="advLink"><span>Advanced search</span><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
     <a href="#repertoire"><span>Repertoire</span><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
     <button id="batchBtn" style="display:none"><span>Word check for all songs<em id="batchState"></em></span><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+    <button id="adGuideBtn" data-adguide><span>Have YouTube Premium? Remove ads</span><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
     <button id="micDelayBtn"><span>Mic delay <em id="micDelayTxt" class="newTag"></em></span><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
     <button id="rankOpenD"><span>Channel ranking <em id="rankNewD" class="newTag" style="display:none">New</em></span><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
   </nav>
@@ -554,6 +559,7 @@ body.blindOn #lyricsHid,body.blindOn #spotsHid{display:block}
       <div class="vbox off" id="oBox"><div class="vid" id="oWrap"><div id="oPlayer"></div></div><div class="vlabel">Original</div></div>
     </div>
     <div id="strip" style="display:none"><div id="stripWords"></div><canvas id="stripPitch"></canvas><div id="stripNote" class="hint"></div></div>
+    <div id="adBar" class="banner" role="status" style="display:none"><span><strong>Looks like an ad.</strong> Practice resumes after it.</span><button data-adguide>Remove ads</button></div>
     <div id="bar">
       <div class="row ctl">
         <span id="clock">0:00.0</span>
@@ -566,6 +572,7 @@ body.blindOn #lyricsHid,body.blindOn #spotsHid{display:block}
       </div>
       <div id="popBanner" class="banner" style="display:none"><span id="popWarn"></span><button id="popSetup">Use a playable version</button></div>
       <span id="anPill" class="pill" style="display:none"></span>
+      <button id="adLink" data-adguide>Seeing ads?</button>
       <div id="heard" aria-live="polite"></div>
       <details id="moreTools"><summary><strong>More tools</strong> <span class="mtSub">Mark a spot, lyric page, voice, notes, lyrics, history, links</span></summary>
         <div class="row small" id="loopOpts">
@@ -604,8 +611,10 @@ body.blindOn #lyricsHid,body.blindOn #spotsHid{display:block}
       <textarea id="noteText" rows="3" placeholder="Type a note"></textarea>
       <div class="row" style="margin-top:10px">
         <button id="noteSave">Save note</button>
+        <!-- songlist:start --><button id="noteSonglist">Save for songlist</button><!-- songlist:end -->
         <span class="hint" id="recState"></span>
       </div>
+      <!-- songlist:start --><p class="hint">Is the karaoke itself wrong? Use "Save for songlist". You pick what goes on StreamerSonglist later.</p><!-- songlist:end -->
       <div id="recPreview" style="display:none;margin-top:10px">
         <audio id="recAudio" controls style="width:100%"></audio>
         <div class="row" style="margin-top:8px"><button id="recKeep">Save voice note</button><button id="recDrop">Discard</button></div>
@@ -705,7 +714,8 @@ body.blindOn #lyricsHid,body.blindOn #spotsHid{display:block}
     <div id="timingBox">
       <div class="row tbRow"><span id="timingBadge" class="pill">Lyric timing: no song</span><button id="timingSet">Line it up for me</button></div>
       <div id="timingAsk" class="row" style="margin-top:8px;display:none">
-        <span class="hint">No timed lyrics found.</span>
+        <span class="hint">No timed lyrics found. The word check can time the lyrics in your song note. Or tap the lines yourself.</span>
+        <button id="tapLines">Tap the lines</button>
         <button id="tapYes">Tap pages on this run</button>
         <button id="tapSkip">Skip</button>
       </div>
@@ -821,6 +831,133 @@ async function cachedFetch(url, onBytes) {
   try { if (cache) await cache.put(url, new Response(buf, { headers: { 'content-type': 'application/octet-stream' } })); } catch {}
   return buf.buffer;
 }
+// ----- times for lyrics that have none: letters heard in the voice (wav2vec2), then the lyrics fitted to them -----
+const CTC_MODEL = 'https://huggingface.co/Xenova/wav2vec2-base-960h/resolve/main/onnx/model_quantized.onnx';
+const CTC_VOCAB = {
+  "'": 27,
+  "</s>": 2,
+  "<pad>": 0,
+  "<s>": 1,
+  "<unk>": 3,
+  "A": 7,
+  "B": 24,
+  "C": 19,
+  "D": 14,
+  "E": 5,
+  "F": 20,
+  "G": 21,
+  "H": 11,
+  "I": 10,
+  "J": 29,
+  "K": 26,
+  "L": 15,
+  "M": 17,
+  "N": 9,
+  "O": 8,
+  "P": 23,
+  "Q": 30,
+  "R": 13,
+  "S": 12,
+  "T": 6,
+  "U": 16,
+  "V": 25,
+  "W": 18,
+  "X": 28,
+  "Y": 22,
+  "Z": 31,
+  "|": 4
+};
+async function loadCtc() {
+  prog('load', 0, 'Getting the lyric-timing model (about 95 MB, once)…');
+  const ort = await import(ORT + 'ort.wasm.bundle.min.mjs');
+  ort.env.wasm.wasmPaths = ORT; ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 2) : 1;
+  const buf = await cachedFetch(CTC_MODEL, (g, t) => prog('load', t ? g / t : 0, 'Getting the lyric-timing model: ' + Math.round(g / 1e6) + ' MB'));
+  return { ort, s: await ort.InferenceSession.create(buf, { executionProviders: ['wasm'] }) };
+}
+async function timeLyrics({ ort, s }, voice, text) {
+  try {
+    const fr = await ctcFrames(voice, async y => { const o = (await s.run({ [s.inputNames[0]]: new ort.Tensor('float32', y, [1, y.length]) }))[s.outputNames[0]]; return { L: o.data, T: o.dims[1], V: o.dims[2] }; },
+      f => prog('asr', f * 0.3, 'Fitting your lyrics to the voice…'));
+    const r = ctcLines(text, fr, CTC_VOCAB); return { lines: r.lines, ok: ctcOk(r.lines) };
+  } finally { try { await s.release(); } catch {} }
+}
+// ----- automatic timing: fits known lyrics to the isolated voice (method and rules from Nooch's songlist project) -----
+// frames: { E: Float32Array (T x V log probabilities), T, V }, one frame = 0.02 s. vocab: letter -> column. Column 0 = blank, '|' = word gap.
+const CTC_HOP = 0.02;
+function ctcAlign(E, T, V, vocab, words) {
+  const tok = [], own = [], sepId = vocab['|'];
+  words.forEach((w, wi) => {
+    let c = [...String(w).toUpperCase().replace(/[’‘]/g, "'").normalize('NFKD')].filter(x => x !== '|' && x.length === 1 && vocab[x] != null);
+    if (!c.length) c = ['A'];
+    c.forEach(x => { tok.push(vocab[x]); own.push(wi); }); tok.push(sepId); own.push(-1);
+  });
+  const S = 2 * tok.length + 1, lab = new Int32Array(S), sep = new Uint8Array(S), skip = new Uint8Array(S);
+  tok.forEach((k, i) => { lab[2 * i + 1] = k; if (own[i] === -1) sep[2 * i + 1] = 1; });
+  for (let s = 3; s < S; s += 2) skip[s] = lab[s] !== lab[s - 2] ? 1 : 0;
+  if (T < tok.length) return null;
+  const em = (t, s) => { const v = E[t * V + lab[s]]; return sep[s] ? Math.max(v, E[t * V]) : v; };
+  let D = new Float64Array(S).fill(-1e9), N = new Float64Array(S); D[0] = em(0, 0); D[1] = em(0, 1);
+  const bp = new Uint8Array(T * S);
+  for (let t = 1; t < T; t++) {
+    const o = t * S;
+    for (let s = 0; s < S; s++) {
+      let b = D[s], k = 0; if (s > 0 && D[s - 1] > b) { b = D[s - 1]; k = 1; } if (skip[s] && D[s - 2] > b) { b = D[s - 2]; k = 2; }
+      N[s] = b + em(t, s); bp[o + s] = k;
+    }
+    const x = D; D = N; N = x;
+  }
+  let s = D[S - 1] > D[S - 2] ? S - 1 : S - 2; const path = new Int32Array(T);
+  for (let t = T - 1; t >= 0; t--) { path[t] = s; s -= bp[t * S + s]; }
+  const seg = words.map(() => []), sc = new Float64Array(words.length), cn = new Float64Array(words.length); let last = -1;
+  for (let t = 0; t < T; t++) { const q = path[t], w = q & 1 ? own[q >> 1] : -1; if (w < 0) continue;
+    if (q !== last) seg[w].push([t * CTC_HOP, (t + 1) * CTC_HOP]); else seg[w][seg[w].length - 1][1] = (t + 1) * CTC_HOP;
+    sc[w] += Math.exp(E[t * V + lab[q]]); cn[w]++; last = q; }
+  return words.map((w, i) => {   // letters stranded across a break: keep the largest group, the later one when equal
+    const g = [[seg[i][0]]]; seg[i].slice(1).forEach(x => { const l = g[g.length - 1]; if (x[0] - l[l.length - 1][1] > 2.5) g.push([x]); else l.push(x); });
+    const c = g.reduce((a, b) => (b.length >= a.length ? b : a)); return { s: c[0][0], e: c[c.length - 1][1], p: sc[i] / Math.max(1, cn[i]) };
+  });
+}
+function lyricLinesOf(text) {
+  return String(text || '').split('\n').map(l => l.replace(/\[[^\]]*\]/g, ' ').replace(/[*_#>]/g, ' ').replace(/\s+/g, ' ').trim()).filter(l => /[\p{L}\p{N}]/u.test(l));
+}
+// text: the note's lyrics. Returns lines with start times, and how sure each line is (0 to 1).
+function ctcLines(text, fr, vocab) {
+  const lines = lyricLinesOf(text), words = [], of = [];
+  lines.forEach((l, li) => l.split(/\s+/).filter(w => /[\p{L}\p{N}]/u.test(w)).forEach(w => { words.push(w); of.push(li); }));
+  const A = words.length ? ctcAlign(fr.E, fr.T, fr.V, vocab, words) : null; if (!A) return { ok: false, lines: [], unsure: [] };
+  const out = lines.map((t, li) => {
+    const k = []; of.forEach((x, i) => { if (x === li) k.push(i); });
+    let g = [[k[0]]]; k.slice(1).forEach(j => { if (A[j].s - A[j - 1].e > 2 || (A[j].e - A[j].s > 2.5 && j !== k[k.length - 1])) g.push([j]); else g[g.length - 1].push(j); });
+    const c = g.reduce((a, b) => (b.length >= a.length ? b : a));   // words stranded across a break go next to the rest of the line
+    for (let j = c[0] - 1; j >= k[0]; j--) { A[j].e = A[j + 1].s; A[j].s = A[j + 1].s - 0.22; }
+    for (let j = c[c.length - 1] + 1; j <= k[k.length - 1]; j++) { A[j].s = A[j - 1].e; A[j].e = A[j].s + 0.22; }
+    return { text: t, t: Math.max(0, A[k[0]].s), e: A[k[k.length - 1]].e, sure: k.reduce((a, j) => a + A[j].p, 0) / k.length };
+  });
+  for (let q = 1; q < out.length; q++) if (out[q].t <= out[q - 1].t) out[q].t = out[q - 1].t + 0.05;
+  return { lines: out };
+}
+// voice: 16 kHz mono. session: onnxruntime session of wav2vec2-base-960h. 20 s pieces with 2 s either side.
+async function ctcFrames(voice, run, onPart) {
+  const SR = 16000, C = 20, P = 2, n = voice.length, parts = []; let V = 32, T = 0;
+  for (let s = 0; s < n; s += C * SR) {
+    const a = Math.max(0, s - P * SR), y = new Float32Array((C + 2 * P) * SR); y.set(voice.subarray(a, Math.min(n, s + (C + P) * SR)));
+    let mu = 0; for (const v of y) mu += v; mu /= y.length; let sd = 0; for (const v of y) sd += (v - mu) * (v - mu); sd = Math.sqrt(sd / y.length) + 1e-5;
+    for (let i = 0; i < y.length; i++) y[i] = (y[i] - mu) / sd;
+    const r = await run(y); V = r.V; const k = Math.floor((s - a) / 320), m = Math.min(C * 50, Math.ceil((n - s) / 320), r.T - k), out = new Float32Array(m * V);
+    for (let t = 0; t < m; t++) { let mx = -1e9, z = 0; const o = (k + t) * V; for (let v = 0; v < V; v++) mx = Math.max(mx, r.L[o + v]); for (let v = 0; v < V; v++) z += Math.exp(r.L[o + v] - mx); z = Math.log(z) + mx; for (let v = 0; v < V; v++) out[t * V + v] = r.L[o + v] - z; }
+    parts.push(out); T += m; if (onPart) onPart(Math.min(1, (s + C * SR) / n));
+  }
+  const E = new Float32Array(T * V); let o = 0; for (const p of parts) { E.set(p, o); o += p.length; } return { E, T, V };
+}
+
+// Can these timings be trusted? Tuned on 5 songs with hand timing, their full mixes, and each song with another song's lyrics.
+// Right lyrics on the isolated voice: middle line 0.37 or more. Wrong lyrics or full mix: mostly under 0.3.
+function ctcOk(lines) {
+  if (lines.length < 4) return false; let run = 0, most = 0, low = 0;
+  for (const l of lines) { if (l.sure < 0.1) { low++; most = Math.max(most, ++run); } else run = 0; }
+  const mid = lines.map(l => l.sure).sort((a, b) => a - b)[lines.length >> 1];
+  return mid >= 0.32 && most < 8 && low <= lines.length * 0.2;   // a long run of low lines: it lost its place
+}
 let demucs = null, asr = null, live = null;
 // Pitch of the isolated voice: MIDI note every 20 ms (NaN = no clear note). YIN, 16 kHz, 70-1000 Hz.
 function pitchTrack(x, sr) {
@@ -861,6 +998,70 @@ async function transcribe(m) {
     post('text', { id: m.id, text: out.text || '' });
   } catch (err) { post('text', { id: m.id, text: null, err: String(err && err.message || err) }); }
 }
+
+// ----- word times by letter: fits each known lyric line, with the lines next to it, to the letters heard in the voice -----
+// lines: [{ t, words: [text] }], t in seconds of this recording. fr: from ctcFrames.
+// Returns { words: [[start, end, sure, unsure?] or null], sure }. sure is 0 to 1; null = this line isn't in the recording.
+function fitWords(fr, lines, vocab) {
+  const dur = fr.T * CTC_HOP, on = lines.map(l => l.words.length > 0 && l.t > -1 && l.t < dur - 0.5);
+  const cut = (a, b, u, v) => {   // fit lines a..b between seconds u and v
+    const f0 = Math.max(0, Math.floor(u / CTC_HOP)), f1 = Math.min(fr.T, Math.ceil(v / CTC_HOP)); if (f1 - f0 < 3) return null;
+    const own = []; for (let q = a; q <= b; q++) if (on[q]) lines[q].words.forEach(w => own.push([q, w]));
+    const r = ctcAlign(fr.E.subarray(f0 * fr.V, f1 * fr.V), f1 - f0, fr.V, vocab, own.map(o => o[1])); if (!r) return null;
+    return q => r.filter((_, i) => own[i][0] === q).map(x => [x.s + f0 * CTC_HOP, x.e + f0 * CTC_HOP, x.p]);
+  };
+  const endOf = q => { const n = lines[q + 1]; return n ? Math.min(n.t + 1, lines[q].t + 15) : lines[q].t + 12; };
+  const wide = lines.map((l, q) => {
+    if (!on[q]) return null;
+    const a = q && on[q - 1] && l.t - lines[q - 1].t < 12 ? q - 1 : q, b = on[q + 1] && lines[q + 1].t - l.t < 12 ? q + 1 : q;
+    const f = cut(a, b, lines[a].t - 1.5, endOf(b)); return f && f(q);
+  });
+  // how far the lyric times sit from the voice, over the whole song
+  const off = wide.map((w, q) => w && w[0][0] - lines[q].t).filter(x => x != null).sort((x, y) => x - y), mid = off.length ? off[off.length >> 1] : 0;
+  const res = lines.map((l, q) => {
+    let w = wide[q]; if (!on[q]) return l.words.map(() => null);
+    const nx = lines[q + 1] ? lines[q + 1].t + mid : 1e9;
+    // a repeated line can land on its neighbour: more than 1.5 s from its own place, so fit it alone, near its own time
+    if (!w || Math.abs(w[0][0] - l.t - mid) > 1.5 || w[w.length - 1][0] > nx + 1.5) { const f = cut(q, q, l.t + Math.min(0, mid) - 0.6, Math.min(endOf(q) - 0.7, l.t + 15) + Math.max(0, mid)); w = f && f(q);
+      if (w && w.reduce((a, x) => a + x[2], 0) / w.length < 0.25) w.forEach(x => { x[3] = 1; }); }
+    return w || l.words.map(() => null);
+  });
+  const sure = res.map(w => (w[0] ? w.reduce((a, x) => a + x[2], 0) / w.length : null)).filter(x => x != null).sort((x, y) => x - y);
+  const out = []; res.forEach((w, q) => w.forEach((x, i) => {
+    if (!x) { out.push(null); return; }
+    // the letters show up a little after the word starts; more so when it starts with a vowel (measured on 4 hand-timed songs)
+    const s = Math.max(0, x[0] - (/^[^\p{L}\p{N}]*[aeiou]/iu.test(lines[q].words[i]) ? 0.15 : 0.05)); out.push(x[3] ? [s, Math.max(x[1] + 0.15, s + 0.05), x[2], 1] : [s, Math.max(x[1] + 0.15, s + 0.05), x[2]]);
+  }));
+  for (let i = 1; i < out.length; i++) if (out[i] && out[i - 1] && out[i][0] < out[i - 1][0] + 0.03) out[i][0] = out[i - 1][0] + 0.03;
+  out.forEach((w, i) => { if (!w) return; const n = out[i + 1]; if (n && w[1] > n[0]) w[1] = n[0]; if (w[1] < w[0] + 0.03) w[1] = w[0] + 0.03; });
+  return { words: out, sure: sure.length ? sure[sure.length >> 1] : 0 };
+}
+const FIT_GPU = 'https://huggingface.co/Xenova/wav2vec2-base-960h/resolve/main/onnx/model.onnx';   // the same model, not shrunk: the graphics card needs this one
+async function loadFit(gpu) {
+  if (gpu) try {
+    prog('load', 0, 'Getting the word-timing model (about 380 MB, once)…');
+    const ort = await import(ORT + 'ort.webgpu.bundle.min.mjs'); ort.env.wasm.wasmPaths = ORT;
+    const buf = await cachedFetch(FIT_GPU, (g, t) => prog('load', t ? g / t : 0, 'Getting the word-timing model: ' + Math.round(g / 1e6) + ' MB'));
+    return { ort, s: await ort.InferenceSession.create(buf, { executionProviders: ['webgpu', 'wasm'] }), gpu: true };
+  } catch {}
+  return loadCtc();
+}
+async function fitHeard(model, voice, lines) {
+  const { ort, s } = model;
+  try {
+    let piece = -1;
+    const fr = await ctcFrames(voice, async y => {
+      const a = ++piece * 20 - 2, b = a + 24, T = Math.floor((y.length - 80) / 320);
+      if (!lines.some(l => l.t < b + 3 && l.t > a - 17)) { const L = new Float32Array(T * 32).fill(-20); for (let t = 0; t < T; t++) L[t * 32] = 0; return { L, T, V: 32 }; }   // no lyrics near here: nothing to look for
+      const o = (await s.run({ [s.inputNames[0]]: new ort.Tensor('float32', y, [1, y.length]) }))[s.outputNames[0]], L = await o.getData();
+      if (!Number.isFinite(L[0])) throw new Error('no usable output');
+      return { L, T: o.dims[1], V: o.dims[2] };
+    }, f => prog('asr', 0.5 + f * 0.5, 'Timing each word…'));
+    return Object.assign(fitWords(fr, lines, CTC_VOCAB), { gpu: !!model.gpu });
+  } catch (err) { if (!model.gpu) throw err; }
+  finally { try { await s.release(); } catch {} }
+  return fitHeard(await loadCtc(), voice, lines);   // the graphics card failed: once more on the processor
+}
 self.onmessage = async e => {
   const m = e.data; if (m.type === 'transcribe') { txQ = txQ.then(() => transcribe(m)); return; } if (m.type !== 'analyse') return;
   const T = {}, t0 = performance.now(); const lap = k => { T[k] = Math.round(performance.now() - t0); };
@@ -877,6 +1078,9 @@ self.onmessage = async e => {
         progress_callback: p => { if (p.status === 'progress' && p.total) prog('load', p.loaded / p.total, 'Getting the word model: ' + Math.round(p.loaded / 1e6) + ' MB'); } }); }, 'load');
     }
     lap('asrLoad');
+    let fitM = null;   // the letter model. If it can't load or run, the word model's times are used
+    if (iso && (m.lines || m.lyrics)) { try { fitM = await retry(() => loadFit(gpu), 'load'); } catch {} }
+    const ctc = m.lyrics ? await retry(loadCtc, 'load') : null;
     if (iso) {
       prog('load', 0, 'Getting the voice-isolation model (about 170 MB, once)…');
       if (!demucs) {
@@ -898,11 +1102,15 @@ self.onmessage = async e => {
     } else vocal16 = resample(m.pcm, m.sr, 16000);
     let pitch = null;
     if (iso) { prog('asr', 0, 'Finding the melody…'); pitch = pitchTrack(vocal16, 16000); lap('pitch'); }
+    let timed = null;
+    if (ctc) { timed = await timeLyrics(ctc, vocal16, m.lyrics); lap('lyrics'); if (!timed.ok) { post('nolines', { sure: timed.lines.map(l => +l.sure.toFixed(2)) }); return; } }
     prog('asr', 0.3, 'Finding each word…');
     const out = await asr(vocal16, { return_timestamps: 'word', chunk_length_s: 30, stride_length_s: 5, language: 'english', task: 'transcribe' });
     lap('asr');
     const words = (out.chunks || []).map(c => [String(c.text).trim(), c.timestamp[0], c.timestamp[1] ?? c.timestamp[0] + 0.3]).filter(w => w[0]);
-    post('done', { words, text: out.text, timings: T, gpu, isolated: iso, audioSec: m.pcm.length / m.sr, pitch });
+    let fit = null;
+    if (fitM) { try { fit = await fitHeard(fitM, vocal16, m.lines || timed.lines.map(l => ({ t: l.t, words: l.text.split(/\s+/).filter(w => /[\p{L}\p{N}]/u.test(w)) }))); } catch (err) { fit = { words: [], sure: 0, err: String(err && err.message || err) }; } lap('fit'); }
+    post('done', { fit, words, timed: timed && timed.lines, text: out.text, timings: T, gpu, isolated: iso, audioSec: m.pcm.length / m.sr, pitch });
   } catch (err) { post('error', { msg: String(err && err.message || err), timings: T }); }
 };
 </script>
@@ -1226,8 +1434,26 @@ function onErr(role, e) {
   toast('The ' + which + ' video could not load. Try another link.');
 }
 const active = () => mode === 'k' ? kp : op;
-const playing = () => active() && active().getPlayerState && active().getPlayerState() === 1;
-function onState() { $('playBtn').textContent = playing() ? 'Pause' : 'Play'; }
+const rolling = () => active() && active().getPlayerState && active().getPlayerState() === 1;   // the player runs: the video or an ad before it
+const playing = () => rolling() && !adOn;   // the song itself runs
+function onState() { $('playBtn').textContent = rolling() ? 'Pause' : 'Play'; }
+// ----- ads -----
+// YouTube has no "ad is playing" signal for embeds: the player says it plays, but the video's time stands still.
+// The pop-up helper does report ads. Ads are never skipped or hidden here; practice waits for them.
+let adOn = false, adSeen = { p: null, t: -1, at: 0 };
+const AD_STUCK = 1200;
+setInterval(() => {
+  const p = active(); let on = false;
+  if (p && rolling()) {
+    if (p instanceof PopPlayer) on = !!p.s.ad;
+    else {
+      const t = p.getCurrentTime() || 0, now = performance.now();
+      if (adSeen.p !== p || Math.abs(t - adSeen.t) > 0.02) adSeen = { p, t, at: now };
+      on = now - adSeen.at > AD_STUCK;
+    }
+  } else adSeen = { p: null, t: -1, at: 0 };
+  if (on !== adOn) { adOn = on; $('adBar').style.display = on ? '' : 'none'; }
+}, 150);
 function kTime() { const p = active(); if (!p || !p.getCurrentTime) return 0; return mode === 'k' ? p.getCurrentTime() : p.getCurrentTime() - (song?.offset || 0); }
 function seekK(t) { t = Math.max(0, t); if (mode === 'k') kp.seekTo(t, true); else op.seekTo(t + (song?.offset || 0), true); }
 function afterReady() { if (kReady && oReady && song) cueSong(); }
@@ -1363,7 +1589,7 @@ function layout() {
 function toggleSource(want) {
   if (!song || !song.o || !kReady || !oReady) return false;
   if (want && want === mode) return true;
-  const t = kTime(), was = playing();
+  const t = kTime(), was = rolling();
   active().pauseVideo();
   if (mode === 'k') { op.unMute(); mode = 'o'; } else { op.mute(); mode = 'k'; }
   const p = active();
@@ -1411,8 +1637,40 @@ setInterval(() => {
   }
 }, 100);
 
+// ---------- "Remove ads" guide: one step at a time ----------
+const YT_SIGNIN = 'https://accounts.google.com/ServiceLogin?service=youtube';
+const isStandalone = () => navigator.standalone === true || !!window.matchMedia?.('(display-mode: standalone)')?.matches;
+function adSteps() {
+  const sign = { h: 'Sign in to YouTube', signin: true };
+  return IOS ? [
+    { ...sign, p: ['Use the account that has Premium.', 'The page opens in Safari. Come back here when you are signed in.'] },
+    { h: 'Let YouTube see your sign-in', p: ['Open the Settings app.', 'Tap Apps, then Safari.', 'Turn off “Prevent Cross-Site Tracking”.'] },
+    { h: 'Use a Safari tab', p: ['Open Karaoke Coach in Safari, not from its Home Screen icon.', 'Want an icon? Tap Share, then Add to Home Screen, and turn off “Open as Web App”.'] }
+  ] : [
+    { ...sign, p: ['Use the account that has Premium.', 'Sign in with this same browser. Then come back here.'] },
+    { h: 'Reload this page', p: ['Ads should be gone after the reload.', 'Still there? Your browser may block YouTube’s cookies. Allow third-party cookies for this page.'], reload: true }
+  ];
+}
+function adGuide(i) {
+  if (typeof closeDrawer === 'function') closeDrawer();
+  if (i == null) {
+    if (song) pause();
+    dlg(`<h2 style="margin-top:0">Remove ads</h2><p>YouTube Premium removes the ads here too, once this browser is signed in.</p>
+      <p>No Premium? Ads still play, and practice waits for them.</p>${IOS && isStandalone() ? '<p><strong>You opened the app from its Home Screen icon.</strong> Ads can show there even with Premium. Step 3 fixes that.</p>' : ''}`,
+      [['I have Premium', () => adGuide(0), 'next'], ['Close', dlgClose]]);
+    return;
+  }
+  const S = adSteps(), x = S[i], last = i === S.length - 1, b = [];
+  if (x.signin) b.push(['Sign in to YouTube', () => window.open(YT_SIGNIN, '_blank', 'noopener'), 'next']);
+  if (x.reload) b.push(['Reload now', () => location.reload(), 'next']);
+  b.push(last ? ['Done', dlgClose, x.reload ? '' : 'next'] : ['Done, next step', () => adGuide(i + 1), x.signin ? '' : 'next']);
+  if (i) b.push(['Back', () => adGuide(i - 1)]);
+  dlg(`<p class="hint" style="margin-top:0">Step ${i + 1} of ${S.length}</p><h2 style="margin-top:0">${x.h}</h2><ul class="spaced">${x.p.map(t => '<li>' + t + '</li>').join('')}</ul>`, b);
+}
+document.addEventListener('click', e => { if (e.target.closest('[data-adguide]')) adGuide(); });
+
 // ---------- transport ----------
-function playPause() { if (!song) return; playing() ? active().pauseVideo() : active().playVideo(); }
+function playPause() { if (!song) return; rolling() ? active().pauseVideo() : active().playVideo(); }
 function play() { if (song) active().playVideo(); }
 function pause() { if (song) active().pauseVideo(); }
 $('playBtn').onclick = playPause;
@@ -1429,6 +1687,7 @@ function needOriginal() {
 // ---------- line, verse and page timing ----------
 // Lyric timing comes from LRCLIB in original-recording time. The offset maps it to karaoke time.
 function buildMarks() {
+  ownLines(song);
   marks = { line: [], verse: [], page: [] };
   if (!song) return;
   marks.page = [...(song.pages || [])].sort((a, b) => a - b);
@@ -1503,6 +1762,7 @@ $('timingBadge').onclick = () => {
 };
 $('timingSet').onclick = askQuickListen;
 $('addSetBtn').onclick = () => { if (!song) { toast('Pick a song first.'); return; } addToSet(song.key || Object.keys(data.songs).find(k => data.songs[k] === song)); };
+$('tapLines').onclick = askTapLines;
 $('tapYes').onclick = () => { if (!song) return; song.pageMode = 'tap'; song.pages = []; save(); renderTiming(); heard('Page tapping on. Press P at each page turn.'); };
 $('tapSkip').onclick = () => { if (!song) return; song.pageMode = 'skip'; save(); renderTiming(); heard('Skipped. "Seconds ago" commands still work.'); };
 function tapPage() {
@@ -1585,7 +1845,7 @@ function lrcKeep(rec) {
 }
 async function lookupLyrics() {
   if (!song) return;
-  const rec = song;
+  const rec = song; if (ownSet(rec)) save();
   if (lrcKeep(rec)) { LRC_SEEN[rec.key] = 1; buildMarks(); renderTiming(); return; }
   delete LRC_SEEN[rec.key];
   const old = rec.lrc?.state === 'found' ? rec.lrc : null, lyrics = noteLyrics;
@@ -1602,6 +1862,71 @@ async function lookupLyrics() {
   if (rec === song) { buildMarks(); renderTiming(); }
 }
 setInterval(() => { if (song && !run && song.lrc?.state === 'found' && !song.lrc.dur && LRC_C[song.key]) lrcRefine(song, originalLength(song)); }, 2000);
+
+function lyricLinesOf(text) {
+  return String(text || '').split('\n').map(l => l.replace(/\[[^\]]*\]/g, ' ').replace(/[*_#>]/g, ' ').replace(/\s+/g, ' ').trim()).filter(l => /[\p{L}\p{N}]/u.test(l));
+}
+// ----- timed lyrics from other places: Nooch's own timing files, automatic timing, tapped lines -----
+// rec.lrc.via: 'own' (Nooch’s finished videos, times in karaoke seconds), 'auto' (lyrics fitted to the voice), 'tap' (tapped once).
+let OWN = {};
+async function loadOwn() {   // the PC serves own-timings.json; the iPad gets the same lines through the vault sync
+  try { const r = await fetch('/api/timings'); if (r.ok) OWN = await r.json() || {}; } catch {}
+  let n = 0;
+  Object.entries(OWN).forEach(([key, t]) => {
+    let rec = data.songs[key]; const v = vaultSongs.find(x => 'vault:' + x.path === key);
+    if (!v || ytId(v.video) !== t.k) return;   // the note now points at another video
+    if (!rec) rec = data.songs[key] = { key, path: v.path, title: v.title, artist: v.artist, creator: v.creator, k: t.k, o: ytId(v.audio), offset: 0, spots: [], rate: 1 };
+    if (ownSet(rec)) n++;
+  });
+  if (n) save();
+}
+function ownSet(rec) {
+  const t = OWN[rec.key]; if (!t || t.k !== rec.k || rec.lrc?.via === 'own' || analysisOk(rec) || AN_IDX[rec.k] > 0) return false;
+  rec.lrc = { state: 'found', v: LRC_V, via: 'own', k: t.k, kl: t.lines }; ownLines(rec); rec.mod = Date.now(); return true;
+}
+// Own timings are in karaoke time, so the lines move with the line-up.
+function ownLines(rec) { const L = rec?.lrc; if (L?.via === 'own') { const off = rec.offset || 0; L.lines = L.kl.map(([t, text]) => ({ t: +(t + off).toFixed(2), text })); } }
+const plainLyrics = () => lyricLinesOf(noteLyrics);
+const canTime = () => plainLyrics().length >= 4;   // enough lyrics in the note to time them
+
+function offerTap() {
+  dlg('<h2 style="margin-top:0">This song needs its lines timed</h2><p>' + (IOS ? 'The PC can do it by itself. The result arrives here through the vault.' : 'Automatic timing needs voice isolation, and it is off or not possible here.') + '</p><p>Or tap each line once while the song plays.</p>',
+    [['Tap the lines', askTapLines, 'next'], ['Not now', dlgClose]]);
+}
+// ----- tap each line once -----
+let tapL = null;
+function askTapLines() {
+  if (!needOriginal()) return;
+  if (!canTime()) { toast('The song note has no lyrics to tap along to.'); return; }
+  if (analysisOk()) { toast('This song already has a word check.'); return; }
+  dlg('<h2 style="margin-top:0">Tap the lines</h2><p>The original plays once. Tap the big button, or press Space, the moment each line starts.</p><p class="hint">Every line sung must be in the song note, repeats too.</p>',
+    [['Start', tapStart, 'next'], ['Cancel', dlgClose]]);
+}
+function tapStart() {
+  const lines = plainLyrics(); tapL = { rec: song, lines, t: [], wasOne: loopId };
+  loopId = null; dlgClose(); toggleSource('o'); try { op.setPlaybackRate(1); op.seekTo(0, true); op.playVideo(); } catch {}
+  tapShow();
+}
+function tapShow() {
+  if (!tapL) return; const i = tapL.t.length, L = tapL.lines;
+  dlg(`<p class="hint">Line ${Math.min(i + 1, L.length)} of ${L.length}</p><p style="font-size:calc(40px*var(--fs));font-weight:800;line-height:1.25;min-height:2.5em">${esc(L[i] || '')}</p><p style="font-size:calc(26px*var(--fs))" class="hint">${esc(L[i + 1] || 'Last line')}</p>`,
+    [['Tap', tapLine, 'next'], ['Undo', tapUndo], ['Stop', tapStop]]);
+  const b = $('kcBtns').querySelector('button'); b.style.cssText = 'font-size:calc(44px*var(--fs));padding:28px 80px;width:100%';
+}
+function tapLine() {
+  if (!tapL) return; if (tapL.rec !== song) { tapStop(); return; }
+  const last = tapL.t[tapL.t.length - 1] ?? -1, t = Math.max(0, op.getCurrentTime() - 0.15);   // people tap a little late
+  if (t <= last + 0.15) return;   // a double tap
+  tapL.t.push(+t.toFixed(2));
+  if (tapL.t.length < tapL.lines.length) { tapShow(); return; }
+  const { rec, lines, t: T } = tapL; tapL = null; active().pauseVideo();
+  rec.lrc = { state: 'found', v: LRC_V, via: 'tap', lines: lines.map((text, i) => ({ t: T[i], text })) };
+  delete anFail[rec.k]; rec.mod = Date.now(); save(); buildMarks(); renderTiming(); renderAnalysis();
+  dlg('<h2 style="margin-top:0">Lines saved</h2><p>This song now has timed lyrics. Run the word check when you like.</p>', [['Done', dlgClose, 'next']]);
+}
+function tapUndo() { if (!tapL?.t.length) return; tapL.t.pop(); const t = tapL.t[tapL.t.length - 1] || 0; try { op.seekTo(Math.max(0, t - 3), true); } catch {} tapShow(); }
+function tapStop() { tapL = null; try { active().pauseVideo(); } catch {} dlgClose(); toast('Stopped. Nothing was saved.'); }
+document.addEventListener('keydown', e => { if (!tapL || e.code !== 'Space') return; e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) tapLine(); }, true);
 
 // ---------- trouble spots ----------
 function addSpot(a, b, how) {
@@ -1682,7 +2007,7 @@ function showOffset() {
   const o = song?.offset || 0; $('offsetTxt').textContent = (o > 0 ? '+' : '') + o.toFixed(1) + ' s';
   const s = $('syncState'); s.textContent = song?.synced ? 'Matched' : 'Not matched yet'; s.className = 'pill' + (song?.synced ? ' ok' : '');
 }
-function setSynced() { song.synced = true; showOffset(); buildMarks(); renderTiming(); save(); }
+function setSynced() { song.synced = true; song.offsetVia = 'hand'; showOffset(); buildMarks(); renderTiming(); save(); }
 document.querySelectorAll('[data-nudge]').forEach(b => b.onclick = () => {
   if (!song) return; const t = kTime();
   song.offset = +((song.offset || 0) + +b.dataset.nudge).toFixed(2); setSynced();
@@ -1775,6 +2100,43 @@ const AT = {
     return { frames, hop: hop / sr };
   },
   // Best lag (in frames) of short sequence A inside long sequence B. Returns { lag, score, z }
+  // Fits short karaoke clips, taken from different parts of the song, to a whole recording at once.
+  // Music repeats, so one clip can fit in several places. Together the clips fit in only one.
+  // clips: [{ F: chroma frames, at: karaoke seconds }], B: chroma frames of the whole recording. off = original time minus karaoke time.
+  // Frames that were not listened to are null.
+  lineUp(clips, B, hop, kDur, oDur) {
+    // what the whole recording has in common says nothing about the place: take it out
+    const mu = new Float32Array(12), nB = B.reduce((n, b) => n + (b ? 1 : 0), 0) || 1; B.forEach(b => { if (b) for (let k = 0; k < 12; k++) mu[k] += b[k] / nB; });
+    const cen = X => X.map(f => { const o = new Float32Array(12); if (!f) return o; let q = 0; for (let k = 0; k < 12; k++) { o[k] = f[k] - mu[k]; q += o[k] * o[k]; } q = Math.sqrt(q) || 1; for (let k = 0; k < 12; k++) o[k] /= q; return o; });
+    B = cen(B); clips = clips.map(c => ({ F: cen(c.F), at: c.at }));
+    const S = clips.map(c => { const n = c.F.length, v = new Float32Array(Math.max(0, B.length - n + 1)); for (let L = 0; L < v.length; L++) { let q = 0; for (let i = 0; i < n; i++) { const a = c.F[i], b = B[i + L]; for (let k = 0; k < 12; k++) q += a[k] * b[k]; } v[L] = q / n; } return v; });
+    if (!S.length || S.some(v => !v.length)) return null;
+    const at = clips.map(c => Math.round(c.at / hop)), near = Math.round(0.5 / hop), tot = clips.reduce((a, c) => a + c.F.length, 0);
+    const top = S.map(v => { const o = new Float32Array(v.length); for (let i = 0; i < v.length; i++) { let m = -1; for (let j = Math.max(0, i - near); j <= Math.min(v.length - 1, i + near); j++) if (v[j] > m) m = v[j]; o[i] = m; } return o; });   // a little drift between the clips is fine
+    const extra = kDur && oDur ? kDur - oDur : 0, lo = Math.min(0, -extra) - 6, hi = Math.max(0, -extra) + 6, from = -Math.max(...at), J = [];
+    for (let o = from; o < B.length; o++) {
+      let q = 0, seen = 0; for (let c = 0; c < S.length; c++) { const L = at[c] + o; if (L >= 0 && L < S[c].length) { q += top[c][L] * clips[c].F.length; seen++; } }
+      const sec = o * hop, far = sec < lo ? lo - sec : sec > hi ? sec - hi : 0;   // a shift the two lengths don't explain counts a little less
+      J.push(seen ? q / tot - (kDur && oDur ? Math.min(0.12, far * 0.006) : 0) : -1);
+    }
+    let bi = 0; J.forEach((v, i) => { if (v > J[bi]) bi = i; });
+    const away = Math.round(1.5 / hop); let second = -1; J.forEach((v, i) => { if (Math.abs(i - bi) > away && v > second) second = v; });
+    const parts = clips.map((c, i) => {
+      const mid = at[i] + from + bi, v = S[i]; let b = -1; for (let L = Math.max(0, mid - near); L <= Math.min(v.length - 1, mid + near); L++) if (b < 0 || v[L] > v[b]) b = L;
+      if (b < 0) return null;
+      let x = b; if (b > 0 && b < v.length - 1) { const d = v[b - 1] - 2 * v[b] + v[b + 1]; if (d < 0) x = b + 0.5 * (v[b - 1] - v[b + 1]) / d; }
+      let own = -1; for (const y of v) if (y > own) own = y;
+      return { off: x * hop - c.at, s: v[b], gap: own - v[b] };
+    }).filter(Boolean);
+    const o = parts.map(p => p.off).sort((a, b) => a - b), h = o.length >> 1, r3 = x => +x.toFixed(3);
+    return { off: o.length % 2 ? o[h] : (o[h - 1] + o[h]) / 2, score: r3(parts.reduce((a, p) => a + p.s, 0) / clips.length), margin: r3(J[bi] - second), gap: r3(Math.max(...parts.map(p => p.gap))), spread: r3(o[o.length - 1] - o[0]), n: clips.length };
+  },
+  // yes: sure. more: listen to another part. no: another song or another version.
+  fitSays(r, last) {
+    if (!r || r.score < (last ? 0.18 : 0.12)) return 'no';
+    if (r.score >= 0.2 && r.margin >= 0.05 && r.gap < 0.085) return 'yes';
+    return !last ? 'more' : r.margin >= 0.065 ? 'yes' : 'no';   // under that, the karaoke may leave out or repeat a part
+  },
   bestLag(A, B) {
     const n = A.length, scores = [];
     for (let L = 0; L + n <= B.length; L++) { let s = 0; for (let i = 0; i < n; i++) { const a = A[i], b = B[i + L]; let d = 0; for (let k = 0; k < 12; k++) d += a[k] * b[k]; s += d; } scores.push(s / n); }
@@ -1827,6 +2189,14 @@ const sleepMs = ms => {
 async function captureFrom(m, player, from, secs, onTick, loudness) {
   player.setPlaybackRate?.(1); player.seekTo(Math.max(0, from), true); player.playVideo();
   for (let i = 0; i < 40 && player.getPlayerState() !== 1; i++) await sleepMs(100);
+  // an ad first? wait until the video itself moves, so the ad is never recorded
+  const still = player.getCurrentTime(), w0 = performance.now(); let told = false;
+  while (player.getPlayerState() === 1 && (player instanceof PopPlayer ? player.s.ad : Math.abs(player.getCurrentTime() - still) < 0.2) && performance.now() - w0 < 120000) {
+    if (qlCancel) { player.pauseVideo(); throw new Error('cancelled'); }
+    if (!told && performance.now() - w0 > 2000) { told = true; const b = $('kcBody'); if (b) b.insertAdjacentHTML('beforeend', '<p id="qlAd"><strong>Looks like an ad.</strong> Listening starts after it.</p>'); }
+    await sleepMs(100);
+  }
+  $('qlAd')?.remove();
   await sleepMs(500);
   const pairs = []; let last = -1, heardOk = false, movesOk = false;
   AT.start(m); const wall0 = performance.now(), ctx0 = m.ctx.currentTime;
@@ -1852,6 +2222,14 @@ async function captureFrom(m, player, from, secs, onTick, loudness) {
   return { pcm: rec.pcm, sr: rec.sr, startSec: videoTimeFit(pairs, firstWall), played, rms: Math.sqrt(e / Math.max(1, rec.pcm.length / 4)) };
 }
 
+// Karaoke clips for the whole-song line-up, 12 s each, from different parts of the song.
+const CLIP_AT = [0.3, 0.72, 0.5, 0.88, 0.15], CLIP_S = 12;
+async function nextClip(m, clips, onTick) {
+  const dur = kp.getDuration?.() || 180;
+  const c = await captureFrom(m, kp, Math.max(3, Math.min(dur * CLIP_AT[clips.length], dur - CLIP_S - 5)), CLIP_S, onTick);
+  c.F = AT.chroma(c.pcm, c.sr).frames; c.at = c.startSec; clips.push(c); return c;
+}
+
 // ---------- quick listen: the app lines up the original by itself ----------
 // Hook for strict judging: when set, the original capture runs to the end of the song and is handed over.
 let onOriginalCapture = null, qlCancel = false;
@@ -1870,7 +2248,7 @@ function askQuickListen() {
   if (!needOriginal()) return;
   dlg(`<h2 style="margin-top:0">Quick listen</h2>
     <p>The app plays a short part of the karaoke, then the original, out loud. The microphone hears both and lines them up.</p>
-    <ul class="spaced"><li>Use speakers, not headphones.</li><li>Keep the room quiet. Don’t sing along.</li><li>Takes about 45 seconds. Once per song.</li></ul>`,
+    <ul class="spaced"><li>Use speakers, not headphones.</li><li>Keep the room quiet. Don’t sing along.</li><li>Takes 1 to 2 minutes. Once per song.</li></ul>`,
     [['Start quick listen', () => quickListen(), 'next'], ['Cancel', dlgClose]]);
 }
 let qlBusy = false;
@@ -1886,43 +2264,60 @@ async function quickListen() {
     if (mode !== 'k') toggleSource('k');
     pause();
     const dur = kp.getDuration?.() || 180;
-    const kFrom = Math.max(10, Math.min(dur * 0.3, dur - 40)), KS = 12;
-    const guess = rec.offset || 0, mFrom = Math.max(0, kFrom + guess - 12), OS = 36, oFrom = onOriginalCapture ? 0 : mFrom;   // a word check hears the whole song
+    const OS = 36;
     qlCancel = false;
     const loud = AT.tab ? '<p class="hint">Nothing plays out loud. The app hears this tab directly.</p>' : '<p class="hint">It plays out loud because the app has to hear it.' + (onOriginalCapture && IOS ? ' To keep this quiet, run the word check on the PC instead. It arrives here through the vault.' : '') + '</p>';
     const stepUI = step => dlg(`<h2 style="margin-top:0">Quick listen</h2><p>${step}</p><div class="meter"><div id="qlMeter" style="width:0%"></div></div>${loud}`,
       [['Cancel', () => { qlCancel = true; if (batch) batch.stop = true; }]]);
     const tick = total => t => { const b = $('qlMeter'); if (b) b.style.width = Math.min(100, t / total * 100) + '%'; };
     stepUI('Step 1 of 2: listening to the karaoke…');
-    const kc = await captureFrom(m, kp, kFrom, KS, tick(KS));
+    const toEnd = !!onOriginalCapture, clips = [], nK = toEnd ? 3 : 2;   // a word check hears the whole original; a line-up alone hears it in 2 or 3 places
+    const kc = await nextClip(m, clips, tick(nK * CLIP_S));
+    while (clips.length < nK) { const n = clips.length * CLIP_S; await nextClip(m, clips, t => tick(nK * CLIP_S)(n + t)); }
     if (rec !== song) throw new Error('song changed');
-    const toEnd = !!onOriginalCapture;
     const oDur = op.getDuration?.() || 0;
-    const OS2 = toEnd && oDur ? Math.max(OS, oDur - oFrom) : OS;
+    const [lo, hi] = offRange(), place = c => { const a = Math.max(0, c.at + lo); return [a, Math.max(CLIP_S + 4, Math.min(c.at + hi + CLIP_S + 1, oDur || 1e9) - a)]; };   // where the original can hold this clip
+    const [oAt, oLen] = toEnd ? [0, OS] : place(clips[0]), OS2 = toEnd && oDur ? Math.max(OS, oDur) : oLen;
     if (IOS) {   // the tap itself unmutes and starts the original, or iOS keeps it silent
       const go = await new Promise(res => dlg(`<h2 style="margin-top:0">Quick listen</h2><p>Step 2 of 2: tap Play the original. It plays out loud${toEnd ? ' to the end, for the word check' : ''}.</p>${loud}`,
-        [['Play the original', () => { try { op.seekTo(Math.max(0, oFrom), true); op.unMute(); op.setVolume?.(100); op.playVideo(); } catch {} res(true); }, 'next'], ['Cancel', () => res(false)]]));
+        [['Play the original', () => { try { op.seekTo(Math.max(0, oAt), true); op.unMute(); op.setVolume?.(100); op.playVideo(); } catch {} res(true); }, 'next'], ['Cancel', () => res(false)]]));
       if (!go) throw new Error('cancelled');
     } else { op.unMute(); op.setVolume?.(100); }
     stepUI('Step 2 of 2: listening to the original…' + (toEnd ? ' It plays to the end for the word check.' : ''));
     const minLoud = Math.max(0.002, kc.rms * 0.12);   // against how loud the karaoke was
-    const oc = await captureFrom(m, op, oFrom, OS2, tick(OS2), minLoud);
+    const oc = await captureFrom(m, op, oAt, OS2, tick(OS2), minLoud), segs = [oc];
+    for (let i = 1; !toEnd && i < clips.length; i++) { const [a, l] = place(clips[i]); stepUI('Step 2 of 2: listening to the original in another place…'); segs.push(await captureFrom(m, op, a, l, tick(l), minLoud)); }
     op.mute();
     if (oc.played < Math.min(OS2, 20) * 0.5 || oc.rms < minLoud) throw new Error('silent');   // must really have played, and be heard
     dlgBody('<h2 style="margin-top:0">Quick listen</h2><p>Matching…</p>');
     await sleepMs(30);
-    const K = AT.chroma(kc.pcm, kc.sr), mAt = Math.max(0, Math.round((mFrom - oc.startSec) * oc.sr)), O = AT.chroma(oc.pcm.subarray(mAt, Math.min(oc.pcm.length, mAt + Math.round(OS * oc.sr))), oc.sr);   // match the same part of the song as before
-    const r = AT.bestLag(K.frames, O.frames);
+    const K = { frames: clips[0].F };
+    // everything heard of the original on one time line, from 0:00
+    const heardAll = () => {
+      const B = []; let hop = 0.05;
+      for (const c of segs) { hop = Math.round(0.05 * c.sr) / c.sr; const i0 = Math.max(0, Math.ceil(c.startSec / hop)), skip = Math.max(0, Math.round((i0 * hop - c.startSec) * c.sr)); AT.chroma(c.pcm.subarray(skip), c.sr).frames.forEach((f, j) => { B[i0 + j] = f; }); }
+      for (let i = 0; i < B.length; i++) if (!B[i]) B[i] = null;
+      return { B, hop };
+    };
+    let H = heardAll(); const maxK = toEnd ? CLIP_AT.length : 3, fit = () => AT.lineUp(clips, H.B, H.hop, kp.getDuration?.() || 0, oDur);
+    let r = fit(), says = AT.fitSays(r);
+    while (says === 'more' && clips.length < maxK) {
+      stepUI('Checking one more part of the karaoke…'); const c = await nextClip(m, clips, tick(CLIP_S));
+      if (!toEnd) { const [a, l] = place(c); op.unMute(); stepUI('Checking one more part of the original…'); segs.push(await captureFrom(m, op, a, l, tick(l), minLoud)); op.mute(); H = heardAll(); }
+      if (rec !== song) throw new Error('song changed');
+      r = fit(); says = AT.fitSays(r, clips.length === maxK);
+    }
     const key = AT.key(K.frames);
     if (key && key.r > 0.25 && !rec.analysis?.key) rec.musicKey = key.name;
     window.__ql = { r, kStart: kc.startSec, oStart: oc.startSec, kLen: kc.pcm.length, oLen: oc.pcm.length, key };
-    if (!r || r.score < 0.3 || r.sd < 0.001 || !(r.margin >= 0.01 || r.z >= 3 || r.score >= 0.6)) {
-      dlg(`<h2 style="margin-top:0">Couldn’t match them</h2><p>The two didn’t sound alike enough${toEnd ? ', so no word check was made' : ''}. Turn the speakers up a little and try again, or use Adjust in Fix-ups.</p>`,
+    rec.fit = r;
+    if (says !== 'yes') {
+      dlg(`<h2 style="margin-top:0">Couldn’t match them</h2><p>The app couldn’t find one sure place${toEnd ? ', so no word check was made' : ''}. Turn the speakers up a little and try again, or use Adjust in Fix-ups.</p>`,
         [['Try again', again, 'next'], ['Close', dlgClose]]);
       return;
     }
-    const off = +(oc.startSec + mAt / oc.sr + r.lag * O.hop - kc.startSec).toFixed(2);
-    rec.offset = off; rec.offsetVia = 'listen'; rec.synced = true; save();
+    const off = +r.off.toFixed(2);
+    rec.offset = rec.fitAt = off; rec.offsetVia = 'listen'; rec.synced = true; save(); if (!toEnd) moveAnalysis(rec);
     if (rec === song) { showOffset(); buildMarks(); renderTiming(); }
     // only a capture that matched the karaoke goes on to the word check
     if (toEnd) try { onOriginalCapture({ pcm: oc.pcm, sr: oc.sr, startSec: oc.startSec, song: rec, karaoke: kc }); } catch {}
@@ -2037,6 +2432,22 @@ function alignWords(lines, asr, capStart, offset) {
            wl: lines.map((_, li) => L.filter(w => w.li === li).length), matched, total: n };
 }
 
+// The word times from the letters replace the ones from the word model, which skips long stretches of singing.
+// Under FIT_SURE the lyrics don't match this recording (or it is lined up wrong): keep the word model's times.
+// Measured on 4 hand-timed songs: right lyrics 0.37 or more, wrong lyrics or 8 s off 0.23 or less.
+const FIT_SURE = 0.28;
+function fitLines(lines, startSec) {   // the same words, in the same order, as alignWords uses
+  return lines.map(l => ({ t: l.t - startSec, words: String(l.text).split(/\s+/).filter(w => w && wNorm(w)) }));
+}
+function applyFit(al, fit, startSec, offset) {   // returns how many words got a time from the letters
+  if (!fit || fit.sure < FIT_SURE || fit.words.length !== al.words.length) return 0;
+  const r2 = x => Math.round(x * 100) / 100; let n = 0;
+  al.words.forEach((w, i) => { const f = fit.words[i]; if (!f) return; w[1] = r2(f[0] + startSec - offset); w[2] = r2(f[1] + startSec - offset); w.length = 3; if (f[3]) w[3] = 1; else n++; });
+  // where a line kept the word model's times, keep every word in order
+  for (let i = 1; i < al.words.length; i++) { const w = al.words[i], p = al.words[i - 1]; if (w[1] < p[1]) { w[1] = r2(p[1] + 0.03); w[2] = Math.max(w[2], r2(w[1] + 0.05)); w[3] = 1; } }
+  return n;
+}
+
 // ---------- song analysis (word times + key), on this device ----------
 const ANALYSIS_V = 1;
 // Analyses live in their own store (/api/analysis), not in data.songs, so practice data stays small.
@@ -2050,7 +2461,7 @@ function anPut(a) {
 // A word check that found under 30% of the words by ear is unreliable (the original was silent, or didn't match).
 // It is never used for judging and never replaces a good one, whatever its date.
 const AN_MIN_FOUND = 0.3;
-const anFound = a => { const t = a?.made?.total || a?.words?.length || 0; return t && a.made?.matched != null ? a.made.matched / t : 1; };
+const anFound = a => { const t = a?.made?.total || a?.words?.length || 0; return t && a.made?.matched != null ? Math.max(a.made.matched, a.made.placed || 0) / t : 1; };
 const anBad = a => !!a && anFound(a) < AN_MIN_FOUND;
 // 0: unreliable, or flagged to redo. 1: made without voice isolation. 2: made with it. A higher rank always wins; then the newer.
 const anRank = a => !a || !a.words?.length || a.redo || anBad(a) ? 0 : a.made?.iso === false ? 1 : 2;
@@ -2154,7 +2565,8 @@ function getWorker() {
 }
 function askAnalyse() {
   if (!needOriginal()) return;
-  if (song.lrc?.state !== 'found') { toast('No timed lyrics found for this song, so the word check can’t run.'); return; }
+  if (song.lrc?.state !== 'found' && canTime() && !isoPlan(anForce).iso) { offerTap(); return; }
+  if (song.lrc?.state !== 'found' && !canTime()) { toast('No timed lyrics found, and the song note has no lyrics to time.'); return; }
   if (anJob) { toast('A word check is already running.'); return; }
   if (IOS && anForce !== 'on' && anRank(song.analysis) === 2) {
     dlg('<h2 style="margin-top:0">This song is ready</h2><p>It already has a word check made on the PC with voice isolation. That is more exact than one made here, so there is nothing to run.</p><p class="hint">If a word’s timing is wrong, say so on a run’s result card. Then you can run it again.</p>', [['Close', dlgClose, 'next']]); return;
@@ -2196,20 +2608,24 @@ function isoPlan(force) {
 function startAnalysis(rec, pcm, sr, startSec, via, force) {
   if (anJob) return;
   lrcRefine(rec, via === 'file' ? pcm.length / sr : originalLength(rec));   // the lines must fit the recording being checked
+  ownLines(rec);
   const lines = rec.lrc?.state === 'found' ? rec.lrc.lines : null;
-  if (!lines) { toast('No timed lyrics found, so the word check can’t run.'); return; }
+  const lyrics = !lines && rec === song && canTime() ? plainLyrics().join('\n') : '';
+  if (!lines && !lyrics) { toast('No timed lyrics found, and the song note has no lyrics to time.'); return; }
   const plan = isoPlan(force || anForce); anForce = null;
-  anJob = { rec, t0: performance.now(), via, startSec, pcm, sr, plan, isoWhy: plan.why || '' };
+  if (lyrics && !plan.iso) { anFail[rec.k] = 'timing the lyrics needs voice isolation, which is off or not possible here'; renderAnBadge(); if (!batch) offerTap(); return; }
+  anJob = { rec, lyrics, t0: performance.now(), via, startSec, pcm, sr, plan, isoWhy: plan.why || '' };
   delete anFail[rec.k]; anJobSave(true); renderAnBadge(); anLoad(rec.k);   // so the result can be compared with the one there is
   runAnalysis();
 }
 function runAnalysis() {
-  const job = anJob, w = getWorker(), lines = job.rec.lrc.lines, audioSec = job.pcm.length / job.sr;
+  const job = anJob, w = getWorker(); let lines = job.rec.lrc?.lines; const audioSec = job.pcm.length / job.sr;
   let sep0 = null;
   // the crash flag is set only while isolation itself runs (not while models download), and cleared when it ends
   anState(job.isoWhy ? 'Word check without voice isolation: ' + job.isoWhy + '.' : 'Word check starting…', 0);
   // Auto gives up on isolation and goes on without it, on the same song.
   const isoOff = why => {
+    if (job.lyrics) { try { localStorage.removeItem(ISO_CRASH); } catch {} try { anWorker.terminate(); } catch {} anWorker = null; anJob = null; anJobSave(); anFail[job.rec.k] = 'timing the lyrics needs voice isolation: ' + why; anState('Word check stopped: ' + anFail[job.rec.k] + '.'); renderAnBadge(); return; }
     job.plan = { iso: false, why }; job.isoWhy = why;
     try { localStorage.removeItem(ISO_CRASH); } catch {}
     try { anWorker.terminate(); } catch {}
@@ -2231,17 +2647,27 @@ function runAnalysis() {
       return;
     }
     if (job.isoFlag) { job.isoFlag = 0; try { localStorage.removeItem(ISO_CRASH); } catch {} }
+    if (m.type === 'nolines') {
+      anJob = null; anJobSave(); anFail[job.rec.k] = 'the lyrics could not be fitted to the singing. Tap the lines instead (Fix-ups)';
+      anState('Word check stopped: ' + anFail[job.rec.k] + '.'); renderAnBadge(); if (job.rec === song) renderTiming(); return;
+    }
     if (m.type === 'error') {
       if (job.plan.iso && job.plan.auto) { isoOff('voice isolation failed (' + String(m.msg).slice(0, 60) + ')'); return; }
       anJob = null; anJobSave(); anFail[job.rec.k] = String(m.msg).slice(0, 120); anState('Word check stopped: ' + m.msg + '. Lyric line timing is still used.'); renderAnBadge(); if (typeof renderStrip === 'function') renderStrip(); return;
     }
     anJob = null; anJobSave(); delete anFail[job.rec.k]; anDoneAt = Date.now();
+    if (job.lyrics && m.timed) {   // kept even if too few words are heard below: the lines are good for line timing
+      lines = m.timed.map(l => ({ t: +(l.t + job.startSec).toFixed(2), text: l.text }));
+      job.rec.lrc = { state: 'found', v: LRC_V, via: 'auto', lines }; job.rec.mod = Date.now(); save(); if (job.rec === song) { buildMarks(); renderTiming(); }
+    }
     const al = alignWords(lines, m.words, job.startSec, job.rec.offset || 0);
-    if (al.total && al.matched / al.total < AN_MIN_FOUND) {   // too few words heard: don't save it, keep any older check
-      anFail[job.rec.k] = 'only ' + al.matched + ' of ' + al.total + ' words were heard. The original may not have played out loud. Nothing was saved'; anDoneAt = 0;
+    const iso = m.isolated !== false, placed = iso ? applyFit(al, m.fit, job.startSec, job.rec.offset || 0) : 0;
+    const noFit = placed === 0 && m.fit && !m.fit.err && m.fit.sure < 0.28 && al.total && al.matched / al.total < 0.6;   // the letters and the words both say these lyrics are not sung here
+    if (noFit || (!placed && al.total && al.matched / al.total < AN_MIN_FOUND)) {   // too few words heard: don't save it, keep any older check
+      anFail[job.rec.k] = noFit ? 'the lyrics do not seem to fit this recording. Nothing was saved' : 'only ' + al.matched + ' of ' + al.total + ' words were heard. The original may not have played out loud. Nothing was saved'; anDoneAt = 0;
       anState('Word check failed: ' + anFail[job.rec.k] + '.'); renderAnBadge(); if (typeof renderStrip === 'function') renderStrip(); return;
     }
-    const secs = Math.round((performance.now() - job.t0) / 1000), iso = m.isolated !== false;
+    const secs = Math.round((performance.now() - job.t0) / 1000);
     const melody = iso && m.pitch ? wordNotes(al.words, m.pitch, job.startSec, job.rec.offset || 0) : 0;
     anAttach(job.rec);
     if (!iso && anRank(job.rec.analysis) === 2) {   // never swap a check made with voice isolation for one without
@@ -2249,12 +2675,12 @@ function runAnalysis() {
       toast('Kept the earlier word check for ' + job.rec.title + '. It was made with voice isolation, so it is more exact.'); return;
     }
     job.rec.analysis = { v: ANALYSIS_V, k: job.rec.k, o: job.rec.o, offset: job.rec.offset || 0, key: job.rec.musicKey || '', words: al.words, wl: al.wl, melody: !!melody,
-      made: { at: Date.now(), app: location.hostname === 'localhost' ? 'pc' : 'ipad', via: job.via, iso, isoWhy: iso ? undefined : (job.isoWhy || 'Voice isolation was set to Off'), secs, audio: Math.round(m.audioSec), gpu: !!m.gpu, matched: al.matched, total: al.total } };
+      made: { at: Date.now(), app: location.hostname === 'localhost' ? 'pc' : 'ipad', via: job.via, iso, isoWhy: iso ? undefined : (job.isoWhy || 'Voice isolation was set to Off'), secs, audio: Math.round(m.audioSec), gpu: !!m.gpu, matched: al.matched, total: al.total, placed: placed || undefined, sure: m.fit ? Math.round(m.fit.sure * 100) / 100 : undefined } };
     try { localStorage.setItem('kc-anspeed', JSON.stringify({ secs, audio: Math.round(m.audioSec), gpu: !!m.gpu, iso, t: m.timings })); } catch {}
     if (job.rec === song) { renderAnalysis(); if (typeof renderStrip === 'function') renderStrip(); }
-    toast('Word check done for ' + job.rec.title + ': ' + al.matched + ' of ' + al.total + ' words found by ear' + (iso ? '' : ', without voice isolation') + '. Took ' + Math.max(1, Math.round(secs / 60)) + ' min.');
+    toast('Word check done for ' + job.rec.title + ': ' + Math.max(placed, al.matched) + ' of ' + al.total + ' words found by ear' + (iso ? '' : ', without voice isolation') + '. Took ' + Math.max(1, Math.round(secs / 60)) + ' min.');
   };
-  w.postMessage({ type: 'analyse', pcm: job.pcm, sr: job.sr, isolate: job.plan.iso });
+  w.postMessage({ type: 'analyse', pcm: job.pcm, sr: job.sr, lines: job.plan.iso && lines ? fitLines(lines, job.startSec) : null, isolate: job.plan.iso, lyrics: job.lyrics });
 }
 
 // ---------- strict judging: every word, right word and right start ----------
@@ -2324,7 +2750,7 @@ function sjJudgeLine(L) {
     // a line's first word: the word check sometimes stretches it back over the silence before the line.
     // When it starts over 0.3 s before the lyric line time, use the line time.
     let ws = ws0;
-    if (i === L.from && lineT != null && ws0 < lineT - 0.3 && lineT < we - 0.1) ws = lineT;
+    if (i === L.from && lineT != null && (soft || !song.analysis.made?.placed) && ws0 < lineT - 0.3 && lineT < we - 0.1) ws = lineT;
     const len = (we - ws) / r;
     if (voicedFrac(ws, we, thr) == null) continue;
     // window start: just after the previous word's own start as heard, else its lyric start
@@ -2515,7 +2941,13 @@ function initStrictUi() { document.querySelectorAll('[data-ov]').forEach(c => c.
 function renderStrip() {
   const box = $('strip'); if (!box) return;
   if (!song || !stripOn() || document.body.classList.contains('home')) { box.style.display = 'none'; return; }
-  const t = kReady ? smoothK() : 0;
+  const t = kReady ? smoothK() : 0, sn = $('stripNote');
+  if (lineupOdd()) {
+    box.style.display = ''; $('stripWords').innerHTML = '';
+    if (!$('stripLine')) { sn.innerHTML = 'The lyrics of this song are lined up wrong, so they are hidden. <button class="next" id="stripLine" style="margin:10px 0 4px 12px">Line them up again</button>'; delete sn.dataset.fail; }
+    $('stripPitch').style.display = 'none'; return;
+  }
+  if ($('stripLine')) sn.innerHTML = '';
   if (analysisOk()) {
     const Ls = sjLines(); let cur = Ls.findIndex(L => t < L.e + 0.3); if (cur < 0) cur = Ls.length - 1;
     // show the line just sung until the next one is close
@@ -2581,14 +3013,15 @@ async function loadMatches() {
   catch { return {}; }
 }
 function batchQueue(matches) {
-  const q = vaultSongs.filter(v => ytId(v.video) && ytId(v.audio)).filter(v => { const r = data.songs['vault:' + v.path]; const k = r?.kChosen || ytId(v.video); return !(AN_IDX[k] > 0); });
+  const q = vaultSongs.filter(v => ytId(v.video) && ytId(v.audio)).filter(v => { const r = data.songs['vault:' + v.path]; const k = r?.kChosen || ytId(v.video); return !(AN_IDX[k] > (data.fitFrom || 0)); });
   return q.sort((a, b) => (matches[b.path] ? 1 : 0) - (matches[a.path] ? 1 : 0));
 }
 async function askBatch() {
+  if (!data.fitFrom) { data.fitFrom = Date.now(); save(); }   // checks from before the whole-song line-up are done again
   const matches = await loadMatches(), q = batchQueue(matches), withFile = q.filter(v => matches[v.path]).length;
   dlg(`<h2 style="margin-top:0">Word check for all songs</h2>
     ${data.batch && data.batch.state !== 'done' && data.batch.state !== 'running' ? `<p><strong>Resuming.</strong> ${data.batch.done || 0} songs were already checked; they are skipped.</p>` : ''}
-    <p>${q.length} vault songs still need a word check. ${withFile} of them match your own music files, so they are fast: only 15 seconds of karaoke plays${AT.canTab() ? '' : ' aloud'}. The rest play the whole original${AT.canTab() ? '' : ' aloud'} once.</p>
+    <p>${q.length} vault songs still need a word check. ${withFile} of them match your own music files, so they are fast: only about 40 seconds of karaoke plays${AT.canTab() ? '' : ' aloud'}. The rest play the whole original${AT.canTab() ? '' : ' aloud'} once.</p>
     <ul class="spaced">${AT.canTab() ? '<li>Nothing plays out loud. Keep your headphones on.</li><li>Next, Chrome asks to share this tab. Leave “tab audio” on and press Share.</li><li>Leave this tab open. You can use other windows and tabs.</li>' : '<li>Speakers on, room quiet. Leave this tab open.</li>'}<li>About 6 to 8 hours per 100 songs without files; much faster with files.</li><li>Songs that still fail are listed at the end.</li></ul>`,
     q.length ? [['Start the batch', () => AT.canTab() ? batchSilent(q, matches) : runBatch(q, matches), 'next'], ['Cancel', dlgClose]] : [['Close', dlgClose]]);
 }
@@ -2637,7 +3070,7 @@ async function batchSilent(q, matches) {
   try { await runBatch(q, matches); } finally { AT.closeTab(); if (song) cueSong(); }
 }
 async function runBatch(q, matches) {
-  batch = { q, i: 0, ok: 0, fails: [], t0: Date.now(), stop: false, done0: Object.values(AN_IDX).filter(x => x > 0).length };
+  batch = { q, i: 0, ok: 0, fails: [], t0: Date.now(), stop: false, done0: Object.values(AN_IDX).filter(x => x > (data.fitFrom || 0)).length };
   data.batch = { state: 'running', started: Date.now(), total: q.length };
   batchSave();
   dlg('', [['Stop after this song', () => { batch.stop = true; batch.step = 'Stopping after this song…'; batchShow(); }]]);
@@ -2670,30 +3103,40 @@ async function batchOne(v, files) {
   await waitFor(seen, 40000);
   for (let i = 0; i < 2 && !rec.lrc && song === rec; i++) { batch.step = 'The lyrics site did not answer. Trying again…'; batchShow(); await sleepMs(15000); lookupLyrics(); await waitFor(seen, 40000); }
   if (!rec.lrc || rec.lrc.state === 'looking') return 'the lyrics site could not be reached';
-  if (rec.lrc.state !== 'found') return 'no timed lyrics on LRCLIB';
+  if (rec.lrc.state !== 'found' && !canTime()) return 'no timed lyrics, and no lyrics in the note';
   await sleepMs(1500);
   if (files.length) {
-    batch.step = 'Listening to 15 s of the karaoke…'; batchShow();
-    let m; try { m = await AT.openSound(); } catch { return AT.tab ? 'the tab sound was not available' : 'microphone not available'; }
-    let kc; try { const dur = kp.getDuration?.() || 180; kc = await captureFrom(m, kp, Math.max(10, Math.min(dur * 0.3, dur - 40)), 15); } finally { AT.close(m); }
-    const K = AT.chroma(kc.pcm, kc.sr), oDur = op?.getDuration?.() || 0;
+    const clips = [], hear = async n => {
+      let m; try { m = await AT.openSound(); } catch { return AT.tab ? 'the tab sound was not available' : 'microphone not available'; }
+      try { while (clips.length < n) { batch.step = `Listening to the karaoke, part ${clips.length + 1}…`; batchShow(); await nextClip(m, clips); } } finally { AT.close(m); }
+      return '';
+    };
+    const bad = await hear(3); if (bad) return bad;
+    const oDur = op?.getDuration?.() || 0, kDur = kp.getDuration?.() || 0;
+    let other = false;   // the right recording, but no sure place
     for (const f of files) {
       batch.step = 'Matching your file: ' + f.split('\\').pop(); batchShow();
       let pcm, sr;
       try { const ab = await (await fetch('/api/music?f=' + encodeURIComponent(f))).arrayBuffer(); const ctx = new OfflineAudioContext(1, 1, 44100), buf = await ctx.decodeAudioData(ab);
         sr = buf.sampleRate; pcm = new Float32Array(buf.length); for (let c = 0; c < buf.numberOfChannels; c++) { const d = buf.getChannelData(c); for (let i = 0; i < d.length; i++) pcm[i] += d[i] / buf.numberOfChannels; } } catch { continue; }
-      const F = AT.chroma(pcm, sr), r = AT.bestLag(K.frames, F.frames), fDur = pcm.length / sr;
-      batch.last = { f, r, fDur, oDur };
-      if (!r || r.score < 0.3 || r.sd < 0.001 || !(r.margin >= 0.01 || r.z >= 3 || r.score >= 0.6)) continue;
-      if (oDur && Math.abs(fDur - oDur) > 3) continue;
-      const fileOff = +(r.lag * F.hop - kc.startSec).toFixed(2);
-      rec.offset = fileOff; rec.offsetVia = 'file'; rec.synced = true; rec.musicFile = f;
-      const key = AT.key(K.frames); if (key && key.r > 0.25) rec.musicKey = key.name;
+      const fDur = pcm.length / sr;
+      if (oDur && Math.abs(fDur - oDur) > 3) continue;   // another version
+      const F = AT.chroma(pcm, sr); let r = AT.lineUp(clips, F.frames, F.hop, kDur, fDur), says = AT.fitSays(r, clips.length === CLIP_AT.length);
+      while (says === 'more') {
+        const bad = await hear(clips.length + 1); if (bad) return bad;
+        r = AT.lineUp(clips, F.frames, F.hop, kDur, fDur); says = AT.fitSays(r, clips.length === CLIP_AT.length);
+      }
+      batch.last = { f, r, fDur, oDur }; rec.fit = r;
+      if (says !== 'yes') { if (r && r.score >= 0.2) other = true; continue; }
+      const fileOff = +r.off.toFixed(2);
+      rec.offset = rec.fitAt = fileOff; rec.offsetVia = 'file'; rec.synced = true; rec.musicFile = f;
+      const key = AT.key(clips[0].F); if (key && key.r > 0.25) rec.musicKey = key.name;
       save(); if (rec === song) { showOffset(); buildMarks(); renderTiming(); }
       batch.step = 'Finding each word (from your file)…'; batchShow();
       startAnalysis(rec, pcm, sr, 0, 'file'); await waitAnalysis();
-      return fresh() ? '' : 'word check failed on the file';
+      return fresh() ? '' : anFail[rec.k] || 'word check failed on the file';
     }
+    if (other) return 'the karaoke and your file could not be lined up for sure';   // hearing the original would not help
   }
   // no file fits: listen once
   if (AT.tab && await embedOk(rec.o) === 'no') return 'no music file fits, and the original' + NO_TAB;
@@ -2702,16 +3145,16 @@ async function batchOne(v, files) {
   onOriginalCapture = c => { started = true; startAnalysis(c.song, c.pcm, c.sr, c.startSec, 'listen'); };
   try { await quickListen(); } finally { onOriginalCapture = null; }
   dlg('', [['Stop after this song', () => { batch.stop = true; }]]); batchShow();
-  if (!started || !rec.synced) return 'could not line up the original by ear';
+  if (!started) return 'the karaoke and the original could not be lined up for sure';
   batch.step = 'Finding each word…'; batchShow();
   await waitAnalysis();
-  return fresh() ? '' : 'word check failed';
+  return fresh() ? '' : anFail[rec.k] || 'word check failed';
 }
 
 $('batchBtn').onclick = askBatch;
 $('qlBtn').onclick = askQuickListen;
 $('anBtn').onclick = () => { anForce = null; askAnalyse(); };
-$('strip').addEventListener('click', e => { if (e.target.id === 'stripRetry') anRetry(); });
+$('strip').addEventListener('click', e => { if (e.target.id === 'stripRetry') anRetry(); if (e.target.id === 'stripLine') askQuickListen(); });
 $('anRedo').onclick = () => { anForce = 'on'; askAnalyse(); };
 $('anFile').onchange = e => { analyseFile(e.target.files[0]); e.target.value = ''; };
 $('anIso').onchange = e => { cfg().isolate = e.target.value; save(); };
@@ -3004,6 +3447,7 @@ async function loadNote() {
     const lines = (parts[1] || '').split('\n').filter(l => l.startsWith('- ')).map(l => l.slice(2)).reverse();
     $('notesList').innerHTML = lines.map(l => {
       const m = l.match(/!\[\[([^\]]+\.(webm|ogg|m4a|mp4))\]\]/);
+      /* songlist:start */ if (!m && songlistRow(l)) return songlistRow(l); /* songlist:end */
       if (!m) return `<li>${esc(l)}</li>`;
       return `<li>${esc(l.replace(m[0], 'Voice note'))}<audio controls preload="none" src="/api/audio?f=${encodeURIComponent(m[1])}"></audio></li>`;
     }).join('');
@@ -3031,16 +3475,35 @@ function notePrefix() {
   const s = spotNow();
   return today() + ' · ' + fmt(kTime()) + (s ? ' · ' + s.name : '') + ' · ';
 }
-$('noteSave').onclick = async () => {
-  const t = $('noteText').value.trim().replace(/\s*\n\s*/g, ' ');
+async function saveNote(tag) {
+  let t = $('noteText').value.trim().replace(/\s*\n\s*/g, ' ');
   if (!song?.path) { toast(song ? 'This song is not in your vault yet. Add it in Claude with "add:" first.' : 'Pick a song first.'); return; }
   if (!t) { toast('Type a note first.'); $('noteText').focus(); return; }
+  t = tag + t;
   try {
     const r = await fetch('/api/note/append', { method: 'POST', body: JSON.stringify({ path: song.path, line: notePrefix() + t }) });
     if (!r.ok) throw new Error(await r.text());
     $('noteText').value = ''; toast('Sent to Obsidian.'); loadNote();
+    /* songlist:start */ if (tag) toast('Saved for the songlist.'); /* songlist:end */
   } catch (e) { toast('Note not saved. ' + (e.message || '')); }
-};
+}
+$('noteSave').onclick = () => saveNote('');
+/* songlist:start */
+// A songlist candidate is a normal note line with "#songlist", the video's maker and a link to that moment.
+// The "activate:" and "songnotes:" skills read these lines and change the tag to #songlist-used or #songlist-skip.
+function songlistTag() {
+  const v = vaultSongs.find(x => x.path === song.path), own = !v || !ytId(v.video) || ytId(v.video) === song.k;
+  const maker = (own && song.creator) || 'another video';
+  return '#songlist · ' + maker + (song.k ? ' · [video](https://youtu.be/' + song.k + '?t=' + Math.floor(kTime()) + ')' : '') + ' · ';
+}
+$('noteSonglist').onclick = () => saveNote(song ? songlistTag() : '');
+function songlistRow(l) {
+  const m = l.match(/#songlist(-used|-skip)?(?= · )/);
+  if (!m) return '';
+  const label = { '-used': 'On the songlist', '-skip': 'Not used' }[m[1]] || 'For the songlist';
+  return `<li><span class="pill${m[1] === '-used' ? ' ok' : ''}">${label}</span> ${esc(l.replace(m[0] + ' · ', '').replace(/\[video\]\([^)]*\) · /, ''))}</li>`;
+}
+/* songlist:end */
 
 let rec = null, chunks = [], recBlob = null, recTimer = null, recPrefix = '';
 async function toggleRecord() {
@@ -3428,6 +3891,30 @@ function timedLines() {
   const off = song.offset || 0, L = song.lrc.lines;
   return L.map((l, i) => { const s = l.t - off, nx = L[i + 1] ? L[i + 1].t - off : s + 6; return { i, s, e: Math.min(nx, s + 7), text: l.text }; });
 }
+// How far apart the two videos can be, from their lengths (original time minus karaoke time).
+function offRange() {
+  const k = kp?.getDuration?.() || 0, o = op?.getDuration?.() || 0;
+  return k && o ? [Math.min(0, o - k) - 6, Math.max(0, o - k) + 6] : [-12, 12];
+}
+// Lined up over the whole song, or timed for this karaoke itself. Otherwise the line-up is a good guess at best.
+// A word check keeps the line-up it was made with.
+const lineupAt = () => (analysisOk() ? song.analysis.offset : null) ?? (song.offset || 0);
+const lineupSure = () => !!song && (song.lrc?.via === 'own' || (song.fitAt != null && Math.abs(song.fitAt - lineupAt()) < 1));
+// The saved line-up can't be right: the first line would come before the video starts, or the lengths don't allow it.
+function lineupOdd() {
+  if (!song?.synced || song.lrc?.state !== 'found' || !song.lrc.lines?.length || lineupSure() || song.offsetVia === 'hand') return false;
+  const off = lineupAt(); if (song.lrc.lines[0].t - off < -1) return true;
+  if (!(kp?.getDuration?.() && op?.getDuration?.())) return false;
+  const [lo, hi] = offRange(); return off < lo - 1 || off > hi + 1;
+}
+// A new line-up moves the word times of an older word check with it.
+function moveAnalysis(rec) {
+  const a = rec.analysis; if (!a || a.k !== rec.k || a.offset == null || Math.abs(a.offset - rec.offset) < 0.3) return;
+  const d = a.offset - rec.offset, r2 = x => Math.round(x * 100) / 100;
+  anPut({ ...a, offset: rec.offset, words: a.words.map(w => { const o = w.slice(); o[1] = r2(w[1] + d); o[2] = r2(w[2] + d); return o; }), made: { ...a.made, at: (a.made.at || 0) + 1 } }); anAttach(rec);
+}
+// May the lyrics end a run at t? Only when the line-up is sure, or the video is nearly over anyway. A run must never stop mid-song.
+const lyricsMayEnd = t => { const dur = kp?.getDuration?.() || 0; return !lineupOdd() && (lineupSure() || (dur > 0 && dur - t <= 15)); };
 // When the singing is over, in karaoke time: the last word of the word check, else the last timed line.
 function lyricEnd() {
   if (analysisOk()) { const A = song.analysis.words; return A.length ? A[A.length - 1][2] : null; }
@@ -3481,7 +3968,7 @@ setInterval(() => {
     const dur = kp?.getDuration?.() || 0, st = kp?.getPlayerState?.();
     // a jump in the playback time (buffering, a seek) never ends the run: it must play steadily past the end
     const steady = G.lastT != null && t >= G.lastT && t - G.lastT < 1.6; G.lastT = t;
-    const le = G.noLyricEnd ? null : lyricEnd();   // end about 1 s after the last word; don't sit through the outro
+    const le = G.noLyricEnd || !lyricsMayEnd(t) ? null : lyricEnd();   // end about 1 s after the last word; don't sit through the outro
     if (!(le != null && t >= le + 0.5 && steady && playing())) G.pastAt = null; else if (G.pastAt == null) G.pastAt = performance.now();
     const lyricDone = G.pastAt != null && performance.now() - G.pastAt >= 500 && lyricsDone(t - le);
     if (lyricDone || (dur && t >= dur - 0.6) || (st === 0 && (!dur || t >= dur - 5))) endRun(true);
@@ -3519,7 +4006,7 @@ async function micCheck() {
   const bleed = pct(m, 0.9);
   mic.thr = Math.max(mic.floor * 3, bleed * 1.8, 0.012); mic.cal = true;
   G.bleed = bleed > Math.max(mic.floor * 2.5, 0.01);
-  G.checking = 'done'; renderGuide();
+  G.checking = 'done'; renderGuide(); $('gRun')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 
 // Undo a wrong stop: take back the run saved at the stop and carry on singing the same run to the real end.
@@ -3541,7 +4028,7 @@ function startRun(final) {
   const L = timedLines();
   seekK(L.length ? Math.max(0, L[0].s - 5) : 0); play();
   renderGuide();
-  heard((final ? 'Final run. ' : 'Run 1. ') + 'Sing along. Press G or say "rough" when a part goes wrong.');
+  heard((final ? 'Final run. ' : 'Run 1. ') + 'Sing along. ' + (IOS ? 'Tap Rough part' : voiceOn ? 'Press G or say "rough"' : 'Press G') + ' when a part goes wrong.');
 }
 function roughMark(t) {
   if (!G || G.step !== 'run' && G.step !== 'drill') return false;
@@ -3728,14 +4215,14 @@ function renderGuide() {
       <label class="gCheck"><input type="checkbox" id="gMic" ${G.useMic ? 'checked' : ''} ${hasLines ? '' : 'disabled'}> Mic checks my timing (headphones on)</label>
       ${hasLines ? '' : '<p class="hint">Mic check needs lyric timing. <a href="#syncSection" id="gSync">Match the original’s timing</a> to use it.</p>'}
       ${G.useMic && hasLines ? (G.checking === 'quiet' ? '<p class="gSay">Stay quiet…</p>' : G.checking === 'music' ? '<p class="gSay">Music playing. Stay quiet…</p>' :
-        G.checking === 'done' ? (G.bleed ? '<p class="gWarn">The mic hears the music. Use headphones, or the check may miss things.</p>' : '<p class="gOk">Mic check OK.</p>') :
-        '<div class="row"><button id="gCheck">Check mic (5 s)</button></div>') : ''}
-      <div class="row"><button class="big" id="gRun" ${G.useMic && hasLines && G.checking !== 'done' ? 'disabled' : ''}>Start run 1</button>${G.useMic && hasLines && G.checking !== 'done' ? '<span class="hint">Check the mic first, or untick the mic box.</span>' : ''}</div>`;
+        G.checking === 'done' ? (G.bleed ? '<p class="gWarn">The mic hears the music. Use headphones, or the check may miss things.</p>' : '<p class="gOk">Mic check OK. You’re ready to start.</p>') :
+        '<div class="row"><button id="gCheck" class="next">Check mic (5 s)</button></div>') : ''}
+      <div class="row"><button class="big ${G.useMic && hasLines && G.checking !== 'done' ? '' : 'next'} ${G.checking === 'done' ? 'ready' : ''}" id="gRun" ${G.useMic && hasLines && G.checking !== 'done' ? 'disabled' : ''}>Start run 1</button>${G.useMic && hasLines && G.checking !== 'done' ? '<span class="hint">Check the mic first, or untick the mic box.</span>' : ''}</div>`;
   } else if (G.step === 'run') {
     h = G.final ? 'Final run' : 'Run 1: sing along';
-    b = `<p class="gSay">Press <kbd>G</kbd> or say "rough" when a part goes wrong.</p>
+    b = `<p class="gSay">${IOS ? 'Tap Rough part when a part goes wrong.' : voiceOn ? 'Press <kbd>G</kbd> or say "rough" when a part goes wrong.' : 'Press <kbd>G</kbd> when a part goes wrong.'}</p>
       <p>Rough parts so far: <strong>${G.rough.length}</strong></p>
-      <div class="row"><button id="gRough">Rough part</button><button id="gEnd">Finish run</button></div>`;
+      <div class="row"><button id="gRough" class="big next">Rough part</button><button id="gEnd">Finish run</button>${!IOS && SR && !voiceOn ? '<button id="gVoice">Turn on saying “rough”</button>' : ''}</div>`;
   } else if (G.step === 'review') {
     h = 'Suggested spots';
     const n = G.sugg.length;
@@ -3777,6 +4264,7 @@ $('guideBox').onclick = e => {
   else if (id === 'gRun') { if (G.useMic && timedLines().length) micOn().then(ok => { if (!ok) G.useMic = false; startRun(false); }); else startRun(false); }
   else if (id === 'gSync') { e.preventDefault(); $('timingBadge').onclick(); showTab('fix'); $('syncSection').scrollIntoView({ behavior: 'smooth' }); }
   else if (id === 'gRough') roughMark();
+  else if (id === 'gVoice') { $('voiceBtn').onclick(); renderGuide(); }
   else if (id === 'gEnd') endRun();
   else if (id === 'gDrill') startDrills();
   else if (id === 'gGood') rateAttempt(true);
@@ -3889,7 +4377,7 @@ document.addEventListener('click', e => {
 // ----- settings drawer and find box -----
 // Version numbers lead up to a public 1.0.0 (old 21.1 = 0.14.0). Only fixes and wording: raise the last number (0.15.1).
 // A new feature, or a change to practice, scoring or the look: raise the middle number (0.16.0). Set the date each time. Both apps show it at the top of Settings.
-const APP_VERSION = { number: '0.15.4', date: 'December 24, 2026' };
+const APP_VERSION = { number: '0.16.0', date: 'December 24, 2026' };
 $('appVersion').innerHTML = '<strong>Version ' + APP_VERSION.number + '</strong><br>' + APP_VERSION.date;
 // Updating from inside the app: read the published page, compare version numbers, then load the new page.
 let updNew = '', updBusy = false;
@@ -3918,7 +4406,7 @@ async function checkUpdate() {
 }
 // What an update would interrupt or lose. Empty when it is safe to load the new page.
 function updBlock() {
-  if (G || playing()) return 'Finish or stop your practice first, then update.';
+  if (G || rolling()) return 'Finish or stop your practice first, then update.';
   if (anJob || batch) return 'A word check is running. Update when it is done.';
   if (rec?.state === 'recording' || recBlob || $('noteText').value.trim()) return 'Save or clear your note first, then update.';
   return '';
@@ -4031,10 +4519,10 @@ setInterval(() => {
       run.minRate = Math.min(run.minRate, rate);
       if (mic) { run.samples.push([t - micLag() * rate, micLevel()]); if (cfg().micScore || run.strict) run.pitch.push([t - micLag() * rate, pitchNow]); }
       const dur = kp?.getDuration?.() || 0;
-      const le = run.strict && !run.noLyricEnd ? lyricEnd() : null;   // strict: wait 1 s past the last word so it can be judged whole
+      const mayEnd = lyricsMayEnd(t), le = run.strict && !run.noLyricEnd ? lyricEnd() : null;   // strict: wait 1 s past the last word so it can be judged whole
       const steadyR = runPrevT != null && t >= runPrevT && t - runPrevT < 2;
       // in guided practice the guide decides when the run ends (it checks for a steady, quiet finish)
-      if (!(G && G.playingRun) && steadyR && !run.noLyricEnd && (le != null ? t >= le + 1 : t >= last.e - 0.3) || (dur && t >= dur - 0.6)) finishRun();
+      if (!(G && G.playingRun) && mayEnd && steadyR && !run.noLyricEnd && (le != null ? t >= le + 1 : t >= last.e - 0.3) || (dur && t >= dur - 0.6)) finishRun();
     }
   }
   runPrevT = t;
@@ -4436,8 +4924,8 @@ $('setBar').onclick = e => {
 // Each app writes its own data file in the vault and merges the other's. Same rules on both:
 // runs and spots join by id (newer spot change wins), deletions are remembered in data.gone,
 // other song fields come from whichever copy changed last (song.mod).
-const SYNC_SKIP = ['inbox', 'settings', 'curSet', 'batch', 'batchFails'];
-const SONG_FIELDS = ['title', 'artist', 'creator', 'path', 'k', 'o', 'kChosen', 'oChosen', 'offset', 'synced', 'rate', 'lrc', 'pages', 'pageMode', 'guided', 'pitchRef'];
+const SYNC_SKIP = ['inbox', 'settings', 'curSet', 'batch', 'batchFails', 'fitFrom'];
+const SONG_FIELDS = ['title', 'artist', 'creator', 'path', 'k', 'o', 'kChosen', 'oChosen', 'offset', 'offsetVia', 'fitAt', 'synced', 'rate', 'lrc', 'pages', 'pageMode', 'guided', 'pitchRef'];
 const goneMap = () => (data.gone = data.gone || {});
 function markGone(songKey, kind, id) { goneMap()[songKey + '|' + kind + '|' + id] = Date.now(); }
 function unGone(songKey, kind, id) { delete goneMap()[songKey + '|' + kind + '|' + id]; }
@@ -4458,7 +4946,9 @@ function mergeData(local, remote) {
     const L = local.songs[key];
     if (!L) { local.songs[key] = JSON.parse(JSON.stringify(R)); return; }
     const newer = (R.mod || 0) > (L.mod || 0);
+    const lrc = L.lrc?.via && !R.lrc?.via ? L.lrc : R.lrc?.via && !L.lrc?.via ? R.lrc : null;
     if (newer) SONG_FIELDS.forEach(f => { if (R[f] !== undefined) L[f] = R[f]; });
+    if (lrc) L.lrc = lrc;
     L.used = Math.max(L.used || 0, R.used || 0) || L.used;
     const runs = new Map((L.runs || []).map(r => [r.id, r]));
     (R.runs || []).forEach(r => { const m = runs.get(r.id); if (!m || (r.mod || 0) > (m.mod || 0)) runs.set(r.id, r); });
@@ -4589,7 +5079,7 @@ function pitchCard(rec, s) {
 // ---------- start ----------
 renderSpeeds(); layout(); sbShow(); renderSpots(); renderTiming(); renderVoice(); renderGuide();
 (async () => {
-  await anLoadIndex(); anJobRecover(); await loadData(); anAttachAll(); batchRecover(); if (cfg().textSize) applyFs(cfg().textSize); renderRecent(); await pullSync(true); renderHistory(); restoreMicScore(); await loadVault(false); await loadRanking(); renderRank(); renderInbox(); applyStream(); renderPickUp(); renderBest(); initStrictUi(); pollCheck();
+  await anLoadIndex(); anJobRecover(); await loadData(); anAttachAll(); batchRecover(); if (cfg().textSize) applyFs(cfg().textSize); renderRecent(); await pullSync(true); renderHistory(); restoreMicScore(); await loadVault(false); await loadOwn(); await loadRanking(); renderRank(); renderInbox(); applyStream(); renderPickUp(); renderBest(); initStrictUi(); pollCheck();
   const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; document.body.appendChild(s);
 })();
 {
