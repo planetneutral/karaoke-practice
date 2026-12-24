@@ -85,7 +85,17 @@
   async function anSave(rec, fromHere) {
     if (!rec || !rec.k || !/^[A-Za-z0-9_-]{6,20}$/.test(rec.k)) return false;
     const old = await anGet(rec.k);
-    if (old && ((old.made && old.made.at) || 0) > ((rec.made && rec.made.at) || 0)) return false;
+    // Rank first, dates only on a tie: 0 = bad (under 30% of words heard) or redo, 1 = good without isolation, 2 = good with isolation.
+    // Exception: the same record flagged redo (same made.at) still saves; that is how "A word's timing is wrong" works.
+    const bad = r => { const m = r.made || {}, n = m.total || (r.words || []).length; return !n || (m.matched != null && m.matched / n < 0.3); };
+    const rank = r => (r.redo || bad(r)) ? 0 : ((r.made && r.made.iso === false) ? 1 : 2);
+    const at = r => (r.made && r.made.at) || 0;
+    if (old) {
+      const or = rank(old), nr = rank(rec);
+      const flag = rec.redo && at(rec) === at(old);
+      if (!flag && nr < or) return false;
+      if (!flag && nr === or && at(old) > at(rec)) return false;
+    }
     await anTx('readwrite', st => st.put(rec));
     if (fromHere) {   // made or changed on this iPad: goes to the PC with the next Send to PC
       let out = {}; try { out = JSON.parse(localStorage.getItem('kp-anout') || '{}'); } catch {}
