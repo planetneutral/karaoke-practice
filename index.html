@@ -382,6 +382,15 @@ ul.spaced li{margin:12px 0}
 .sjFails li{margin:8px 0}
 #strip{background:var(--panel);border-radius:0 0 18px 18px;padding:14px 20px 10px;margin-top:-6px}
 #stripWords{font-size:calc(34px*var(--fs));font-weight:700;line-height:1.5;display:flex;flex-wrap:wrap;gap:4px 14px}
+#stripHead{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 20px;font-size:calc(24px*var(--fs));margin-bottom:6px}
+#stripHead strong{color:var(--dim)}
+#stripSum{font-weight:700}
+#stripKey{display:flex;flex-wrap:wrap;gap:6px 30px;font-size:calc(20px*var(--fs));margin:14px 0 6px;padding-top:12px;border-top:1px solid var(--line)}
+#stripWords{min-height:calc(86px*var(--fs));align-content:flex-start}
+.stw.close em{color:var(--close)}
+.stw u{text-decoration:none}
+#strip .stw.wrong{text-decoration:none}
+.stw.wrong u{text-decoration:underline wavy;text-underline-offset:6px}
 .stw{position:relative;display:inline-flex;flex-direction:column;color:var(--dim)}
 .stw.now{color:var(--ink)}
 .stw.clean{color:var(--clean)}
@@ -558,7 +567,7 @@ body.blindOn #lyricsHid,body.blindOn #spotsHid{display:block}
       <div class="vbox" id="kBox"><div class="vid live" id="kWrap"><div id="kPlayer"></div></div><div class="vlabel">Karaoke</div></div>
       <div class="vbox off" id="oBox"><div class="vid" id="oWrap"><div id="oPlayer"></div></div><div class="vlabel">Original</div></div>
     </div>
-    <div id="strip" style="display:none"><div id="stripWords"></div><canvas id="stripPitch"></canvas><div id="stripNote" class="hint"></div></div>
+    <div id="strip" style="display:none"><div id="stripHead"><strong id="stripTitle"></strong><span id="stripSum"></span></div><div id="stripWords"></div><div id="stripKey"><span class="stw clean">On time</span><span class="stw close">A little off</span><span class="stw wrong"><u>Off or missed</u></span></div><div id="stripPitchName" class="hint" style="display:none">Your pitch, last 4 seconds</div><canvas id="stripPitch"></canvas><div id="stripNote" class="hint"></div></div>
     <div id="adBar" class="banner" role="status" style="display:none"><span><strong>Looks like an ad.</strong> Practice resumes after it.</span><button data-adguide>Remove ads</button></div>
     <div id="bar">
       <div class="row ctl">
@@ -579,7 +588,7 @@ body.blindOn #lyricsHid,body.blindOn #spotsHid{display:block}
           <label class="hint">Start early <select id="lead"><option value="0">None</option><option value="2" selected>2 s</option><option value="4">4 s</option></select></label>
           <label class="hint">Rest between loops <select id="gap"><option value="0" selected>None</option><option value="2">2 s</option><option value="4">4 s</option></select></label>
           <button id="addSetBtn">Add to setlist</button>
-          <label class="hint"><input type="checkbox" id="stripSw"> Live word strip</label>
+          <label class="hint"><input type="checkbox" id="stripSw"> Show how each line went, under the video</label>
           <label class="hint"><input type="checkbox" id="strictSw"> Strict judging</label>
         </div>
         <div class="row">
@@ -2520,7 +2529,7 @@ function renderAnBadge() {
   const st = anStatus();
   b.textContent = st.s === 'running' ? 'Word check ' + st.pct + '%' : st.s === 'failed' ? 'Word check failed' : st.s === 'done' ? 'Word check done' : 'No word check';
   b.className = 'pill anb ' + st.s;
-  const gs = $('gAnState'); if (gs) gs.textContent = anStatusText(st) + '.';
+  const gs = $('gAnState'); if (gs) { gs.textContent = anStatusText(st) + '.'; $('gAnRetry').style.display = st.s === 'failed' ? '' : 'none'; }
 }
 // The running job is kept in this device's storage, so a reload or crash shows as a failure, not silence.
 function anJobSave(force) {
@@ -2708,7 +2717,7 @@ function sjLines(s) {
   (a.wl || [a.words.length]).forEach((n, li) => { if (n) out.push({ li, from: i, to: i + n - 1, s: a.words[i][1], e: a.words[i + n - 1][2] }); i += n; });
   return out;
 }
-function sjReset() { sj = { frames: { kt: [], e: [] }, blocks: [], grades: {}, pending: new Set(), lineDone: new Set(), rate, level: curLevel() }; }
+function sjReset() { sj = { song, frames: { kt: [], e: [] }, blocks: [], grades: {}, pending: new Set(), lineDone: new Set(), rate, level: curLevel() }; }
 // Called for every mic block while playing: maps samples to karaoke time.
 function sjFeed(pcm, sr) {
   if (!sj || !playing()) return;
@@ -2807,6 +2816,8 @@ function sjTranscribe(L) {
   setTimeout(() => { const f = txWait[id]; if (f) { delete txWait[id]; f(TX_NOT_RUN); } }, 15000);   // no answer in 15 s (slow device): words not checked, not Wrong
 }
 function resample16(x, from) { const n = Math.floor(x.length * 16000 / from), y = new Float32Array(n), r = from / 16000; for (let i = 0; i < n; i++) { const p = i * r, j = Math.floor(p), f = p - j; y[i] = (x[j] || 0) * (1 - f) + (x[j + 1] || 0) * f; } return y; }
+// The app is judging this song right now: a strict run, or a drill.
+const judgingNow = () => !!(sj && sj.song === song && analysisOk() && ((run && run.strict && run.song === song) || (G && (G.step === 'drill' || (G.step === 'run' && G.playingRun)))));
 const finalGrade = g => !g ? null : (g.t === 'm' ? 'm' : g.t === 'x' ? 'x' : g.w ? 'w' : g.t);
 // Live judging: when playback passes the end of a line, judge it.
 setInterval(() => {
@@ -2943,41 +2954,30 @@ function renderStrip() {
   if (!song || !stripOn() || document.body.classList.contains('home')) { box.style.display = 'none'; return; }
   const t = kReady ? smoothK() : 0, sn = $('stripNote');
   if (lineupOdd()) {
-    box.style.display = ''; $('stripWords').innerHTML = '';
+    box.style.display = ''; $('stripWords').innerHTML = $('stripTitle').textContent = $('stripSum').textContent = ''; $('stripWords').style.display = $('stripKey').style.display = $('stripPitchName').style.display = 'none';
     if (!$('stripLine')) { sn.innerHTML = 'The lyrics of this song are lined up wrong, so they are hidden. <button class="next" id="stripLine" style="margin:10px 0 4px 12px">Line them up again</button>'; delete sn.dataset.fail; }
     $('stripPitch').style.display = 'none'; return;
   }
   if ($('stripLine')) sn.innerHTML = '';
-  if (analysisOk()) {
-    const Ls = sjLines(); let cur = Ls.findIndex(L => t < L.e + 0.3); if (cur < 0) cur = Ls.length - 1;
-    // show the line just sung until the next one is close
-    if (cur > 0 && Ls[cur].s - t > 1.2 && t - Ls[cur - 1].e < 2.5) cur--;
-    const L = Ls[cur]; if (!L) { box.style.display = 'none'; return; }
-    box.style.display = '';
-    const A = song.analysis.words;
-    let h = '';
-    for (let i = L.from; i <= L.to; i++) {
-      const g = sj ? sj.grades[i] : null, f = finalGrade(g), cls = !f ? (t >= A[i][1] ? 'now' : '') : f === 'c' ? 'clean' : f === 'k' ? 'close' : 'wrong';
-      const tick = g && g.d != null ? `<i class="tick" style="left:calc(50% + ${Math.max(-40, Math.min(40, g.d * 100))}px)"></i>` : '';
-      const tag = f === 'w' ? (g.sung ? '“' + g.sung + '”' : 'wrong word') : f === 'x' ? 'cut short' : f === 'm' ? 'missed' : (f === 'l' || f === 'e') ? Math.abs(g.d).toFixed(1) + ' s ' + (f === 'l' ? 'late' : 'early') : '';
-      h += `<span class="stw ${cls}">${tick}${esc(A[i][0])}${tag ? `<em>${esc(tag)}</em>` : ''}</span>`;
-    }
-    $('stripWords').innerHTML = h;
-    $('stripNote').textContent = Date.now() - anDoneAt < 5000 ? 'Word-by-word judging on.' : sj ? '' : 'Judging starts when a run or drill starts.';
-  } else {
-    const L = timedLines(); const l = L.filter(x => x.s <= t + 0.3).pop(), st = anStatus();
-    if (!l && st.s !== 'running' && st.s !== 'failed') { box.style.display = 'none'; return; }
-    box.style.display = ''; $('stripWords').innerHTML = l ? `<span class="stw">${esc(l.text)}</span>` : '';
-    if (st.s === 'running') $('stripNote').textContent = 'Word check running: ' + st.pct + '%. Line timing until it’s done.';
-    else if (st.s === 'failed') { const n = $('stripNote'); if (n.dataset.fail !== st.why || !$('stripRetry')) { n.innerHTML = esc('Word check failed: ' + st.why + '.') + ' <button class="small" id="stripRetry">Retry</button>'; n.dataset.fail = st.why; } }
-    else $('stripNote').textContent = song.lrc?.state === 'found' ? 'Line timing only. Run the word check in Fix-ups for word-by-word judging.' : '';
+  // Only while the app is judging: the video already shows what to sing.
+  if (!judgingNow()) { box.style.display = 'none'; return; }
+  box.style.display = $('stripWords').style.display = ''; sn.textContent = '';
+  const A = song.analysis.words, all = sjLines(), L = all.filter(L => { if (!sj.lineDone.has(L.li)) return false; for (let i = L.from; i <= L.to; i++) if (finalGrade(sj.grades[i])) return true; return false; }).pop();
+  $('stripTitle').textContent = L ? 'The line you just sang' : G?.step === 'drill' ? 'Sing this part' : 'Sing the first line'; $('stripKey').style.display = L ? '' : 'none';
+  if (!L) { $('stripSum').textContent = ''; $('stripWords').innerHTML = '<span class="stw">Then you’ll see here how it went.</span>'; drawPitchLane(); return; }
+  let h = '', good = 0, n = 0;
+  for (let i = L.from; i <= L.to; i++) {
+    const g = sj.grades[i], f = finalGrade(g); if (!f) { h += `<span class="stw">${esc(A[i][0])}</span>`; continue; } n++; if (f === 'c') good++;
+    const tag = f === 'w' ? (g.sung ? 'heard “' + g.sung + '”' : 'not heard') : f === 'x' ? 'cut short' : f === 'm' ? 'missed' : f === 'l' || f === 'e' || f === 'k' && g.d != null && Math.abs(g.d) >= 0.05 ? (f === 'k' ? 'a bit ' : '') + (g.d > 0 ? 'late' : 'early') : '';
+    h += `<span class="stw ${f === 'c' ? 'clean' : f === 'k' ? 'close' : 'wrong'}"><u>${esc(A[i][0])}</u>${tag ? `<em>${esc(tag)}</em>` : ''}</span>`;
   }
+  $('stripWords').innerHTML = h; $('stripSum').textContent = good === n ? 'All on time' : good + ' of ' + n + ' on time';
   drawPitchLane();
 }
 function drawPitchLane() {
   const c = $('stripPitch'); if (!c) return;
   const key = song?.analysis?.key || song?.musicKey;
-  if (!sj || !mic || !key) { c.style.display = 'none'; return; }
+  $('stripPitchName').style.display = !sj || !mic || !key ? 'none' : ''; if (!sj || !mic || !key) { c.style.display = 'none'; return; }
   c.style.display = '';
   const W = c.width = c.clientWidth || 600, H = c.height = 70, g = c.getContext && c.getContext('2d'); if (!g) return;
   g.clearRect(0, 0, W, H);
@@ -3154,7 +3154,7 @@ async function batchOne(v, files) {
 $('batchBtn').onclick = askBatch;
 $('qlBtn').onclick = askQuickListen;
 $('anBtn').onclick = () => { anForce = null; askAnalyse(); };
-$('strip').addEventListener('click', e => { if (e.target.id === 'stripRetry') anRetry(); if (e.target.id === 'stripLine') askQuickListen(); });
+$('strip').addEventListener('click', e => { if (e.target.id === 'stripLine') askQuickListen(); });
 $('anRedo').onclick = () => { anForce = 'on'; askAnalyse(); };
 $('anFile').onchange = e => { analyseFile(e.target.files[0]); e.target.value = ''; };
 $('anIso').onchange = e => { cfg().isolate = e.target.value; save(); };
@@ -4210,7 +4210,7 @@ function renderGuide() {
     h = 'Guided practice';
     const lv = curLevel();
     b = `<div class="gLevel" role="radiogroup" aria-label="How closely to judge"><p class="gSay" style="margin:0 0 10px">How closely should I judge you?</p><div class="seg">${Object.entries(LEVELS).map(([k, L]) => `<button role="radio" aria-checked="${k === lv}" data-lvl="${k}" class="${k === lv ? 'on' : ''}">${L.name}</button>`).join('')}</div><p class="hint">${lv === 'strict' ? 'Every word within 0.05 s to be Clean. Needs a word check.' : lv === 'standard' ? 'Clean within 0.10 s. A little room. Needs a word check.' : 'Clean within 0.15 s. Songs without a word check are judged by line timing.'}</p></div>
-      <p class="hint" id="gAnState">${esc(anStatusText(anStatus()))}.</p>
+      <p class="hint" id="gAnState">${esc(anStatusText(anStatus()))}.</p><div class="row" id="gAnRetry" style="${anStatus().s === 'failed' ? '' : 'display:none'}"><button id="gAnGo">Try the word check again</button></div>
       <ol class="gSteps"><li>Sing the whole song once at full speed.</li><li>The app builds trouble spots from it.</li><li>Each spot: slow, then faster, until it's right.</li><li>One final run.</li></ol>
       <label class="gCheck"><input type="checkbox" id="gMic" ${G.useMic ? 'checked' : ''} ${hasLines ? '' : 'disabled'}> Mic checks my timing (headphones on)</label>
       ${hasLines ? '' : '<p class="hint">Mic check needs lyric timing. <a href="#syncSection" id="gSync">Match the original’s timing</a> to use it.</p>'}
@@ -4264,6 +4264,7 @@ $('guideBox').onclick = e => {
   else if (id === 'gRun') { if (G.useMic && timedLines().length) micOn().then(ok => { if (!ok) G.useMic = false; startRun(false); }); else startRun(false); }
   else if (id === 'gSync') { e.preventDefault(); $('timingBadge').onclick(); showTab('fix'); $('syncSection').scrollIntoView({ behavior: 'smooth' }); }
   else if (id === 'gRough') roughMark();
+  else if (id === 'gAnGo') anRetry();
   else if (id === 'gVoice') { $('voiceBtn').onclick(); renderGuide(); }
   else if (id === 'gEnd') endRun();
   else if (id === 'gDrill') startDrills();
@@ -4377,7 +4378,7 @@ document.addEventListener('click', e => {
 // ----- settings drawer and find box -----
 // Version numbers lead up to a public 1.0.0 (old 21.1 = 0.14.0). Only fixes and wording: raise the last number (0.15.1).
 // A new feature, or a change to practice, scoring or the look: raise the middle number (0.16.0). Set the date each time. Both apps show it at the top of Settings.
-const APP_VERSION = { number: '0.16.0', date: 'December 24, 2026' };
+const APP_VERSION = { number: '0.17.0', date: 'December 24, 2026' };
 $('appVersion').innerHTML = '<strong>Version ' + APP_VERSION.number + '</strong><br>' + APP_VERSION.date;
 // Updating from inside the app: read the published page, compare version numbers, then load the new page.
 let updNew = '', updBusy = false;
