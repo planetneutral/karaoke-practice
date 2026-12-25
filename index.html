@@ -3009,27 +3009,34 @@ function parseCsv(text) {
   return rows.filter(r => r.length > 1).map(r => Object.fromEntries(head.map((h, i) => [h, r[i] || ''])));
 }
 async function loadMatches() {
-  try { const t = await (await fetch('/api/matches')).text(); const m = {}; parseCsv(t).forEach(r => { if (r.VaultPath && r.Confidence !== 'None' && r.BestFile) m[r.VaultPath.replace(/\\/g, '/')] = m[r.VaultPath.replace(/\//g, '\\')] = [r.BestFile, ...String(r.OtherCandidates || '').split(' | ').filter(Boolean)]; }); return m; }
+  try { const t = await (await fetch('/api/matches')).text(); const m = {}; parseCsv(t).forEach(r => { if (r.VaultPath && r.Confidence !== 'None' && r.BestFile) m[r.VaultPath.replace(/\\/g, '/')] = m[r.VaultPath.replace(/\//g, '\\')] = Object.assign([r.BestFile, ...String(r.OtherCandidates || '').split(' | ').filter(Boolean)], { sure: r.Confidence === 'High' }); }); return m; }
   catch { return {}; }
 }
+// Songs that failed in an earlier run, or in one that a closed page cut off.
+const batchFailed = () => [...new Map([...(data.batchFails || []), ...(data.batch?.fails || [])].map(f => [f.path, f])).values()];
+// Quick songs (a music file) first, then the ones that play in full, then the ones that failed before.
 function batchQueue(matches) {
-  const q = vaultSongs.filter(v => ytId(v.video) && ytId(v.audio)).filter(v => { const r = data.songs['vault:' + v.path]; const k = r?.kChosen || ytId(v.video); return !(AN_IDX[k] > (data.fitFrom || 0)); });
-  return q.sort((a, b) => (matches[b.path] ? 1 : 0) - (matches[a.path] ? 1 : 0));
+  const failed = new Set(batchFailed().map(f => f.path)), place = v => failed.has(v.path) && !relinked(data.songs['vault:' + v.path], v) ? 2 : matches[v.path] ? 0 : 1;
+  const q = vaultSongs.filter(v => ytId(v.video) && ytId(v.audio)).filter(v => { const r = data.songs['vault:' + v.path], k = noteK(r, v); return relinked(r, v) || !(AN_IDX[k] > (data.fitFrom || 0)); });
+  return q.sort((a, b) => place(a) - place(b));
 }
 // Vault songs with a check: kept (made with the whole-song line-up) or old (done again by the run).
 function batchChecked() {
-  const at = vaultSongs.filter(v => ytId(v.video) && ytId(v.audio)).map(v => AN_IDX[data.songs['vault:' + v.path]?.kChosen || ytId(v.video)] || 0).filter(x => x > 0);
+  const at = vaultSongs.filter(v => ytId(v.video) && ytId(v.audio)).map(v => { const r = data.songs['vault:' + v.path]; return relinked(r, v) ? 0 : AN_IDX[noteK(r, v)] || 0; }).filter(x => x > 0);
   const kept = at.filter(x => x > (data.fitFrom || Date.now())).length;
   return { kept, old: at.length - kept };
 }
 const nSongs = n => n + (n === 1 ? ' song' : ' songs');
 async function askBatch() {
   if (!data.fitFrom) { data.fitFrom = Date.now(); save(); }   // checks from before the whole-song line-up are done again
+  dlg('<h2 style="margin-top:0">Word check for all songs</h2><p>Reading your song notes…</p>', []);
+  const old = vaultSongs; await loadVault(true); if (!vaultSongs.length) vaultSongs = old;
   const matches = await loadMatches(), q = batchQueue(matches), had = batchChecked(), withFile = q.filter(v => matches[v.path]).length;
   dlg(`<h2 style="margin-top:0">Word check for all songs</h2>
     ${had.old ? `<p><strong>${nSongs(had.old)} will be checked again.</strong> Their old checks were not good enough.</p>` : ''}
     ${had.kept ? `<p>${nSongs(had.kept)} already ${had.kept === 1 ? 'has a good check and is' : 'have good checks and are'} skipped.</p>` : ''}
     <p>${q.length} vault songs are in this run. ${withFile} of them match your own music files, so they are fast: only about 40 seconds of karaoke plays${AT.canTab() ? '' : ' aloud'}. The rest play the whole original${AT.canTab() ? '' : ' aloud'} once.</p>
+    <p>The fast songs go first. Songs that failed before go last.</p>
     <ul class="spaced">${AT.canTab() ? '<li>Nothing plays out loud. Keep your headphones on.</li><li>Next, Chrome asks to share this tab. Leave “tab audio” on and press Share.</li><li>Leave this tab open. You can use other windows and tabs.</li>' : '<li>Speakers on, room quiet. Leave this tab open.</li>'}<li>About 6 to 8 hours per 100 songs without files; much faster with files.</li><li>Songs that still fail are listed at the end.</li></ul>`,
     q.length ? [['Start the batch', () => AT.canTab() ? batchSilent(q, matches) : runBatch(q, matches), 'next'], ['Cancel', dlgClose]] : [['Close', dlgClose]]);
 }
@@ -3095,7 +3102,8 @@ function dropOldLineup(rec) {
 }
 async function runBatch(q, matches) {
   batchLate = null;
-  batch = { q, i: 0, ok: 0, fails: [], t0: Date.now(), stop: false, done0: Object.values(AN_IDX).filter(x => x > (data.fitFrom || 0)).length };
+  const before = batchFailed().filter(f => q.some(v => v.path === f.path)); data.batchFails = before;
+  batch = { slow: new Set(), again: new Set(before.map(f => f.path)), q, i: 0, ok: 0, fails: [], t0: Date.now(), stop: false, done0: Object.values(AN_IDX).filter(x => x > (data.fitFrom || 0)).length };
   data.batch = { state: 'running', started: Date.now(), total: q.length };
   batchSave();
   dlg('', [['Stop after this song', () => { batch.stop = true; batch.step = 'Stopping after this song…'; batchShow(); }]]);
@@ -3103,23 +3111,31 @@ async function runBatch(q, matches) {
     const v = q[batch.i]; batch.now = v.title; batch.step = 'Opening…'; batchShow();
     let why = '';
     try { why = await batchOne(v, matches[v.path] || []); } catch (e) { why = e.message || 'error'; }
+    if (why === LATER) {   // no quick way: its turn comes after the quick songs
+      batch.slow.add(v.path); q.splice(batch.i, 1);
+      const at = batch.again.has(v.path) ? -1 : q.findIndex((x, j) => j >= batch.i && batch.again.has(x.path));
+      q.splice(at < 0 ? q.length : at, 0, v); batch.i--;
+      if (AT.tab && !AT.tabLive()) batch.stop = batch.lost = true;
+      continue;
+    }
     if (AT.tab && !AT.tabLive()) { batch.stop = batch.lost = true; if (why) break; }   // sharing was stopped: this song is not a failure
     if (batchLate?.v !== v) { if (why) batch.fails.push({ path: v.path, title: v.title, why }); else batch.ok++; }
     batch.i++; batchSave(); batch.i--;   // save with this song counted as processed
   }
   if (batchLate) { batch.step = 'Finishing the last word check…'; batchShow(); await batchSettle(); }
   batchSave(batch.stop && batch.i < q.length ? 'stopped' : 'done');
-  const fails = batch.fails; data.batchFails = fails; save();
+  const fails = batch.fails, left = new Set(q.slice(batch.i).map(v => v.path)); data.batchFails = [...before.filter(f => left.has(f.path)), ...fails]; save();
   dlg(`<h2 style="margin-top:0">Batch ${batch.stop ? 'stopped' : 'finished'}</h2>${batch.lost ? '<p><strong>Chrome stopped sharing this tab.</strong> Press Word check for all songs to carry on from here.</p>' : ''}<p>${batch.ok} songs checked. ${fails.length ? fails.length + ' still need a look:' : 'None failed.'}</p>
     ${fails.length ? `<ul class="spaced">${fails.slice(0, 40).map(f => `<li><strong>${esc(f.title)}</strong>: ${esc(f.why)}</li>`).join('')}</ul>` : ''}`, [['Close', dlgClose, 'next']]);
   batch = null; renderBatchState();
 }
 async function waitAnalysis() { await waitFor(() => !anJob, 3 * 3600 * 1000); }
+const LATER = 'later';   // from batchOne: only hearing the whole original can help
 const NO_TAB = ' only plays in the pop-up window, which a silent run can’t hear';
 async function batchOne(v, files) {
   if (AT.tab) {
     const r0 = data.songs['vault:' + v.path];
-    if (await embedOk(r0?.kChosen || ytId(v.video)) === 'no') return 'the karaoke' + NO_TAB;
+    if (await embedOk(noteK(r0, v)) === 'no') return 'the karaoke' + NO_TAB;
   }
   openVault(v); const rec = song;
   if (!rec || rec.path !== v.path) return 'could not open';
@@ -3131,7 +3147,19 @@ async function batchOne(v, files) {
   if (!rec.lrc || rec.lrc.state === 'looking') return 'the lyrics site could not be reached';
   if (rec.lrc.state !== 'found' && !canTime()) return 'no timed lyrics, and no lyrics in the note';
   await sleepMs(1500);
-  if (files.length) {
+  if (files.length && !batch.slow.has(v.path)) {
+    // a file of another length is another version: seen before anything plays
+    const heard = new Map(), load = async f => {
+      if (heard.has(f)) return heard.get(f);
+      let x = null;
+      try { const ab = await (await fetch('/api/music?f=' + encodeURIComponent(f))).arrayBuffer(); const ctx = new OfflineAudioContext(1, 1, 44100), buf = await ctx.decodeAudioData(ab);
+        const sr = buf.sampleRate, pcm = new Float32Array(buf.length); for (let c = 0; c < buf.numberOfChannels; c++) { const d = buf.getChannelData(c); for (let i = 0; i < d.length; i++) pcm[i] += d[i] / buf.numberOfChannels; } x = { pcm, sr }; } catch {}
+      heard.set(f, x); return x;
+    };
+    batch.step = 'Looking at your file…'; batchShow();
+    await waitFor(() => originalLength(rec) > 0, 8000);
+    const oLen = originalLength(rec);
+    if (oLen) { let fits = false; for (const f of files) { const x = await load(f); if (x && Math.abs(x.pcm.length / x.sr - oLen) <= 3) { fits = true; break; } if (x) x.pcm = new Float32Array(0), x.off = true; } if (!fits) return LATER; }
     // the word check working alongside must not disturb the sound: every clip played on, and was heard, in full
     const smooth = c => { const secs = c.pcm.length / c.sr; return secs > CLIP_S - 0.5 && Math.abs(secs - c.played) < 0.4; };
     const clips = [], hear = async n => {
@@ -3146,9 +3174,8 @@ async function batchOne(v, files) {
     other = false;
     for (const f of files) {
       batch.step = 'Matching your file: ' + f.split('\\').pop(); batchShow();
-      let pcm, sr;
-      try { const ab = await (await fetch('/api/music?f=' + encodeURIComponent(f))).arrayBuffer(); const ctx = new OfflineAudioContext(1, 1, 44100), buf = await ctx.decodeAudioData(ab);
-        sr = buf.sampleRate; pcm = new Float32Array(buf.length); for (let c = 0; c < buf.numberOfChannels; c++) { const d = buf.getChannelData(c); for (let i = 0; i < d.length; i++) pcm[i] += d[i] / buf.numberOfChannels; } } catch { continue; }
+      const got = await load(f); if (!got || got.off) continue;
+      const { pcm, sr } = got;
       const fDur = pcm.length / sr;
       if (oDur && Math.abs(fDur - oDur) > 3) continue;   // another version
       const F = AT.chroma(pcm, sr); let r = AT.lineUp(clips, F.frames, F.hop, kDur, fDur), says = AT.fitSays(r, clips.length === CLIP_AT.length);
@@ -3157,7 +3184,7 @@ async function batchOne(v, files) {
         r = AT.lineUp(clips, F.frames, F.hop, kDur, fDur); says = AT.fitSays(r, clips.length === CLIP_AT.length);
       }
       batch.last = { f, r, fDur, oDur }; rec.fit = r;
-      if (says !== 'yes') { if (r && r.score >= 0.2) other = true; continue; }
+      if (says !== 'yes') { if ((r && r.score >= 0.2) || (oDur && files.sure && f === files[0])) other = true; continue; }
       const fileOff = +r.off.toFixed(2);
       rec.offset = rec.fitAt = fileOff; rec.offsetVia = 'file'; rec.synced = true; rec.musicFile = f;
       const key = AT.key(clips[0].F); if (key && key.r > 0.25) rec.musicKey = key.name;
@@ -3175,6 +3202,7 @@ async function batchOne(v, files) {
     }
     if (other) { dropOldLineup(rec); return 'the karaoke and your file could not be lined up for sure'; }   // hearing the original would not help
   }
+  if (files.length && !batch.slow.has(v.path)) return LATER;
   // no file fits: listen once, with nothing else working
   if (batchLate) { batch.step = 'Waiting for the word check of ' + batchLate.v.title + '…'; batchShow(); await batchSettle(); }
   if (AT.tab && await embedOk(rec.o) === 'no') return 'no music file fits, and the original' + NO_TAB;
@@ -3226,7 +3254,7 @@ $('findOrig').onclick = async () => {
 };
 $('results').onclick = e => {
   const b = e.target.closest('[data-id]'); if (!b || !song) return;
-  song.o = b.dataset.id; originalChanged();
+  song.o = song.oChosen = b.dataset.id; originalChanged();
   toast('Original set. Now line it up.');
 };
 
@@ -3302,10 +3330,25 @@ $('qsPanel').onclick = e => {
 document.addEventListener('click', e => { if (!e.target.closest('#qsWrap')) $('qsPanel').classList.remove('open'); });
 $('advLink').onclick = () => { if ($('qs').value.trim()) { $('fText').value = $('qs').value; renderAdv(); } $('qsPanel').classList.remove('open'); };
 
+// The links in the song note count, unless another video was picked in the app.
+// A device with an older song list must not bring a replaced link back: r.was = { id: when it was replaced }.
+const noteLink = (r, chosen, id, cur) => chosen || (cur && Date.now() - (r.was?.[id] || 0) < 30 * 864e5 ? cur : id);
+const noteK = (r, v) => noteLink(r, r?.kChosen, ytId(v.video), r?.k), noteO = (r, v) => noteLink(r, r?.oChosen, ytId(v.audio), r?.o);
+const relinked = (r, v) => !!r && ((!!r.k && !!noteK(r, v) && r.k !== noteK(r, v)) || (!!r.o && !!noteO(r, v) && r.o !== noteO(r, v)));
+// Another video: what was timed for the old one is wrong for it.
+function dropTimings(rec) {
+  rec.synced = false; rec.offset = 0; delete rec.offsetVia; delete rec.fitAt; delete rec.fit; delete rec.musicKey; rec.mod = Date.now();
+  if (rec.lrc?.via !== 'own') delete rec.lrc;
+}
 function openVault(v) {
   const key = 'vault:' + v.path;
   const rec = data.songs[key] || (data.songs[key] = { key, path: v.path, title: v.title, offset: 0, spots: [], rate: 1 });
-  rec.title = v.title || rec.title; rec.artist = v.artist; rec.creator = v.creator; rec.k = rec.kChosen || ytId(v.video) || rec.k; rec.o = rec.oChosen || rec.o || ytId(v.audio);
+  rec.title = v.title || rec.title; rec.artist = v.artist; rec.creator = v.creator; const moved = relinked(rec, v), newO = !!rec.o && !!noteO(rec, v) && rec.o !== noteO(rec, v);
+  const k = noteK(rec, v) || rec.k, o = noteO(rec, v) || rec.o;
+  [[rec.k, k], [rec.o, o]].forEach(([a, b]) => { if (a && a !== b) (rec.was = rec.was || {})[a] = Date.now(); if (rec.was) delete rec.was[b]; });
+  rec.k = k; rec.o = o;
+  if (moved) dropTimings(rec);
+  if (newO) anLoad(rec.k).then(a => { if (a && a.o !== rec.o && a.words?.length) { anPut({ ...a, words: [], wl: [], redo: true }); if (song === rec) { renderAnalysis(); renderStrip(); } } });
   if (!rec.k) { window.kpIpad.S.noLink = true; window.kpIpad.saveS(); window.kpIpad.topView(); toast('This song has no karaoke link in your song list. Tap Update from PC at the top.'); return; }
   openSong(rec);
 }
@@ -4416,7 +4459,7 @@ document.addEventListener('click', e => {
 // ----- settings drawer and find box -----
 // Version numbers lead up to a public 1.0.0 (old 21.1 = 0.14.0). Only fixes and wording: raise the last number (0.15.1).
 // A new feature, or a change to practice, scoring or the look: raise the middle number (0.16.0). Set the date each time. Both apps show it at the top of Settings.
-const APP_VERSION = { number: '0.17.1', date: 'December 24, 2026' };
+const APP_VERSION = { number: '0.17.2', date: 'December 25, 2026' };
 $('appVersion').innerHTML = '<strong>Version ' + APP_VERSION.number + '</strong><br>' + APP_VERSION.date;
 // Updating from inside the app: read the published page, compare version numbers, then load the new page.
 let updNew = '', updBusy = false;
@@ -4964,7 +5007,7 @@ $('setBar').onclick = e => {
 // runs and spots join by id (newer spot change wins), deletions are remembered in data.gone,
 // other song fields come from whichever copy changed last (song.mod).
 const SYNC_SKIP = ['inbox', 'settings', 'curSet', 'batch', 'batchFails', 'fitFrom'];
-const SONG_FIELDS = ['title', 'artist', 'creator', 'path', 'k', 'o', 'kChosen', 'oChosen', 'offset', 'offsetVia', 'fitAt', 'synced', 'rate', 'lrc', 'pages', 'pageMode', 'guided', 'pitchRef'];
+const SONG_FIELDS = ['title', 'artist', 'creator', 'path', 'k', 'o', 'kChosen', 'oChosen', 'was', 'offset', 'offsetVia', 'fitAt', 'synced', 'rate', 'lrc', 'pages', 'pageMode', 'guided', 'pitchRef'];
 const goneMap = () => (data.gone = data.gone || {});
 function markGone(songKey, kind, id) { goneMap()[songKey + '|' + kind + '|' + id] = Date.now(); }
 function unGone(songKey, kind, id) { delete goneMap()[songKey + '|' + kind + '|' + id]; }
