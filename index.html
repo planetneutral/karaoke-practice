@@ -3016,12 +3016,20 @@ function batchQueue(matches) {
   const q = vaultSongs.filter(v => ytId(v.video) && ytId(v.audio)).filter(v => { const r = data.songs['vault:' + v.path]; const k = r?.kChosen || ytId(v.video); return !(AN_IDX[k] > (data.fitFrom || 0)); });
   return q.sort((a, b) => (matches[b.path] ? 1 : 0) - (matches[a.path] ? 1 : 0));
 }
+// Vault songs with a check: kept (made with the whole-song line-up) or old (done again by the run).
+function batchChecked() {
+  const at = vaultSongs.filter(v => ytId(v.video) && ytId(v.audio)).map(v => AN_IDX[data.songs['vault:' + v.path]?.kChosen || ytId(v.video)] || 0).filter(x => x > 0);
+  const kept = at.filter(x => x > (data.fitFrom || Date.now())).length;
+  return { kept, old: at.length - kept };
+}
+const nSongs = n => n + (n === 1 ? ' song' : ' songs');
 async function askBatch() {
   if (!data.fitFrom) { data.fitFrom = Date.now(); save(); }   // checks from before the whole-song line-up are done again
-  const matches = await loadMatches(), q = batchQueue(matches), withFile = q.filter(v => matches[v.path]).length;
+  const matches = await loadMatches(), q = batchQueue(matches), had = batchChecked(), withFile = q.filter(v => matches[v.path]).length;
   dlg(`<h2 style="margin-top:0">Word check for all songs</h2>
-    ${data.batch && data.batch.state !== 'done' && data.batch.state !== 'running' ? `<p><strong>Resuming.</strong> ${data.batch.done || 0} songs were already checked; they are skipped.</p>` : ''}
-    <p>${q.length} vault songs still need a word check. ${withFile} of them match your own music files, so they are fast: only about 40 seconds of karaoke plays${AT.canTab() ? '' : ' aloud'}. The rest play the whole original${AT.canTab() ? '' : ' aloud'} once.</p>
+    ${had.old ? `<p><strong>${nSongs(had.old)} will be checked again.</strong> Their old checks were not good enough.</p>` : ''}
+    ${had.kept ? `<p>${nSongs(had.kept)} already ${had.kept === 1 ? 'has a good check and is' : 'have good checks and are'} skipped.</p>` : ''}
+    <p>${q.length} vault songs are in this run. ${withFile} of them match your own music files, so they are fast: only about 40 seconds of karaoke plays${AT.canTab() ? '' : ' aloud'}. The rest play the whole original${AT.canTab() ? '' : ' aloud'} once.</p>
     <ul class="spaced">${AT.canTab() ? '<li>Nothing plays out loud. Keep your headphones on.</li><li>Next, Chrome asks to share this tab. Leave “tab audio” on and press Share.</li><li>Leave this tab open. You can use other windows and tabs.</li>' : '<li>Speakers on, room quiet. Leave this tab open.</li>'}<li>About 6 to 8 hours per 100 songs without files; much faster with files.</li><li>Songs that still fail are listed at the end.</li></ul>`,
     q.length ? [['Start the batch', () => AT.canTab() ? batchSilent(q, matches) : runBatch(q, matches), 'next'], ['Cancel', dlgClose]] : [['Close', dlgClose]]);
 }
@@ -3048,6 +3056,7 @@ function batchSave(state) {
 function renderBatchState() {
   const e = $('batchState'); if (!e) return;
   const B = data.batch; let t = '';
+  if (!batch && B && B.state !== 'done' && !((B.started || 0) > (data.fitFrom || Date.now()))) t = 'Not started yet with the new line-up. Songs checked before are done again'; else
   if (batch) t = 'Running: ' + (batch.i + 1) + ' of ' + batch.q.length;
   else if (B?.state === 'interrupted') t = 'Stopped when the page closed after ' + (B.done || 0) + ' songs. Press to resume';
   else if (B?.state === 'stopped') t = 'Paused: ' + (B.left || 0) + ' songs left. Press to resume';
@@ -3069,7 +3078,23 @@ async function batchSilent(q, matches) {
   }
   try { await runBatch(q, matches); } finally { AT.closeTab(); if (song) cueSong(); }
 }
+// The word check of the last song may still work while the run listens to the next one: { v, done } or null.
+let batchLate = null;
+async function batchSettle() {
+  const p = batchLate; if (!p) return;
+  await waitAnalysis(); batchLate = null;
+  const why = p.done(); if (why) batch.fails.push({ path: p.v.path, title: p.v.title, why }); else batch.ok++;
+  batchShow();
+}
+// No sure line-up: a line-up and word check from before the whole-song line-up can't be trusted either.
+function dropOldLineup(rec) {
+  if (rec.offsetVia === 'hand' || rec.fitAt != null) return;
+  rec.synced = false; rec.offset = 0; delete rec.offsetVia; rec.mod = Date.now();
+  const a = rec.analysis; if (a && a.k === rec.k && (a.made?.at || 0) <= (data.fitFrom || 0)) anPut({ ...a, words: [], wl: [], redo: true });
+  save(); if (rec === song) { showOffset(); buildMarks(); renderTiming(); renderAnalysis(); }
+}
 async function runBatch(q, matches) {
+  batchLate = null;
   batch = { q, i: 0, ok: 0, fails: [], t0: Date.now(), stop: false, done0: Object.values(AN_IDX).filter(x => x > (data.fitFrom || 0)).length };
   data.batch = { state: 'running', started: Date.now(), total: q.length };
   batchSave();
@@ -3079,9 +3104,10 @@ async function runBatch(q, matches) {
     let why = '';
     try { why = await batchOne(v, matches[v.path] || []); } catch (e) { why = e.message || 'error'; }
     if (AT.tab && !AT.tabLive()) { batch.stop = batch.lost = true; if (why) break; }   // sharing was stopped: this song is not a failure
-    if (why) batch.fails.push({ path: v.path, title: v.title, why }); else batch.ok++;
+    if (batchLate?.v !== v) { if (why) batch.fails.push({ path: v.path, title: v.title, why }); else batch.ok++; }
     batch.i++; batchSave(); batch.i--;   // save with this song counted as processed
   }
+  if (batchLate) { batch.step = 'Finishing the last word check…'; batchShow(); await batchSettle(); }
   batchSave(batch.stop && batch.i < q.length ? 'stopped' : 'done');
   const fails = batch.fails; data.batchFails = fails; save();
   dlg(`<h2 style="margin-top:0">Batch ${batch.stop ? 'stopped' : 'finished'}</h2>${batch.lost ? '<p><strong>Chrome stopped sharing this tab.</strong> Press Word check for all songs to carry on from here.</p>' : ''}<p>${batch.ok} songs checked. ${fails.length ? fails.length + ' still need a look:' : 'None failed.'}</p>
@@ -3106,14 +3132,18 @@ async function batchOne(v, files) {
   if (rec.lrc.state !== 'found' && !canTime()) return 'no timed lyrics, and no lyrics in the note';
   await sleepMs(1500);
   if (files.length) {
+    // the word check working alongside must not disturb the sound: every clip played on, and was heard, in full
+    const smooth = c => { const secs = c.pcm.length / c.sr; return secs > CLIP_S - 0.5 && Math.abs(secs - c.played) < 0.4; };
     const clips = [], hear = async n => {
       let m; try { m = await AT.openSound(); } catch { return AT.tab ? 'the tab sound was not available' : 'microphone not available'; }
       try { while (clips.length < n) { batch.step = `Listening to the karaoke, part ${clips.length + 1}…`; batchShow(); await nextClip(m, clips); } } finally { AT.close(m); }
       return '';
     };
+    let other = false;   // the right recording, but no sure place
+    for (let round = 0; round < 2; round++) {
     const bad = await hear(3); if (bad) return bad;
     const oDur = op?.getDuration?.() || 0, kDur = kp.getDuration?.() || 0;
-    let other = false;   // the right recording, but no sure place
+    other = false;
     for (const f of files) {
       batch.step = 'Matching your file: ' + f.split('\\').pop(); batchShow();
       let pcm, sr;
@@ -3132,20 +3162,28 @@ async function batchOne(v, files) {
       rec.offset = rec.fitAt = fileOff; rec.offsetVia = 'file'; rec.synced = true; rec.musicFile = f;
       const key = AT.key(clips[0].F); if (key && key.r > 0.25) rec.musicKey = key.name;
       save(); if (rec === song) { showOffset(); buildMarks(); renderTiming(); }
-      batch.step = 'Finding each word (from your file)…'; batchShow();
-      startAnalysis(rec, pcm, sr, 0, 'file'); await waitAnalysis();
-      return fresh() ? '' : anFail[rec.k] || 'word check failed on the file';
+      if (batchLate) { batch.step = 'Waiting for the word check of ' + batchLate.v.title + '…'; batchShow(); await batchSettle(); }
+      startAnalysis(rec, pcm, sr, 0, 'file');
+      const done = () => fresh() ? '' : anFail[rec.k] || 'word check failed on the file';
+      if (!anJob) return done();
+      batchLate = { v, done };   // go on to the next song meanwhile
+      return '';
     }
-    if (other) return 'the karaoke and your file could not be lined up for sure';   // hearing the original would not help
+    // not sure, and the sound had gaps: listen once more with nothing else working
+    if (clips.every(smooth)) break;
+    batch.step = 'The sound had gaps. Listening again…'; batchShow(); await batchSettle(); clips.length = 0;
+    }
+    if (other) { dropOldLineup(rec); return 'the karaoke and your file could not be lined up for sure'; }   // hearing the original would not help
   }
-  // no file fits: listen once
+  // no file fits: listen once, with nothing else working
+  if (batchLate) { batch.step = 'Waiting for the word check of ' + batchLate.v.title + '…'; batchShow(); await batchSettle(); }
   if (AT.tab && await embedOk(rec.o) === 'no') return 'no music file fits, and the original' + NO_TAB;
   batch.step = AT.tab ? 'No file fits. Listening to the whole original, silently…' : 'No file fits. Playing the original aloud once…'; batchShow();
   let started = false;
   onOriginalCapture = c => { started = true; startAnalysis(c.song, c.pcm, c.sr, c.startSec, 'listen'); };
   try { await quickListen(); } finally { onOriginalCapture = null; }
   dlg('', [['Stop after this song', () => { batch.stop = true; }]]); batchShow();
-  if (!started) return 'the karaoke and the original could not be lined up for sure';
+  if (!started) { dropOldLineup(rec); return 'the karaoke and the original could not be lined up for sure'; }
   batch.step = 'Finding each word…'; batchShow();
   await waitAnalysis();
   return fresh() ? '' : anFail[rec.k] || 'word check failed';
@@ -4378,7 +4416,7 @@ document.addEventListener('click', e => {
 // ----- settings drawer and find box -----
 // Version numbers lead up to a public 1.0.0 (old 21.1 = 0.14.0). Only fixes and wording: raise the last number (0.15.1).
 // A new feature, or a change to practice, scoring or the look: raise the middle number (0.16.0). Set the date each time. Both apps show it at the top of Settings.
-const APP_VERSION = { number: '0.17.0', date: 'December 24, 2026' };
+const APP_VERSION = { number: '0.17.1', date: 'December 24, 2026' };
 $('appVersion').innerHTML = '<strong>Version ' + APP_VERSION.number + '</strong><br>' + APP_VERSION.date;
 // Updating from inside the app: read the published page, compare version numbers, then load the new page.
 let updNew = '', updBusy = false;
