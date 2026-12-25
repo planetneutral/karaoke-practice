@@ -1071,6 +1071,38 @@ async function fitHeard(model, voice, lines) {
   finally { try { await s.release(); } catch {} }
   return fitHeard(await loadCtc(), voice, lines);   // the graphics card failed: once more on the processor
 }
+// The sheet's line times don't fit the voice, so it was timed to another version: time its words from the voice itself.
+// texts: the sheet's words, then the song note's. Each is used only if it fits this recording well. Returns null if none does.
+async function timeAgain(gpu, voice, texts, sheetT) {
+  const model = await loadFit(gpu), { ort, s } = model; let fr;
+  try {
+    fr = await ctcFrames(voice, async y => {
+      const o = (await s.run({ [s.inputNames[0]]: new ort.Tensor('float32', y, [1, y.length]) }))[s.outputNames[0]], L = o.getData ? await o.getData() : o.data;
+      if (!Number.isFinite(L[0])) throw new Error('no usable output');
+      return { L, T: o.dims[1], V: o.dims[2] };
+    }, f => prog('asr', 0.7 + f * 0.3, 'The lyric sheet is timed to another version. Timing the words again…'));
+  } finally { try { await s.release(); } catch {} }
+  return timeTexts(fr, texts, CTC_VOCAB, sheetT);
+}
+function timeTexts(fr, texts, vocab, sheetT) {
+  const wordsOf = l => l.text.split(/\s+/).filter(w => /[\p{L}\p{N}]/u.test(w)), fitAt = L => fitWords(fr, L.map(l => ({ t: l.t, words: wordsOf(l) })), vocab);
+  for (const [n, text] of texts.entries()) {
+    if (lyricLinesOf(text).length < 4) continue;
+    const { lines } = ctcLines(text, fr, vocab); if (!ctcOk(lines)) continue;
+    let run = 0, most = 0; for (const l of lines) { run = l.sure < 0.2 ? run + 1 : 0; most = Math.max(most, run); }
+    if (most >= 4) continue;   // a whole verse that isn't sung here
+    // Lines sung twice but written once can land on the later singing. The sheet's own spacing says which one is meant.
+    if (n === 0 && sheetT && sheetT.length === lines.length) for (let i = 1; i < lines.length; i++) {
+      const by = lines[i - 1].t - sheetT[i - 1], far = q => lines[q].t - sheetT[q] - by; if (far(i) < 5) continue;
+      let z = i; while (z + 1 < lines.length && Math.abs(far(z + 1) - far(i)) < 3) z++;
+      const L = lines.slice(i, z + 1).map((l, q) => ({ ...l, t: sheetT[i + q] + by })), near = fitAt(L).sure;
+      if (near >= 0.32 && near >= 0.8 * fitAt(lines.slice(i, z + 1)).sure) lines.splice(i, L.length, ...L);
+    }
+    const fit = fitAt(lines);
+    if (fit.sure >= 0.32) return { lines, fit };
+  }
+  return null;
+}
 self.onmessage = async e => {
   const m = e.data; if (m.type === 'transcribe') { txQ = txQ.then(() => transcribe(m)); return; } if (m.type !== 'analyse') return;
   const T = {}, t0 = performance.now(); const lap = k => { T[k] = Math.round(performance.now() - t0); };
@@ -1119,6 +1151,10 @@ self.onmessage = async e => {
     const words = (out.chunks || []).map(c => [String(c.text).trim(), c.timestamp[0], c.timestamp[1] ?? c.timestamp[0] + 0.3]).filter(w => w[0]);
     let fit = null;
     if (fitM) { try { fit = await fitHeard(fitM, vocal16, m.lines || timed.lines.map(l => ({ t: l.t, words: l.text.split(/\s+/).filter(w => /[\p{L}\p{N}]/u.test(w)) }))); } catch (err) { fit = { words: [], sure: 0, err: String(err && err.message || err) }; } lap('fit'); }
+    if (iso && m.lines && fit && !fit.err && fit.sure < 0.28 && m.texts) {
+      let again = null; try { again = await timeAgain(gpu, vocal16, m.texts, m.lines.map(l => l.t)); } catch { if (gpu) try { again = await timeAgain(false, vocal16, m.texts, m.lines.map(l => l.t)); } catch {} }
+      if (again) { timed = { lines: again.lines }; fit = again.fit; } lap('again');
+    }
     post('done', { fit, words, timed: timed && timed.lines, text: out.text, timings: T, gpu, isolated: iso, audioSec: m.pcm.length / m.sr, pitch });
   } catch (err) { post('error', { msg: String(err && err.message || err), timings: T }); }
 };
@@ -1840,7 +1876,7 @@ function lrcSet(rec, dur) {
 }
 // Once the length is known, switch to the version that fits. Never after a word check, whose words belong to the lines it used.
 function lrcRefine(rec, dur) {
-  if (!rec || !(dur > 0) || !LRC_C[rec.key]?.length || rec.lrc?.state !== 'found' || rec.lrc.v !== LRC_V || rec.lrc.dur || analysisOk(rec) || anJob?.rec === rec) return;
+  if (!rec || !(dur > 0) || !LRC_C[rec.key]?.length || rec.lrc?.state !== 'found' || rec.lrc.via || rec.lrc.v !== LRC_V || rec.lrc.dur || analysisOk(rec) || anJob?.rec === rec) return;
   const changed = lrcSet(rec, dur); save();
   if (changed && rec === song) { buildMarks(); renderTiming(); }
 }
@@ -2623,7 +2659,7 @@ function startAnalysis(rec, pcm, sr, startSec, via, force) {
   if (!lines && !lyrics) { toast('No timed lyrics found, and the song note has no lyrics to time.'); return; }
   const plan = isoPlan(force || anForce); anForce = null;
   if (lyrics && !plan.iso) { anFail[rec.k] = 'timing the lyrics needs voice isolation, which is off or not possible here'; renderAnBadge(); if (!batch) offerTap(); return; }
-  anJob = { rec, lyrics, t0: performance.now(), via, startSec, pcm, sr, plan, isoWhy: plan.why || '' };
+  anJob = { rec, lyrics, note: rec === song ? plainLyrics().join('\n') : '', t0: performance.now(), via, startSec, pcm, sr, plan, isoWhy: plan.why || '' };
   delete anFail[rec.k]; anJobSave(true); renderAnBadge(); anLoad(rec.k);   // so the result can be compared with the one there is
   runAnalysis();
 }
@@ -2665,7 +2701,7 @@ function runAnalysis() {
       anJob = null; anJobSave(); anFail[job.rec.k] = String(m.msg).slice(0, 120); anState('Word check stopped: ' + m.msg + '. Lyric line timing is still used.'); renderAnBadge(); if (typeof renderStrip === 'function') renderStrip(); return;
     }
     anJob = null; anJobSave(); delete anFail[job.rec.k]; anDoneAt = Date.now();
-    if (job.lyrics && m.timed) {   // kept even if too few words are heard below: the lines are good for line timing
+    if (m.timed) {   // kept even if too few words are heard below: the lines are good for line timing
       lines = m.timed.map(l => ({ t: +(l.t + job.startSec).toFixed(2), text: l.text }));
       job.rec.lrc = { state: 'found', v: LRC_V, via: 'auto', lines }; job.rec.mod = Date.now(); save(); if (job.rec === song) { buildMarks(); renderTiming(); }
     }
@@ -2689,7 +2725,7 @@ function runAnalysis() {
     if (job.rec === song) { renderAnalysis(); if (typeof renderStrip === 'function') renderStrip(); }
     toast('Word check done for ' + job.rec.title + ': ' + Math.max(placed, al.matched) + ' of ' + al.total + ' words found by ear' + (iso ? '' : ', without voice isolation') + '. Took ' + Math.max(1, Math.round(secs / 60)) + ' min.');
   };
-  w.postMessage({ type: 'analyse', pcm: job.pcm, sr: job.sr, lines: job.plan.iso && lines ? fitLines(lines, job.startSec) : null, isolate: job.plan.iso, lyrics: job.lyrics });
+  w.postMessage({ type: 'analyse', pcm: job.pcm, sr: job.sr, lines: job.plan.iso && lines ? fitLines(lines, job.startSec) : null, isolate: job.plan.iso, lyrics: job.lyrics, texts: job.plan.iso && lines && !job.rec.lrc.via ? [lines.map(l => l.text).join('\n'), job.note || ''] : null });
 }
 
 // ---------- strict judging: every word, right word and right start ----------
@@ -3129,7 +3165,21 @@ async function runBatch(q, matches) {
     ${fails.length ? `<ul class="spaced">${fails.slice(0, 40).map(f => `<li><strong>${esc(f.title)}</strong>: ${esc(f.why)}</li>`).join('')}</ul>` : ''}`, [['Close', dlgClose, 'next']]);
   batch = null; renderBatchState();
 }
-async function waitAnalysis() { await waitFor(() => !anJob, 3 * 3600 * 1000); }
+// The word check's memory only comes back when its worker ends. A new one starts with the next song; its models are saved on this device.
+function endWorker() {
+  try { anWorker?.terminate(); } catch {}
+  anWorker = null; runChecks = 0; Object.keys(txWait).forEach(id => { const f = txWait[id]; delete txWait[id]; if (f) f(TX_NOT_RUN); });
+}
+let runChecks = 0; const FRESH_AFTER = 20;
+async function waitAnalysis() {
+  const job = anJob; let gpu = false; try { gpu = !!JSON.parse(localStorage.getItem('kc-anspeed')).gpu; } catch {}
+  await waitFor(() => !anJob, (gpu ? 15 : 180) * 60000);
+  if (job && anJob === job) {   // stuck: skip this song, so the run goes on
+    endWorker(); if (job.isoFlag) try { localStorage.removeItem(ISO_CRASH); } catch {}
+    anJob = null; anJobSave(); anFail[job.rec.k] = 'the word check got stuck and was skipped'; anState('Word check stopped: ' + anFail[job.rec.k] + '.'); renderAnBadge();
+  }
+  if (++runChecks >= FRESH_AFTER) endWorker();
+}
 const LATER = 'later';   // from batchOne: only hearing the whole original can help
 const NO_TAB = ' only plays in the pop-up window, which a silent run can’t hear';
 async function batchOne(v, files) {
@@ -4459,7 +4509,7 @@ document.addEventListener('click', e => {
 // ----- settings drawer and find box -----
 // Version numbers lead up to a public 1.0.0 (old 21.1 = 0.14.0). Only fixes and wording: raise the last number (0.15.1).
 // A new feature, or a change to practice, scoring or the look: raise the middle number (0.16.0). Set the date each time. Both apps show it at the top of Settings.
-const APP_VERSION = { number: '0.17.2', date: 'December 25, 2026' };
+const APP_VERSION = { number: '0.18.0', date: 'December 25, 2026' };
 $('appVersion').innerHTML = '<strong>Version ' + APP_VERSION.number + '</strong><br>' + APP_VERSION.date;
 // Updating from inside the app: read the published page, compare version numbers, then load the new page.
 let updNew = '', updBusy = false;
