@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Microphone test</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{margin:0;background:#15121f;color:#f4f0ff;font:500 24px/1.5 system-ui,sans-serif;padding:32px 24px 80px}
+main{max-width:860px;margin:0 auto;display:grid;gap:32px}
+h1{font-size:40px;line-height:1.15;margin:0}p{margin:0}
+#v{width:100%;max-width:480px;aspect-ratio:16/9;border-radius:16px;overflow:hidden;background:#000}#v iframe{width:100%;height:100%;border:0}
+button{font:700 30px/1.2 system-ui,sans-serif;padding:26px 36px;border:0;border-radius:20px;background:#ff5cc0;color:#1b0716;width:100%}button:disabled{background:#3a3350;color:#a79fc4}
+#say{font-size:34px;font-weight:700;line-height:1.3;min-height:2.6em}
+#bar{height:28px;border-radius:14px;background:#2b2540;overflow:hidden}#bar i{display:block;height:100%;width:0;background:#7be0a4}
+ol{list-style:none;margin:0;padding:0;display:grid;gap:20px}li{background:#221c33;border-radius:18px;padding:20px 24px}li b{display:block;font-size:28px}li.ok b{color:#7be0a4}li.no b{color:#ff9d7a}small{font-size:20px;color:#c3bbdd;overflow-wrap:anywhere}
+</style></head><body><main>
+<h1>Microphone test</h1>
+<p>Turn the volume up. No headphones. This page records and sends nothing.</p>
+<div id="v"><div id="yt"></div></div>
+<div id="say" role="status">Loading the song…</div>
+<div id="bar"><i></i></div>
+<button id="go" disabled>Start</button>
+<ol id="out"></ol>
+</main>
+<script src="https://www.youtube.com/iframe_api"></script>
+<script>
+const $ = i => document.getElementById(i), wait = t => new Promise(r => setTimeout(r, t)), AC = window.AudioContext || window.webkitAudioContext;
+const WAYS = [
+  { n: 'As the app does it now', early: false },
+  { n: 'Sound engine woken by your tap', early: true, wake: true },
+  { n: 'Told the iPad: play and record', early: true, wake: true, session: true },
+  { n: 'Mic opened after the song starts', early: true, wake: true, session: true, late: true },
+];
+let p, at = -1, M = null; const res = [];
+function onYouTubeIframeAPIReady() { p = new YT.Player('yt', { videoId: 'ni3bpTydLd8', playerVars: { playsinline: 1, controls: 0 }, events: { onReady: () => { $('go').disabled = false; say('Tap Start. You’ll hear the song for a moment.'); }, onError: e => say('The song didn’t load (' + e.data + ').') } }); }
+const say = t => { $('say').textContent = t; };
+const level = () => { if (!M) return 0; M.an.getFloatTimeDomainData(M.b); let s = 0; for (const v of M.b) s += v * v; return Math.sqrt(s / M.b.length); };
+setInterval(() => { $('bar').firstChild.style.width = Math.min(100, level() / 0.04 * 100) + '%'; }, 60);
+async function hear(ms) { const a = [], e = performance.now() + ms; while (performance.now() < e) { a.push(level()); await wait(40); } a.sort((x, y) => x - y); return a[Math.floor(a.length * 0.9)]; }
+const facts = () => { const t = M && M.s.getAudioTracks()[0]; return t ? M.c.state + '/' + (t.muted ? 'muted' : 'live') : 'none'; };
+function closeMic() { if (!M) return; M.s.getTracks().forEach(t => t.stop()); clearInterval(M.w); M.c.close().catch(() => {}); M = null; }
+async function openMic(W, early) {
+  const s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+  const c = early || new AC(), an = c.createAnalyser(); an.fftSize = 2048; c.createMediaStreamSource(s).connect(an);
+  const g = c.createGain(); g.gain.value = 0; an.connect(g); g.connect(c.destination);
+  M = { s, c, an, b: new Float32Array(2048), w: W.wake ? setInterval(() => { if (c.state !== 'running' && c.state !== 'closed') c.resume().catch(() => {}); }, 300) : 0 };
+}
+async function way(i) {
+  const W = WAYS[i]; let early = null; if (W.early) { early = new AC(); early.resume().catch(() => {}); }
+  try { if (navigator.audioSession) navigator.audioSession.type = W.session ? 'play-and-record' : 'auto'; } catch {}
+  const r = { n: W.n }; p.seekTo(8, true);
+  if (!W.late) { say('Test ' + (i + 1) + '. Talk or count out loud…'); await openMic(W, early); await wait(400); r.a = await hear(3000); r.fa = facts(); }
+  say('Test ' + (i + 1) + '. Now stay quiet. The song plays…'); p.playVideo(); for (let k = 0; k < 25 && p.getPlayerState() !== 1; k++) await wait(200); r.played = p.getPlayerState() === 1;
+  if (W.late) { await wait(1000); await openMic(W, early); } await wait(700); r.b = await hear(3500); r.fb = facts();
+  p.pauseVideo(); await wait(900); say('Test ' + (i + 1) + '. Talk or count out loud again…'); r.c = await hear(3500); r.fc = facts(); r.mic = M.s.getAudioTracks()[0].label || 'no name';
+  closeMic(); return r;
+}
+const f = x => x == null ? 'not tested' : x < 0.00001 ? 'nothing' : x.toFixed(4);
+function show(r) { const ok = r.played && r.b > 0.0008 && r.c > 0.0008, li = document.createElement('li'); li.className = ok ? 'ok' : 'no'; const b = document.createElement('b'), s = document.createElement('small'); b.textContent = (res.length) + '. ' + r.n + ': ' + (r.err ? 'stopped' : !r.played ? 'the song didn’t play' : ok ? 'hears you' : 'goes silent');
+  s.textContent = r.err || `Before ${f(r.a)} · song ${f(r.b)} · after ${f(r.c)} · ${[r.fa, r.fb, r.fc].filter(Boolean).join(' ')} · ${r.mic}`; li.append(b, s); $('out').append(li); }
+$('go').onclick = async () => {
+  $('go').disabled = true;
+  if (at < 0) { p.playVideo(); await wait(3500); const ok = p.getPlayerState() === 1; p.pauseVideo(); if (!ok) { say('The song didn’t start. Tap the video once, then tap Start again.'); $('go').disabled = false; return; } at = 0; }
+  else { let r; try { r = await way(at); } catch (e) { r = { n: WAYS[at].n, err: String(e && e.message || e) }; closeMic(); try { p.pauseVideo(); } catch {} } res.push(r); show(r); at++; }
+  if (at < WAYS.length) { $('go').textContent = 'Start test ' + (at + 1) + ' of ' + WAYS.length; say(at ? 'Done. Tap for the next test.' : 'Good. If Safari asks for the microphone, tap Allow.'); $('go').disabled = false; }
+  else { $('go').remove(); say('All done. Take a photo of the results below.'); $('out').scrollIntoView({ behavior: 'smooth' }); }
+};
+</script></body></html>
