@@ -96,7 +96,7 @@ rep('  <div id="setupState" style="display:none"></div>', '''  <div id="setupSta
         <button id="listBtn" class="big">Update from PC</button>
         <input type="file" id="listFile" multiple style="display:none">
         <p class="hint">In your vault, open <strong>Karaoke Top-Level</strong>. Pick <strong>Karaoke Coach for iPad</strong>. Do this after you add songs or practice on the PC.</p>
-        <p class="hint">Word checks made on the PC: also pick <strong>analysis</strong> in <strong>Karaoke Coach data</strong>. You can pick both at once.</p>
+        <p class="hint">Word checks made on the PC: open <strong>Karaoke Coach data</strong> and pick every file that starts with <strong>analysis</strong>.</p>
       </div>
       <div>
         <strong>Send this iPad's practice to the PC</strong>

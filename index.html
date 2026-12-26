@@ -507,7 +507,7 @@ body.blindOn #lyricsHid,body.blindOn #spotsHid{display:block}
         <button id="listBtn" class="big">Update from PC</button>
         <input type="file" id="listFile" multiple style="display:none">
         <p class="hint">In your vault, open <strong>Karaoke Top-Level</strong>. Pick <strong>Karaoke Coach for iPad</strong>. Do this after you add songs or practice on the PC.</p>
-        <p class="hint">Word checks made on the PC: also pick <strong>analysis</strong> in <strong>Karaoke Coach data</strong>. You can pick both at once.</p>
+        <p class="hint">Word checks made on the PC: open <strong>Karaoke Coach data</strong> and pick every file that starts with <strong>analysis</strong>.</p>
       </div>
       <div>
         <strong>Send this iPad's practice to the PC</strong>
@@ -3320,7 +3320,35 @@ async function loadVault(refresh) {
   fillFilters(); renderAdv();
 }
 // Vault songs with no karaoke video link are left out: there is nothing to practice with.
-const vaultHits = q => { q = norm(q); return q ? vaultSongs.filter(s => ytId(s.video) && norm(s.title + ' ' + (s.artist || '') + ' ' + (s.creator || '')).includes(q)) : []; };
+const vaultHits = q => findSongs(vaultSongs.filter(s => ytId(s.video)), q, s => [s.title, (s.artist || '') + ' ' + (s.creator || '')]);
+// Search text: no accents, apostrophes (straight or curly, as iPads type them) or other signs. "I’ll", "I'll" and "ill" are the same.
+const findKey = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/['’‘ʼ`´]/g, '').replace(/&/g, ' and ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+// One letter wrong, missing, extra, or two swapped.
+function nearWord(a, b) {
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0; while (i < a.length && a[i] === b[i]) i++;
+  const x = a.slice(i), y = b.slice(i);
+  return x.slice(1) === y.slice(1) || x.slice(1) === y || x === y.slice(1) || (x[0] === y[1] && x[1] === y[0] && x.slice(2) === y.slice(2));
+}
+// 0 = no match; higher is better. title and rest come from findKey, q too.
+function findScore(q, title, rest) {
+  if (title === q) return 7;
+  if (title.startsWith(q + ' ')) return 6;
+  if (title.startsWith(q)) return 5;
+  if ((' ' + title).includes(' ' + q)) return 4;
+  const all = title + ' ' + rest, words = all.split(' '), qs = q.split(' ');
+  if (qs.every(w => words.some(x => x.startsWith(w)))) return 3;
+  if (all.includes(q)) return 2;
+  return 0;
+}
+const findNear = (q, title, rest) => { const words = (title + ' ' + rest).split(' '); return q.split(' ').every(w => words.some(x => x.startsWith(w) || (w.length > 3 && (nearWord(w, x) || nearWord(w, x.slice(0, w.length)))))); };
+function findSongs(list, q, parts) {
+  q = findKey(q); if (!q) return [];
+  const rows = list.map((s, i) => { const [t, r] = parts(s).map(findKey); return { s, i, t, r, n: findScore(q, t, r) }; });
+  const hits = rows.filter(x => x.n);
+  // Nothing matches as typed: allow one wrong letter in a word.
+  return (hits.length ? hits : rows.filter(x => findNear(q, x.t, x.r))).sort((a, b) => b.n - a.n || a.i - b.i).map(x => x.s);
+}
 let qsState = { yt: null, busy: '' };
 function renderQS() {
   const q = $('qs').value.trim(), panel = $('qsPanel');
@@ -3529,10 +3557,10 @@ function fillFilters() {
 }
 const COLS = [['title', 'Title'], ['artist', 'Artist'], ['channel', 'Video channel'], ['status', 'Status'], ['spots', 'Spots'], ['open', 'Unmastered'], ['reps', 'Repeats'], ['used', 'Last practiced'], ['best', 'Best score'], ['blindBest', 'Best blindfolded'], ['last', 'Last score'], ['plays', 'Plays here']];
 function renderAdv() {
-  const q = norm($('fText').value), A = $('fArtist').value, S = $('fStatus').value, C = $('fChannel').value, W = $('fWhen').value;
+  const text = $('fText').value, A = $('fArtist').value, S = $('fStatus').value, C = $('fChannel').value, W = $('fWhen').value;
   const now = Date.now();
-  const rows = allRows().filter(r =>
-    (!q || norm(r.title + ' ' + r.artist + ' ' + r.channel).includes(q)) &&
+  const found = allRows();
+  const rows = (findKey(text) ? findSongs(found, text, r => [r.title, r.artist + ' ' + r.channel]) : found).filter(r =>
     (!A || r.artist === A) && (!S || r.status === S) && (!C || r.channel === C) &&
     (!W || (W === 'never' ? !r.used : (r.used && now - r.used <= +W * 86400000))) &&
     (!$('fHasSpots').checked || r.spots) && (!$('fOpen').checked || r.open) &&
@@ -4509,7 +4537,7 @@ document.addEventListener('click', e => {
 // ----- settings drawer and find box -----
 // Version numbers lead up to a public 1.0.0 (old 21.1 = 0.14.0). Only fixes and wording: raise the last number (0.15.1).
 // A new feature, or a change to practice, scoring or the look: raise the middle number (0.16.0). Set the date each time. Both apps show it at the top of Settings.
-const APP_VERSION = { number: '0.18.0', date: 'December 25, 2026' };
+const APP_VERSION = { number: '0.18.1', date: 'December 25, 2026' };
 $('appVersion').innerHTML = '<strong>Version ' + APP_VERSION.number + '</strong><br>' + APP_VERSION.date;
 // Updating from inside the app: read the published page, compare version numbers, then load the new page.
 let updNew = '', updBusy = false;
