@@ -997,15 +997,42 @@ async function retry(fn, stage) {
 }
 const hasGPU = async () => { try { const a = self.navigator.gpu && await self.navigator.gpu.requestAdapter(); return !!a && !a.isFallbackAdapter && !(a.info && a.info.isFallbackAdapter); } catch { return false; } };
 let txQ = Promise.resolve();   // one line at a time: the model is loaded once and never runs twice at once
+// How well each lyric word fits the sound, given the words before it: the mean log chance the word model gives it. Near 0 is sure; a wrong word is about -8.
+async function wordsFit(pcm, words) {
+  const { Tensor } = await import(TJS), tk = live.tokenizer, { input_features } = await live.processor(pcm);
+  const ids = tk.model.convert_tokens_to_ids(['<|startoftranscript|>', '<|notimestamps|>']), head = ids.length, own = [];
+  words.forEach((w, k) => tk.encode(' ' + w, { add_special_tokens: false }).forEach(t => { ids.push(t); own.push(k); }));
+  const { logits } = await live.model({ input_features, decoder_input_ids: new Tensor('int64', BigInt64Array.from(ids, BigInt), [1, ids.length]) });
+  const V = logits.dims[2], d = logits.data, sum = words.map(() => [0, 0]);
+  own.forEach((k, i) => {
+    const b = (head + i - 1) * V; let mx = -Infinity, z = 0; for (let v = 0; v < V; v++) if (d[b + v] > mx) mx = d[b + v];
+    for (let v = 0; v < V; v++) z += Math.exp(d[b + v] - mx);
+    sum[k][0] += d[b + ids[head + i]] - mx - Math.log(z); sum[k][1]++;
+  });
+  return sum.map(([a, n]) => n ? a / n : null);
+}
+// words: the line's words, with the neighbours that sound in the same piece. Returns [seconds of the first letter, how sure (0 to 1)] for each.
+let letters = null;
+async function wordStarts(pcm, words) {
+  letters = letters || loadCtc().catch(err => { letters = null; throw err; });
+  const { ort, s } = await letters, x = new Float32Array(pcm.length); let mu = 0, sd = 0;
+  for (const v of pcm) mu += v; mu /= pcm.length; for (const v of pcm) sd += (v - mu) ** 2; sd = Math.sqrt(sd / pcm.length) + 1e-5; for (let i = 0; i < x.length; i++) x[i] = (pcm[i] - mu) / sd;
+  const o = (await s.run({ [s.inputNames[0]]: new ort.Tensor('float32', x, [1, x.length]) }))[s.outputNames[0]], L = await o.getData(), T = o.dims[1], V = o.dims[2], E = new Float32Array(T * V);
+  for (let t = 0; t < T; t++) { let mx = -1e9, z = 0; const k = t * V; for (let v = 0; v < V; v++) mx = Math.max(mx, L[k + v]); for (let v = 0; v < V; v++) z += Math.exp(L[k + v] - mx); z = Math.log(z) + mx; for (let v = 0; v < V; v++) E[k + v] = L[k + v] - z; }
+  const r = ctcAlign(E, T, V, CTC_VOCAB, words); return r && r.map(w => [w.s, w.p]);
+}
 async function transcribe(m) {
+  if (m.type === 'warm') { try { letters = letters || loadCtc(); await letters; } catch { letters = null; } post('warm', { ok: !!letters }); return; }
+  let times = null; if (m.near) try { times = await wordStarts(m.near.pcm, m.near.words); } catch {}
   try {
     if (!live) {
       const gpu = await hasGPU(); const { pipeline, env } = await import(TJS); env.allowLocalModels = false;
       live = await pipeline('automatic-speech-recognition', m.model, { device: gpu ? 'webgpu' : 'wasm', dtype: gpu ? { encoder_model: 'fp32', decoder_model_merged: 'q4' } : 'q8' });
     }
-    const out = await live(m.pcm, {});
-    post('text', { id: m.id, text: out.text || '' });
-  } catch (err) { post('text', { id: m.id, text: null, err: String(err && err.message || err) }); }
+    const fit = m.words ? await wordsFit(m.pcm, m.words).catch(() => null) : null;
+    const out = fit && fit.every(f => f > m.fits) ? { text: '' } : await live(m.pcm, {});   // all words fit: no need to write down what was sung
+    post('text', { id: m.id, text: out.text || '', fit, times });
+  } catch (err) { post('text', { id: m.id, text: null, times, err: String(err && err.message || err) }); }
 }
 
 // ----- word times by letter: fits each known lyric line, with the lines next to it, to the letters heard in the voice -----
@@ -1104,7 +1131,7 @@ function timeTexts(fr, texts, vocab, sheetT) {
   return null;
 }
 self.onmessage = async e => {
-  const m = e.data; if (m.type === 'transcribe') { txQ = txQ.then(() => transcribe(m)); return; } if (m.type !== 'analyse') return;
+  const m = e.data; if (m.type === 'transcribe' || m.type === 'warm') { txQ = txQ.then(() => transcribe(m)); return; } if (m.type !== 'analyse') return;
   const T = {}, t0 = performance.now(); const lap = k => { T[k] = Math.round(performance.now() - t0); };
   try {
     const gpu = m.noGPU ? false : await hasGPU();
@@ -2602,7 +2629,7 @@ function getWorker() {
   if (!anWorker) {
     const src = $('kcWorkerSrc').textContent;
     anWorker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })), { type: 'module' });
-    anWorker.onmessage = e => { const m = e.data; if (m.type === 'text') { const f = txWait[m.id]; delete txWait[m.id]; if (f) f(m.text == null ? TX_NOT_RUN : m.text); return; }   // an error in the word model is not the singer's mistake
+    anWorker.onmessage = e => { const m = e.data; txLast = performance.now(); if (m.type === 'text' || m.type === 'warm') { if (m.times || m.ok) letterMark('ok'); if (m.type === 'warm') { txWarm = m.ok ? 2 : 0; return; } const f = txWait[m.id]; delete txWait[m.id]; if (f) f(m.text == null ? TX_NOT_RUN : m.text, m.fit, m.times); return; }   // an error in the word model is not the singer's mistake
       if (anHandler) anHandler(m); };
     anWorker.onerror = ev => { if (anJob) { const k = anJob.rec.k; anJob = null; anJobSave(); anFail[k] = 'it could not start (' + (ev.message || 'this browser blocked it') + ')'; anState('Word check could not start: ' + (ev.message || 'this browser blocked it') + '.'); renderAnBadge(); } };
   }
@@ -2728,9 +2755,145 @@ function runAnalysis() {
   w.postMessage({ type: 'analyse', pcm: job.pcm, sr: job.sr, lines: job.plan.iso && lines ? fitLines(lines, job.startSec) : null, isolate: job.plan.iso, lyrics: job.lyrics, texts: job.plan.iso && lines && !job.rec.lrc.via ? [lines.map(l => l.text).join('\n'), job.note || ''] : null });
 }
 
+// ---------- the song's own sound, learned once, taken out of the microphone ----------
+// On a speaker the microphone hears the karaoke as loudly as the singer. The app hears the song once while the singer is quiet
+// ("learn"), keeps its loudness per pitch band every 20 ms of karaoke time, and takes that out of every later run on this device.
+// Recordings never leave the device: only these loudness numbers are kept (IndexedDB, not synced).
+const REF = (() => {
+  const SR = 16000, N = 1024, H = 160, HOP = 0.02, LO = 8;
+  const edges = []; for (let b = LO; b < 128; b++) edges.push(b); for (let b = 128; b < 384; b += 2) edges.push(b); edges.push(384);
+  const NB = edges.length - 1, win = Float32Array.from({ length: N }, (_, i) => 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N));
+  // Loudness where nobody sings against the singing; null when there is too little to tell.
+  const pick = (a, x) => { a = a.slice(-6000).sort((m, n) => m - n); return a[Math.floor(a.length * x)]; }, share = (q, v) => q.length > 100 && v.length > 100 ? pick(q, 0.6) / (pick(v, 0.7) + 1e-6) : null;
+  // plain radix-2 FFT, in place
+  const rev = new Uint16Array(N), cs = new Float32Array(N / 2), sn = new Float32Array(N / 2);
+  for (let i = 0, j = 0; i < N; i++) { rev[i] = j; let m = N >> 1; while (m >= 1 && j & m) { j ^= m; m >>= 1; } j |= m; }
+  for (let i = 0; i < N / 2; i++) { cs[i] = Math.cos(2 * Math.PI * i / N); sn[i] = Math.sin(2 * Math.PI * i / N); }
+  function fft(re, im, inv) {
+    for (let i = 0; i < N; i++) { const j = rev[i]; if (j > i) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; } }
+    for (let s = 2; s <= N; s <<= 1) { const h = s >> 1, q = N / s; for (let i = 0; i < N; i += s) for (let k = 0; k < h; k++) {
+      const c = cs[k * q], d = inv ? sn[k * q] : -sn[k * q], a = i + k, b = a + h, x = re[b] * c - im[b] * d, y = re[b] * d + im[b] * c; re[b] = re[a] - x; im[b] = im[a] - y; re[a] += x; im[a] += y; } }
+    if (inv) for (let i = 0; i < N; i++) { re[i] /= N; im[i] /= N; }
+  }
+  const spec = (x, at) => { const re = new Float32Array(N), im = new Float32Array(N); for (let i = 0; i < N; i++) re[i] = (x[at + i] || 0) * win[i]; fft(re, im); return { re, im }; };
+  function bands(sp) { const o = new Float32Array(NB); for (let b = 0; b < NB; b++) { let s = 0; for (let i = edges[b]; i < edges[b + 1]; i++) s += sp.re[i] ** 2 + sp.im[i] ** 2; o[b] = Math.sqrt(s); } return o; }
+  const Q = m => Math.max(0, Math.min(255, Math.round((20 * Math.log10(m + 1e-6) + 90) / 0.5))), DQ = Float32Array.from({ length: 256 }, (_, v) => v ? 10 ** ((v * 0.5 - 90) / 20) : 0);
+  // The microphone as one even stream at 16 kHz with its karaoke time. A jump (seek, stall) starts a new piece.
+  class Stream {
+    constructor() { this.x = new Float32Array(SR * 40); this.rest = new Float32Array(0); this.n = 0; this.base = 0; this.off = []; this.fr = []; this.next = 0; this.left = 0; this.piece = 0; }
+    push(pcm, sr, k0, rate) {
+      // to 16 kHz: the mean of the samples in each step, with the rest carried over so blocks join without clicks
+      const r = sr / SR, x = new Float32Array(this.rest.length + pcm.length), out = []; x.set(this.rest); x.set(pcm, this.rest.length); let p = this.left;
+      for (; p + r <= x.length; p += r) { let s = 0, c = 0; for (let j = Math.floor(p), z = Math.max(j + 1, Math.floor(p + r)); j < z; j++) { s += x[j]; c++; } out.push(s / c); }
+      this.rest = x.slice(Math.floor(p)); this.left = p - Math.floor(p);
+      const o = k0 - this.n / SR * rate, med = this.off.length ? [...this.off].sort((a, b) => a - b)[this.off.length >> 1] : o;
+      if (rate !== this.rate || Math.abs(o - med) > 0.25) { this.off = []; this.piece++; this.rate = rate; this.next = this.n; }
+      this.off.push(o); if (this.off.length > 25) this.off.shift();
+      if (this.n - this.base + out.length > this.x.length) { const cut = SR * 20; this.x.copyWithin(0, cut); this.base += cut; }
+      this.x.set(out, this.n - this.base); this.n += out.length;
+      const K = [...this.off].sort((a, b) => a - b)[this.off.length >> 1], fresh = [];
+      while (this.next + N <= this.n) { const a = this.next; if (a >= this.base) { const sp = spec(this.x, a - this.base); fresh.push({ s: a, kt: K + (a + N / 2) / SR * rate, y: bands(sp), piece: this.piece }); } this.next += H; }
+      return fresh;
+    }
+  }
+  // Learning: keep each 20 ms of the song.
+  class Learn {
+    constructor(dur) { // dur: seconds of karaoke
+      this.st = new Stream(); this.n = Math.ceil(dur / HOP) + 1; this.d = new Uint8Array(this.n * NB); this.got = new Uint8Array(this.n); }
+    push(pcm, sr, k0, rate) { for (const f of this.st.push(pcm, sr, k0, rate)) { const i = Math.round(f.kt / HOP); if (i >= 0 && i < this.n && !this.got[i]) { this.got[i] = 1; for (let b = 0; b < NB; b++) this.d[i * NB + b] = Q(f.y[b]); } } }
+    // share of a..b (karaoke seconds) that was heard
+    heard(a, b) { let n = 0, g = 0; for (let i = Math.max(0, Math.ceil(a / HOP)); i <= b / HOP && i < this.n; i++) { n++; g += this.got[i]; } return n ? g / n : 0; }
+    // mean loudness, to notice a dead microphone
+    loud() { let s = 0, c = 0; for (let i = 0; i < this.n; i += 5) if (this.got[i]) { for (let b = 0; b < NB; b++) s += DQ[this.d[i * NB + b]]; c++; } return c ? s / c / NB * SCALE : 0; }
+    done() { for (let i = 1; i < this.n; i++) if (!this.got[i]) this.d.copyWithin(i * NB, (i - 1) * NB, i * NB); return { v: 1, nb: NB, hop: HOP, n: this.n, d: this.d }; }
+  }
+  // A run: quiet(kt) says where the lyrics have no words; there the microphone hears only the song.
+  class Clean {
+    constructor(ref, quiet, prev) { this.ref = ref; this.quiet = quiet; this.st = new Stream(); this.f = []; this.done = 0; this.lag = 0; this.locked = 0; this.g = null; this.since = 0; this.gaps = []; this.q = []; this.v = []; this.qr = [];
+      if (prev && prev.ref === ref) { this.lag = prev.lag; this.lags = prev.lags; this.locked = prev.locked; this.g = prev.g; this.gaps = prev.gaps; }  }
+    push(pcm, sr, k0, rate) { this.f.push(...this.st.push(pcm, sr, k0, rate)); if (this.f.length > 7000) { this.f.splice(0, 1000); this.done -= 1000; } }
+    at(kt, o) { const R = this.ref, p = kt / HOP, i = Math.max(0, Math.min(R.n - 2, Math.floor(p))), w = Math.max(0, Math.min(1, p - i)), a = i * NB, z = a + NB, d = R.d; for (let b = 0; b < NB; b++) o[b] = DQ[d[a + b]] * (1 - w) + DQ[d[z + b]] * w; return o; }
+    // How far this run's clock is from the learned one: where the beats fall together.
+    align(from, to) {
+      const G = 24, w = Math.ceil(NB / G), sum = y => { const o = new Float32Array(G); for (let b = 0; b < NB; b++) o[b / w | 0] += y[b] ** 2; for (let g = 0; g < G; g++) o[g] = Math.log(o[g] + 1e-7); return o; };
+      const quiet = this.f.filter(f => f.quiet ??= this.quiet(f.kt)).slice(-700), F = quiet.length > 200 ? quiet : this.f.slice(from, to), Y = F.map(f => f.g || (f.g = sum(f.y))), t = new Float32Array(NB), wide = this.locked < 4 || this.locked % 8 === 0, M = wide ? 40 : 4; let best = -1, bl = this.lag, here = -1;
+      const R = new Map(), ref = kt => { const i = Math.round(kt / 0.01); let v = R.get(i); if (!v) R.set(i, v = sum(this.at(i * 0.01, t))); return v; };
+      for (let l = -M; l <= M; l++) {
+        const L = this.lag + l * 0.01; let xy = 0, xx = 0, yy = 0;
+        for (let i = 3; i < F.length; i += 1) { if (F[i].s - F[i - 3].s !== 3 * H) continue; const a = ref(F[i].kt + L), b = ref(F[i - 3].kt + L), p = Y[i], q = Y[i - 3]; for (let g = 1; g < G; g++) { const u = Math.max(0, p[g] - q[g]), v = Math.max(0, a[g] - b[g]); xy += u * v; xx += u * u; yy += v * v; } }
+        const c = xy / Math.sqrt(xx * yy + 1e-9); if (c > best) { best = c; bl = L; } if (l >= -4 && l <= 4 && c > here) here = c;
+      }
+      this.corr = best; if (best < 0.3) { if (this.locked) this.locked++; return; }
+      if (wide && this.locked >= 4 && Math.abs(bl - this.lag) > 0.045) { if (best < here * 1.25) { this.locked++; return; } this.lags = []; this.gaps = []; }   // it fits clearly better somewhere else
+      // the beat of a repeating song can fit in more than one place: go by the middle of the last finds
+      this.lags = [...(this.lags || []), bl].slice(-9); this.lag = [...this.lags].sort((a, b) => a - b)[this.lags.length >> 1]; this.locked++;
+    }
+    // Works out all frames that have come in: energy with the song taken out. Returns [{kt, e}].
+    flush() {
+      const n = this.f.length, out = []; if (n - this.done < 1) return out;
+      const from = Math.max(0, n - 600); if (n - from > 150) this.align(from, n);
+      const t = new Float32Array(NB), t2 = new Float32Array(NB);
+      for (let i = this.done; i < n; i++) { const f = this.f[i]; if (i % 2 && this.quiet(f.kt)) { this.gaps.push({ y: f.y, t: this.at(f.kt + this.lag, new Float32Array(NB)) }); } }
+      if (this.gaps.length > 600) this.gaps.splice(0, this.gaps.length - 600);
+      if (!this.g || (this.since += n - this.done) > 200) { this.gain(); this.since = 0; }
+      const g = this.g;
+      for (let i = this.done; i < n; i++) {
+        const f = this.f[i], r = f.m = new Float32Array(NB); this.at(f.kt + this.lag - 0.012, t); this.at(f.kt + this.lag + 0.012, t2); let e = 0, raw = 0;
+        for (let b = 0; b < NB; b++) { const s = Math.max(t[b], t2[b]) * g[b], y2 = f.y[b] ** 2, k = Math.max(0, y2 - s * s); r[b] = y2 ? Math.sqrt(k / y2) : 0; e += k; raw += y2; }
+        f.e = Math.sqrt(e) * SCALE; f.raw = Math.sqrt(raw) * SCALE; out.push({ kt: f.kt, e: f.e, raw: f.raw }); if (this.quiet(f.kt)) { this.q.push(f.e); this.qr.push(f.raw); } else this.v.push(f.e);
+      }
+      this.done = n; return out;
+    }
+    // Loudness of the song here against the learned one, per band: from the places without words; before there are any, from the quieter side of what is heard.
+    gain() {
+      const use = this.gaps.length >= 60, src = use ? this.gaps : this.f.slice(-600).map(f => ({ y: f.y, t: this.at(f.kt + this.lag, new Float32Array(NB)) }));
+      const g = new Float32Array(NB), n = src.length, T = new Float32Array(n);
+      for (let b = 0; b < NB; b++) {
+        for (let i = 0; i < n; i++) T[i] = src[i].t[b];
+        const mid = T.slice().sort()[n >> 1], v = []; for (let i = 0; i < n; i++) if (T[i] >= mid && T[i] > 1e-4) v.push(src[i].y[b] / T[i]);   // only where the song sounds in this band
+        v.sort((x, y) => x - y); g[b] = v.length > 10 ? v[Math.floor(v.length * (use ? 0.6 : 0.3))] * 1.6 : 1.6;
+      }
+      this.g = g.map((x, b) => { let s = 0, c = 0; for (let j = Math.max(0, b - 2); j <= Math.min(NB - 1, b + 2); j++) { s += g[j]; c++; } return Math.min(40, s / c); });
+    }
+    // What is left of the song where nobody sings, against the singing: near 0 when the learned sound still fits.
+    left() { return share(this.q, this.v); }
+    // The same for the song as the microphone hears it: near 0 with headphones on.
+    song() { return share(this.qr, this.v); }
+    // The run's sound from a to b (karaoke seconds) with the song taken out, for the word model.
+    pcm(a, b) {
+      const F = this.f.filter(f => f.kt >= a && f.kt <= b && f.m && f.s >= this.st.base); if (F.length < 10) return null;
+      const s0 = F[0].s, len = F[F.length - 1].s + N - s0, o = new Float32Array(len), w = new Float32Array(len);
+      for (const f of F) { const sp = spec(this.st.x, f.s - this.st.base); for (let i = 0; i <= N / 2; i++) { let m = 0; if (i >= LO && i < 384) { const b = i < 128 ? i - LO : 120 + ((i - 128) >> 1); m = Math.max(0.03, f.m[b]); } sp.re[i] *= m; sp.im[i] *= m; if (i && i < N / 2) { sp.re[N - i] *= m; sp.im[N - i] *= m; } }
+        fft(sp.re, sp.im, true); const at = f.s - s0; for (let i = 0; i < N; i++) { o[at + i] += sp.re[i] * win[i]; w[at + i] += win[i] ** 2; } }
+      for (let i = 0; i < len; i++) o[i] /= Math.max(w[i], 0.1); return { pcm: o, sr: SR, k0: F[0].kt - N / 2 / SR * (this.st.rate || 1) };
+    }
+  }
+  const SCALE = Math.sqrt(2 / (N * N * 0.375));   // back to the loudness the microphone gave
+  return { Learn, Clean, Stream, share, NB, HOP, SR };
+})();
+
+// Learned songs, by karaoke video, on this device only. The newest 40 are kept (about 3 MB each).
+const refDb = () => new Promise((ok, no) => { const r = indexedDB.open('kc-sound', 1); r.onupgradeneeded = () => r.result.createObjectStore('ref', { keyPath: 'k' }); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+const refDo = async (mode, f) => { const db = await refDb(); try { return await new Promise((ok, no) => { const t = db.transaction('ref', mode), q = f(t.objectStore('ref')); t.oncomplete = () => ok(q?.result); t.onerror = t.onabort = () => no(t.error); }); } finally { db.close(); } };
+let refNow = null, learn = null;
+async function refLoad() {
+  const k = song?.k; if (refNow && refNow.k === k) return; refNow = null; if (!k) return;
+  try { const r = await refDo('readonly', o => o.get(k)); if (song?.k === k && r?.v === 1 && r.nb === REF.NB) { refNow = r; if (G?.step === 'setup') renderGuide(); } } catch {}
+}
+async function refSave(r) {
+  await refDo('readwrite', o => o.put(r));
+  const all = await refDo('readonly', o => o.getAllKeys()); if (all.length > 40) { const old = []; for (const k of all) { const x = await refDo('readonly', o => o.get(k)); old.push([x.at || 0, k]); } old.sort((a, b) => a[0] - b[0]); for (const [, k] of old.slice(0, all.length - 40)) await refDo('readwrite', o => o.delete(k)); }
+}
+// Where the lyrics have no words: nobody sings there.
+function quietPlaces(s, a = 0, b = Infinity) {
+  const W = s.analysis?.words || [], last = W.length ? W[W.length - 1][2] : 0, m = new Uint8Array(Math.ceil((last + 2) * 20));
+  W.forEach(w => { for (let i = Math.max(0, Math.floor((w[1] - 0.4) * 20)); i <= (w[2] + 0.5) * 20 && i < m.length; i++) m[i] = 1; });
+  return t => t >= a && t <= b && t < last + 1.5 && !m[Math.max(0, Math.round(t * 20))];
+}
 // ---------- strict judging: every word, right word and right start ----------
 // Grades: c Clean, k Close, l Late, e Early, w Wrong word, m Missed, x Cut short. Points: c 1, k 0.5, others 0.
 const SJ_LIVE_MODEL = 'onnx-community/whisper-tiny.en';
+const SJ_FITS = -4;   // tried on real singing: 95% of the right words pass, similar wrong words don't
 // How closely runs are judged. Picked on the guided practice setup screen; kept in data.level (synced).
 const LEVELS = {
   strict:   { name: 'Strict',   clean: 0.05, close: 0.10, unclearWrong: true,  miss: 0.6,  sim: 0.9, lineTiming: false },
@@ -2745,6 +2908,12 @@ const runLevel = r => r.level || (r.v === 2 ? 'strict' : 'relaxed');
 const levelName = v => (LEVELS[v] || LEVELS.strict).name;
 const GRADE_PTS = { c: 1, k: 0.5 };
 let sj = null;   // { frames: {kt:[], e:[]}, blocks: [{pcm, k0, k1}], grades: {idx: g}, pending: Set, lineDone: Set }
+let txLast = 0, txWarm = 0;   // last sign of life from the worker; 1 = getting the letter model, 2 = it is ready
+// A device that runs out of memory on the letter model reloads the page. Then it stays off here: timing is left unjudged, never guessed.
+const letterMark = v => { try { localStorage.setItem('kc-letters', v); } catch {} };
+const lettersOff = (() => { try { const v = localStorage.getItem('kc-letters'); if (v === 'trying') { localStorage.setItem('kc-letters', 'off:' + Date.now()); return true; } return !!v && v.startsWith('off') && Date.now() - +v.slice(4) < 14 * 864e5; } catch { return false; } })();
+addEventListener('pagehide', () => { try { if (localStorage.getItem('kc-letters') === 'trying') localStorage.removeItem('kc-letters'); } catch {} });
+function warmLetters() { if (lettersOff || txWarm || !analysisOk()) return; txWarm = 1; if (localStorage.getItem('kc-letters') !== 'ok') letterMark('trying'); getWorker().postMessage({ type: 'warm' }); }
 let txId = 0; const txWait = {}; const TX_NOT_RUN = { notRun: true };
 function strictOn() { return cfg().strict !== false && analysisOk(); }
 function sjLines(s) {
@@ -2753,21 +2922,35 @@ function sjLines(s) {
   (a.wl || [a.words.length]).forEach((n, li) => { if (n) out.push({ li, from: i, to: i + n - 1, s: a.words[i][1], e: a.words[i + n - 1][2] }); i += n; });
   return out;
 }
-function sjReset() { sj = { song, frames: { kt: [], e: [] }, blocks: [], grades: {}, pending: new Set(), lineDone: new Set(), rate, level: curLevel() }; }
+function sjReset() { sj = { song, frames: { kt: [], e: [] }, blocks: [], grades: {}, pending: new Set(), lineDone: new Set(), rate, level: curLevel(), fed: 0, bias: parseFloat(localStorage.getItem('kc-autolag')) || 0, clean: refNow && song && refNow.k === song.k ? new REF.Clean(refNow, quietPlaces(song, refNow.a, refNow.b), sj?.clean) : null }; }
 // Called for every mic block while playing: maps samples to karaoke time.
 function sjFeed(pcm, sr) {
   if (!sj || !playing()) return;
   const kEnd = smoothK() - micLag() * rate, dur = pcm.length / sr * rate, k0 = kEnd - dur;
   sj.blocks.push({ pcm, k0, k1: kEnd, sr });
+  if (sj.clean) { sj.clean.push(pcm, sr, k0, rate); if (++sj.fed % 6 === 0) sjFlush(); while (sj.blocks.length && sj.blocks[0].k1 < kEnd - 60 * rate) sj.blocks.shift(); return; }
   const fl = Math.round(sr * 0.01);
   for (let s = 0; s + fl <= pcm.length; s += fl) { let e = 0; for (let i = 0; i < fl; i++) e += pcm[s + i] * pcm[s + i]; sj.frames.kt.push(k0 + (s + fl / 2) / sr * rate); sj.frames.e.push(Math.sqrt(e / fl)); }
   // keep about the last 60 s
   while (sj.blocks.length && sj.blocks[0].k1 < kEnd - 60 * rate) sj.blocks.shift();
   if (sj.frames.kt.length > 9000) { sj.frames.kt.splice(0, 3000); sj.frames.e.splice(0, 3000); }
 }
+// The run's loudness with the learned song taken out.
+function sjFlush() {
+  if (!sj?.clean) return; const F = sj.frames;
+  for (const f of sj.clean.flush()) { F.kt.push(f.kt); F.e.push(f.e); }
+  if (F.kt.length > 9000) { F.kt.splice(0, 3000); F.e.splice(0, 3000); }
+}
+// Why this run can't be trusted: the microphone heard the song ('song'), or the learned sound no longer fits ('moved').
+function sjSpill(S) {
+  if (S.clean) { const l = S.clean.left(); return l != null && l > 0.2 ? 'moved' : ''; }
+  const q = quietPlaces(S.song), a = [], b = []; S.frames.kt.forEach((t, i) => (q(t) ? a : b).push(S.frames.e[i]));
+  const l = REF.share(a, b); return l != null && l > 0.3 ? 'song' : '';
+}
 function sjThr() {
   const E = sj.frames.e.slice(-1500); if (!E.length) return 0.01;
-  const s = [...E].sort((a, b) => a - b); return Math.max(s[Math.floor(s.length * 0.2)] * 3, 0.006);
+  const s = [...E].sort((a, b) => a - b); const loud = s[Math.floor(s.length * 0.95)];
+  return Math.max(Math.min(s[Math.floor(s.length * 0.2)] * 3, loud * 0.1), Math.min(sj.clean ? 0.002 : 0.006, loud * 0.15), 0.0003);   // set by the loud parts, so a quiet microphone works too; steady singing is no silence
 }
 function sjRange(a, b) { const K = sj.frames.kt, out = []; for (let i = 0; i < K.length; i++) if (K[i] >= a && K[i] <= b) out.push(i); return out; }
 // First clear voice start in the window around karaoke time ws (never before the previous word's start). Returns {d (real s), voiced} or null when no voice near.
@@ -2787,6 +2970,7 @@ function sjOnset(ws, r, thr, prevWs, drift = 0, span = 0.4) {
 function voicedFrac(a, b, thr) { const idx = sjRange(a, b); if (!idx.length) return null; return idx.filter(i => sj.frames.e[i] > thr).length / idx.length; }
 // Timing and sound for one line, right after it ends. Then asks the word model what was sung.
 function sjJudgeLine(L) {
+  sjFlush();
   const A = song.analysis.words, r = rate, thr = sjThr(), LV = sjLvl();
   let prevOn = L.from > 0 ? (sj.onsets?.[L.from - 1] ?? null) : null, drift = 0;
   const lrcL = song.lrc?.state === 'found' ? song.lrc.lines?.[L.li] : null, lineT = lrcL ? lrcL.t - (song.analysis.offset ?? song.offset ?? 0) : null;
@@ -2807,31 +2991,72 @@ function sjJudgeLine(L) {
     // sung or missed: judge the word where it was actually sung (a late start shifts it)
     // missed: voice over the word, from its heard start (or just before its start) to a little after its end
     const sh = d != null ? Math.max(0, d) * r : 0, m0 = d != null ? Math.max(ws - 0.15 * r, ws + d * r) : ws - 0.15 * r, vf = voicedFrac(m0, we + 0.3 * r, thr) ?? 0;
-    if (vf < Math.min(LV.miss, 0.5)) { g.t = 'm'; sj.grades[i] = g; prevOn = null; continue; }
-    if (soft) g.soft = 1;
-    if (d != null) { g.d = Math.round(d * 100) / 100; const ad = Math.abs(d); g.t = ad <= LV.clean ? 'c' : ad <= LV.close ? 'k' : d > 0 ? 'l' : 'e'; prevOn = ws + d * r; drift = Math.abs(d) > 0.25 ? d : 0; }   // carry only a clear shift; small errors stay with their word
-    else { g.t = 'k'; g.unclear = 1; if (LV.unclearWrong) g.w = 'w'; prevOn = null; }   // voice there, no clear start: Wrong when Strict, else Close
+    g.hold = 1; if (soft) g.soft = 1; if (d != null) g.a = d;
+    if (vf < Math.min(LV.miss, 0.5)) { g.t = 'm'; g.miss = 1; sj.grades[i] = g; prevOn = null; continue; }
+    if (d != null) { prevOn = ws + d * r; drift = Math.abs(d) > 0.25 ? d : 0; }   // carry only a clear shift; small errors stay with their word
+    else prevOn = null;
     (sj.onsets = sj.onsets || {})[i] = prevOn;
-    // cut short only when the voice stops before the word's lyric end (a late start that ends on time stays Late)
-    if (len > 0.4) { const f2 = ws + sh, vf2 = we - f2 > 0.1 * r ? voicedFrac(f2, we, thr) : 1; if (vf2 != null && vf2 < 0.8) g.t = 'x'; }
     sj.grades[i] = g;
   }
   sj.lineDone.add(L.li);
   sjTranscribe(L);
   if (typeof renderStrip === 'function') renderStrip();
 }
+// The first letter shows a little after a word starts, more so before a vowel: the word check takes the same time off.
+const letterLag = w => /^[^\p{L}\p{N}]*[aeiou]/iu.test(w) ? 0.15 : 0.05;
+// The sound around a line, and every word that sounds in it.
+function lineNear(L) {
+  if (lettersOff) return null;
+  const A = song.analysis.words, r = rate, a = Math.max(0, L.s - 1.2 * r), b = L.e + 1.0 * r, seg = linePcm(a, b); if (!seg) return null;
+  const pcm = seg.sr === 16000 ? seg.pcm : resample16(seg.pcm, seg.sr), end = seg.k0 + pcm.length / 16000 * r, own = [];
+  A.forEach((w, i) => { if ((i >= L.from && i <= L.to) || (i < L.from && w[1] >= seg.k0 - 0.05) || (i > L.to && w[2] <= end - 0.1 * r)) own.push(i); });
+  return { pcm, k0: seg.k0, r, own, words: own.map(i => A[i][0]) };
+}
+// A word's time grade. Late or early needs a second witness: the loudness rise, or the word beside it, says the same. Otherwise it isn't judged ('?').
+function placeWord(S, A, L, i) {
+  const g = S.grades[i], LV = LEVELS[S.level] || LEVELS.strict; if (!g) return; delete g.d;
+  if (g.miss && !(g.p > 0.5 && Math.abs(g.ld - S.bias) < 0.7)) { g.t = 'm'; return; }
+  const far = LV.close, near = d => { const a = Math.round(Math.abs(d) * 100) / 100; return a <= LV.clean ? 'c' : a <= far ? 'k' : d > 0 ? 'l' : 'e'; };
+  let d = null; g.t = '?';
+  if (g.ld != null) {
+    if (!(g.p > 0.05) && !(g.a != null && Math.abs(g.a - g.ld) <= 0.1)) return; d = g.ld - S.bias; const t = near(d);
+    const back = Math.abs(d) <= far || (!g.soft && ((g.a != null && Math.abs(g.a - g.ld) <= 0.1) || [i - 1, i + 1].some(j => j >= L.from && j <= L.to && S.grades[j]?.p > 0.2 && Math.abs(S.grades[j].ld - g.ld) <= 0.08)));
+    if (!back) return; g.t = t;
+  } else if (g.a != null && Math.abs(g.a - S.bias) <= far) { d = g.a - S.bias; g.t = near(d); }   // no letters on this device: loudness alone is never enough to say late
+  else return;
+  g.d = Math.round(d * 100) / 100; if (g.cut && g.p > 0.2) g.t = 'x';
+}
+// The letters came back: where each word of the line was sung.
+function placeLine(S, s, L, near, times) {
+  const A = s.analysis.words;
+  if (near && times) near.own.forEach((i, k) => { const g = S.grades[i]; if (!g || i < L.from || i > L.to || !times[k]) return; g.ld = (near.k0 + times[k][0] * near.r - A[i][1]) / near.r - letterLag(A[i][0]) / near.r; g.p = times[k][1]; });
+  for (let i = L.from; i <= L.to; i++) { const g = S.grades[i]; if (!g) continue; delete g.hold;
+    const [, ws, we] = A[i], r = S.rate; if (g.ld != null && (we - ws) / r > 0.4) { const f2 = ws + Math.max(0, g.ld) * r, v = we - f2 > 0.1 * r ? voicedFrac(f2, we, sjThr()) : 1; g.cut = v != null && v < (S.clean ? 0.5 : 0.8); } }
+  for (let i = L.from; i <= L.to; i++) placeWord(S, A, L, i);
+}
+// The whole run sits a little behind or ahead of the lyric times: that is the device's delay or the line-up, not the singer. Take it out.
+function takeOutDelay(S, s) {
+  const d = Object.values(S.grades).filter(g => g.ld != null && g.p > 0.2 && !g.soft).map(g => g.ld).sort((a, b) => a - b); if (d.length < 25) return null;
+  const m = d[d.length >> 1]; if (Math.abs(m) > 0.35) return null;
+  S.bias = m; try { localStorage.setItem('kc-autolag', m.toFixed(3)); } catch {}
+  const A = s.analysis.words; for (const L of sjLines(s)) for (let i = L.from; i <= L.to; i++) if (S.grades[i] && !S.grades[i].hold) placeWord(S, A, L, i);
+  return m;
+}
 function linePcm(a, b) {
+  const c = sj.clean?.pcm(a, b); if (c) return c;
   const bl = sj.blocks.filter(x => x.k1 >= a && x.k0 <= b); if (!bl.length) return null;
   const sr = bl[0].sr, n = bl.reduce((s, x) => s + x.pcm.length, 0), out = new Float32Array(n); let o = 0; bl.forEach(x => { out.set(x.pcm, o); o += x.pcm.length; });
-  return { pcm: out, sr };
+  const k = []; o = 0; bl.forEach(x => { k.push(x.k0 - o / sr * rate); o += x.pcm.length; }); k.sort((p, q) => p - q);
+  return { pcm: out, sr, k0: k[k.length >> 1] };
 }
 function sjTranscribe(L) {
-  const A = song.analysis.words, seg = linePcm(L.s - 0.3 * rate, L.e + 0.4 * rate); if (!seg) return;
-  const id = ++txId, S = sj, SIM = (LEVELS[S.level] || LEVELS.strict).sim; S.pending.add(id);
-  txWait[id] = text => {
+  const A = song.analysis.words, sng = song, seg = linePcm(L.s - 0.3 * rate, L.e + 0.4 * rate); if (!seg) { placeLine(sj, song, L, null, null); return; }
+  const near = lineNear(L), id = ++txId, S = sj, SIM = (LEVELS[S.level] || LEVELS.strict).sim; S.pending.add(id);
+  txWait[id] = (text, fit, times) => {
     S.pending.delete(id); if (S !== sj) return;
+    placeLine(S, sng, L, near, times); if (!times) S.noTimes = (S.noTimes || 0) + 1;
     if (text === TX_NOT_RUN) S.notChecked = (S.notChecked || 0) + 1;
-    const sung = (text === TX_NOT_RUN ? '' : String(text || '')).split(/\s+/).map(wNorm).filter(Boolean), lyr = []; for (let i = L.from; i <= L.to; i++) lyr.push(i);
+    const sung = (text === TX_NOT_RUN ? '' : String(text || '').replace(/\[[^\]]*\]|\([^)]*\)/g, ' ')).split(/\s+/).map(wNorm).filter(Boolean), lyr = []; for (let i = L.from; i <= L.to; i++) lyr.push(i);
     // align lyric words to sung words
     const n = lyr.length, m = sung.length, D = Array.from({ length: n + 1 }, (_, i) => Array.from({ length: m + 1 }, (_, j) => i === 0 ? -0.5 * j : j === 0 ? -1 * i : 0)), P = Array.from({ length: n + 1 }, () => new Int8Array(m + 1));
     for (let i = 1; i <= n; i++) for (let j = 1; j <= m; j++) { const sim = wSim(wNorm(A[lyr[i - 1]][0]), sung[j - 1]), d = D[i - 1][j - 1] + (sim >= SIM ? 2 * sim : -0.6), u = D[i - 1][j] - 1, l = D[i][j - 1] - 0.5; if (d >= u && d >= l) { D[i][j] = d; P[i][j] = 0; } else if (u >= l) { D[i][j] = u; P[i][j] = 1; } else { D[i][j] = l; P[i][j] = 2; } }
@@ -2839,8 +3064,10 @@ function sjTranscribe(L) {
     while (i > 0 || j > 0) { if (i > 0 && j > 0 && P[i][j] === 0) { got[lyr[i - 1]] = sung[j - 1]; i--; j--; } else if (i > 0 && (j === 0 || P[i][j] === 1)) { got[lyr[i - 1]] = null; i--; } else { extra++; j--; } }
     lyr.forEach(k => {
       const g = S.grades[k]; if (!g || g.t === 'm') return;
-      const want = wNorm(A[k][0]), s2 = got[k];
+      const want = wNorm(A[k][0]), s2 = got[k], ft = fit?.[k - L.from];
       if (text === TX_NOT_RUN) { g.nc = 1; return; }   // the word model didn't answer in time: timing only, words not checked
+      if (/^(o+h*|a+h+|e+h*|u+h*|h?m+|w[ho]+a*h*|(la|na|da|do+|sha|hey)+)$/.test(want)) return;
+      if (ft != null && ft > SJ_FITS) return;   // the lyric word fits what was sung, whatever else the word model wrote down
       if (s2 == null) { g.w = 'w'; g.sung = ''; if (m === 0) g.nh = 1; }   // nothing heard for this word (or the whole line)
       else if (wSim(want, s2) < SIM) { g.w = 'w'; g.sung = s2; }
     });
@@ -2848,18 +3075,21 @@ function sjTranscribe(L) {
     if (typeof renderStrip === 'function') renderStrip();
   };
   const w = getWorker(), x = seg.sr === 16000 ? seg.pcm : resample16(seg.pcm, seg.sr);
-  w.postMessage({ type: 'transcribe', id, li: L.li, pcm: x, model: SJ_LIVE_MODEL });
-  setTimeout(() => { const f = txWait[id]; if (f) { delete txWait[id]; f(TX_NOT_RUN); } }, 15000);   // no answer in 15 s (slow device): words not checked, not Wrong
+  w.postMessage({ type: 'transcribe', id, li: L.li, pcm: x, model: SJ_LIVE_MODEL, words: song.analysis.words.slice(L.from, L.to + 1).map(w => w[0]), fits: SJ_FITS, near: near && { pcm: near.pcm, words: near.words } });
+  if (near && !txWarm) { txWarm = 1; if (localStorage.getItem('kc-letters') !== 'ok') letterMark('trying'); }
+  txLast = Math.max(txLast, performance.now() - 5000);
+  // the worker has been silent for 20 s (90 s while it gets its models): words not checked, not Wrong
+  const wait = () => { const f = txWait[id]; if (!f) return; if (performance.now() - txLast < (txWarm === 1 ? 90000 : 20000)) { setTimeout(wait, 1000); return; } delete txWait[id]; f(TX_NOT_RUN); }; setTimeout(wait, 1000);
 }
 function resample16(x, from) { const n = Math.floor(x.length * 16000 / from), y = new Float32Array(n), r = from / 16000; for (let i = 0; i < n; i++) { const p = i * r, j = Math.floor(p), f = p - j; y[i] = (x[j] || 0) * (1 - f) + (x[j + 1] || 0) * f; } return y; }
 // The app is judging this song right now: a strict run, or a drill.
 const judgingNow = () => !!(sj && sj.song === song && analysisOk() && ((run && run.strict && run.song === song) || (G && (G.step === 'drill' || (G.step === 'run' && G.playingRun)))));
-const finalGrade = g => !g ? null : (g.t === 'm' ? 'm' : g.t === 'x' ? 'x' : g.w ? 'w' : g.t);
+const finalGrade = g => !g || g.hold || (g.t === '?' && !g.w) ? null : (g.t === 'm' ? 'm' : g.t === 'x' ? 'x' : g.w ? 'w' : g.t);
 // Live judging: when playback passes the end of a line, judge it.
 setInterval(() => {
   if (!sj || !song || !analysisOk() || !playing()) return;
   const t = smoothK() - micLag() * rate;
-  for (const L of sjLines()) if (!sj.lineDone.has(L.li) && t > L.e + 0.35 * rate && t < L.e + 4 * rate && sj.frames.kt.length && sj.frames.kt[0] < L.s) sjJudgeLine(L);
+  for (const L of sjLines()) if (!sj.lineDone.has(L.li) && t > L.e + 1.0 * rate && t < L.e + 5 * rate && sj.frames.kt.length && sj.frames.kt[0] < L.s) sjJudgeLine(L);
 }, 120);
 async function sjSettle(ms = 4000) { const end = performance.now() + ms; while (sj && sj.pending.size && performance.now() < end) await sleepMs(150); }
 function sjWordReason(i, g, s) {
@@ -2927,6 +3157,7 @@ function notePitch(samples, words, grades) {
 }
 async function finishStrict(r) {
   const s = r.song, S = sj, fin = r.fin;
+  if (S) sjFlush();
   if (!mic || !S || S.frames.kt.length < 200) {
     s.njRuns = (s.njRuns || 0) + 1; save();
     runResult = { nj: true, s, rec: { rate: +r.minRate.toFixed(2) } }; renderRunCard(); return;
@@ -2934,22 +3165,27 @@ async function finishStrict(r) {
   // judge any line not judged yet, then wait for the word model
   for (const L of sjLines(s)) if (!S.lineDone.has(L.li)) sjJudgeLine(L);
   runResult = { pending: true, s, rec: { rate: +r.minRate.toFixed(2) } }; renderRunCard();
-  await sjSettle(6000);
+  await sjSettle(45000);
   if (r.fin !== fin) return;   // "Keep going" was pressed: the same run is still being sung
+  const lag = takeOutDelay(S, s), all = Object.values(S.grades);
   const A = s.analysis.words, sc = sjScore(S.grades, 0, A.length - 1);
   let streak = 0, cur = 0; [...sc.g].forEach(g => { cur = g === 'c' ? cur + 1 : (g === '-' ? cur : 0); streak = Math.max(streak, cur); });
   const sw = {}, dd = {}; Object.entries(S.grades).forEach(([i, g]) => { if (g.w === 'w') sw[i] = g.sung || ''; if (g.d != null && finalGrade(g) !== 'c') dd[i] = g.d; });
   const lines = sjLines(s).map(L => ({ li: L.li, ...sjScore(S.grades, L.from, L.to) })).filter(x => x.n);
   const rec = { id: Date.now(), at: new Date().toISOString(), rate: +r.minRate.toFixed(2), v: 2, level: S.level || 'strict', score: sc.score, good: sc.clean, close: sc.close, wrong: sc.wrong, total: sc.n, streak,
     unit: 'word', method: 'strict', g: sc.g, sw, dd, nc: S.notChecked || undefined, polish: lines.filter(x => x.score < 100).sort((a, b) => a.score - b.score).map(x => x.li) };
+  rec.nt = all.length - sc.n || undefined; if (lag != null && Math.abs(lag) >= 0.03) rec.lag = +lag.toFixed(2);
+  if (sc.n < all.length * 0.6) { rec.nfj = true; rec.few = true; }   // too few words could be timed for a fair score
   if (r.blind) rec.blind = true;
   if (r.pitch.length) { const ps = pitchStats(r.pitch, r.U.list, s.pitchRef); if (ps) { rec.steady = ps.steady; if (ps.match != null) rec.pitch = ps.match; } const ik = inKeyPct(r.pitch, s.analysis.key || s.musicKey); if (ik != null) rec.inKey = ik; }
   if (rec.level === 'strict' && s.analysis.melody && r.pitch.length) { const np = notePitch(r.pitch, s.analysis.words, S.grades); if (np) rec.notes = np; }
+  const spill = sjSpill(S); if (spill) { rec.nfj = true; rec.spill = spill; }
+  if (spill || (S.clean && S.clean.song() > 0.15)) { delete rec.steady; delete rec.pitch; delete rec.inKey; delete rec.notes; rec.noPitch = 1; }   // the song is in the microphone: the pitch heard is not only the singer's
   s.runs = s.runs || []; const before = [...s.runs];
   const prevBest = before.filter(x => x.v === 2 && !x.nfj && runLevel(x) === rec.level && !!x.blind === !!rec.blind && sameSpeed(x, rec)).reduce((m, x) => Math.max(m, x.score), -1);
   s.runs.push(rec); r.recId = rec.id; save();
-  const official = rec.level === 'strict';
-  runResult = { rec, s, praise: { lines: official ? [] : [levelBestLine(rec, prevBest)], best: official && prevBest >= 0 && rec.score > prevBest }, noted: false };
+  const official = rec.level === 'strict' && !rec.nfj;
+  runResult = { rec, s, praise: { lines: official || rec.nfj ? [] : [levelBestLine(rec, prevBest)], best: official && prevBest >= 0 && rec.score > prevBest }, noted: false };
   sjStats.lastRun = rec;
   renderRunCard(); renderHistory(); renderAdv();
   if (reh) rehSongDone(rec);
@@ -2973,10 +3209,15 @@ function strictCard(rec, s, praise) {
     <div class="row" style="align-items:baseline;gap:28px;margin:0"><div class="runScore">${rec.score}</div>${rec.notes ? `<div class="pitchScore"><strong>Pitch ${rec.notes.score}</strong><span class="hint"> notes in tune (${rec.notes.n} words, not in the main score)</span></div>` : ''}</div>
     ${rec.notes && (rec.notes.flat.length || rec.notes.sharp.length) ? `<p class="hint">${[rec.notes.flat.length ? 'Flat: ' + rec.notes.flat.slice(0, 6).map(i => esc(s.analysis.words[i]?.[0] || '')).join(', ') : '', rec.notes.sharp.length ? 'Sharp: ' + rec.notes.sharp.slice(0, 6).map(i => esc(s.analysis.words[i]?.[0] || '')).join(', ') : ''].filter(Boolean).join(' · ')}${rec.notes.shift ? ' · key moved ' + (rec.notes.shift > 0 ? '+' : '') + rec.notes.shift + ' semitones' : ''}</p>` : ''}
     ${praise && praise.lines && praise.lines.length ? praise.lines.map(l => `<p class="gOk">${esc(l)}</p>`).join('') : ''}
+    ${rec.spill ? `<p class="gWarn">${rec.spill === 'moved' ? 'This device or the volume has changed since it learned the song, so this score may be wrong. It won’t count as a best.' : 'The microphone heard the song from the speaker, so this score may be wrong. It won’t count as a best.'}</p><div class="row"><button id="runLearn" class="next">${rec.spill === 'moved' ? 'Learn the song again' : 'Fix this'}</button></div>` : ''}
     <div class="sjCounts"><span class="clean">${rec.good} Clean</span><span class="close">${rec.close} Close</span><span class="wrong">${rec.wrong} Wrong</span></div>
+    ${rec.few ? '<p class="gWarn">Too many words could not be timed, so this score doesn’t count as a best.</p>' : ''}
+    ${rec.nt ? `<p class="hint">Not judged: ${rec.nt} word${rec.nt > 1 ? 's' : ''}. The app wasn’t sure when you started ${rec.nt > 1 ? 'them' : 'it'}, so ${rec.nt > 1 ? 'they don’t' : 'it doesn’t'} count for or against you.</p>` : ''}
+    ${rec.lag ? `<p class="hint">The whole run sat ${Math.abs(rec.lag).toFixed(2)} s ${rec.lag > 0 ? 'behind' : 'ahead of'} the lyric times. That is usually the device, so it’s taken out.</p>` : ''}
     ${rec.nc ? `<p class="hint">Words not checked on ${rec.nc} line${rec.nc > 1 ? 's' : ''}: the word model was too slow. Those lines are judged on timing only.</p>` : ''}
     ${habits.length ? `<h3>Habits</h3><ul class="spaced">${habits.map(h => `<li>${esc(h)}</li>`).join('')}</ul>` : ''}
     <h3>Every line, worst first</h3><div class="sjLines">${scored.map(lineHtml).join('')}</div>
+    ${rec.noPitch ? '<p class="hint">Pitch isn’t scored through the speaker. Use headphones for that.</p>' : ''}
     ${rec.steady != null || rec.inKey != null || rec.pitch != null ? `<p class="hint">Pitch (not in the score): ${[rec.inKey != null ? 'in key ' + rec.inKey + '%' : '', rec.steady != null ? 'steady ' + rec.steady + '%' : '', rec.pitch != null ? 'match ' + rec.pitch + '%' : ''].filter(Boolean).join(' · ')}</p>` : ''}
     <div class="row">${rec.polish.length ? '<button id="runSpots" class="next">Make spots to polish</button>' : ''}<button id="runWrongTime">A word’s timing is wrong</button><button id="runDrop">Don't keep this one</button><button id="runClose">Close</button></div>`;
 }
@@ -3004,7 +3245,7 @@ function renderStrip() {
   let h = '', good = 0, n = 0;
   for (let i = L.from; i <= L.to; i++) {
     const g = sj.grades[i], f = finalGrade(g); if (!f) { h += `<span class="stw">${esc(A[i][0])}</span>`; continue; } n++; if (f === 'c') good++;
-    const tag = f === 'w' ? (g.sung ? 'heard “' + g.sung + '”' : 'not heard') : f === 'x' ? 'cut short' : f === 'm' ? 'missed' : f === 'l' || f === 'e' || f === 'k' && g.d != null && Math.abs(g.d) >= 0.05 ? (f === 'k' ? 'a bit ' : '') + (g.d > 0 ? 'late' : 'early') : '';
+    const tag = f === 'w' ? (g.sung ? 'heard “' + g.sung + '”' : g.unclear && !g.nh ? 'start not clear' : 'not heard') : f === 'x' ? 'cut short' : f === 'm' ? 'missed' : f === 'l' || f === 'e' || f === 'k' && g.d != null && Math.abs(g.d) >= 0.05 ? (f === 'k' ? 'a bit ' : '') + (g.d > 0 ? 'late' : 'early') : '';
     h += `<span class="stw ${f === 'c' ? 'clean' : f === 'k' ? 'close' : 'wrong'}"><u>${esc(A[i][0])}</u>${tag ? `<em>${esc(tag)}</em>` : ''}</span>`;
   }
   $('stripWords').innerHTML = h; $('stripSum').textContent = good === n ? 'All on time' : good + ' of ' + n + ' on time';
@@ -3439,7 +3680,7 @@ function openOutside(id, title, artist) {
 }
 function openSong(rec) {
   noteRun(); runResult = null; run = null; if (rec !== song) blind = false; applyBlind();
-  song = rec; anAttach(song); song.used = Date.now(); song.spots = song.spots || []; loopId = null; pendingA = null; save();
+  song = rec; learn = null; refLoad(); anAttach(song); song.used = Date.now(); song.spots = song.spots || []; loopId = null; pendingA = null; save();
   if (song.k && !AN[song.k] && song.k in AN_IDX) anLoad(song.k).then(a => { if (a && song === rec) { renderAnalysis(); if (typeof renderStrip === 'function') renderStrip(); } });
   $('qsPanel').classList.remove('open'); $('altBox').style.display = 'none'; popNeed.k = popNeed.o = false; $('popBanner').style.display = 'none';
   $('songName').innerHTML = '<strong>' + esc(song.title) + '</strong>' + (song.artist ? '<span class="dim">' + esc(song.artist) + '</span>' : '') + '<span id="anBadge" class="pill anb"></span>';
@@ -4029,7 +4270,7 @@ async function micOn() {
     let proc = null;
     try { proc = ctx.createScriptProcessor(4096, 1, 1); const sink = ctx.createGain(); sink.gain.value = 0;
       src.connect(proc); proc.connect(sink); sink.connect(ctx.destination);
-      proc.onaudioprocess = e => { if (sj) sjFeed(new Float32Array(e.inputBuffer.getChannelData(0)), ctx.sampleRate); }; } catch { proc = null; }
+      proc.onaudioprocess = e => { if (learn) learnFeed(new Float32Array(e.inputBuffer.getChannelData(0)), ctx.sampleRate); else if (sj) sjFeed(new Float32Array(e.inputBuffer.getChannelData(0)), ctx.sampleRate); }; } catch { proc = null; }
     mic = { ctx, an, stream, proc, buf: new Float32Array(an.fftSize), thr: 0.02, floor: 0.005 };
     return true;
   } catch { toast('Microphone not available. Allow it in Chrome and try again.'); return false; }
@@ -4123,6 +4364,10 @@ setInterval(() => {
     if (playing() && (G.step === 'run' || G.step === 'drill')) micSamples.push([t - micLag() * rate, lv > mic.thr]);
     if (lv > mic.thr) lastVoiceAt = performance.now();
   }
+  if (G.step === 'learn' && learn) {
+    const left = Math.max(0, Math.ceil(learn.b - t)), el = $('gLeft'); if (el && el.dataset.n !== String(left)) { el.dataset.n = left; el.textContent = fmt(left).replace(/\.\d+$/, '') + ' left'; }
+    if (t >= learn.b || (kp?.getPlayerState?.() === 0 && t > learn.b - 5)) learnDone();
+  }
   if (G.step === 'run' && G.playingRun) {
     const dur = kp?.getDuration?.() || 0, st = kp?.getPlayerState?.();
     // a jump in the playback time (buffering, a seek) never ends the run: it must play steadily past the end
@@ -4149,10 +4394,11 @@ function startGuide() {
   renderGuide();
   $('guideBox').scrollIntoView({ block: 'nearest' });
 }
-function quitGuide() { if (G?.step === 'run' || G?.step === 'drill') pause(); G = null; if (!cfg().micScore) micOff(); renderGuide(); heard('Guided practice stopped.'); }
+function quitGuide() { learn = null; if (G?.step === 'run' || G?.step === 'drill' || G?.step === 'learn') pause(); G = null; if (!cfg().micScore) micOff(); renderGuide(); heard('Guided practice stopped.'); }
 
 async function micCheck() {
   if (!(await micOn())) return;
+  warmLetters();
   G.checking = 'quiet'; renderGuide();
   pause();
   const q = await listenFor(1800);
@@ -4164,7 +4410,7 @@ async function micCheck() {
   pause();
   const bleed = pct(m, 0.9);
   mic.thr = Math.max(mic.floor * 3, bleed * 1.8, 0.012); mic.cal = true;
-  G.bleed = bleed > Math.max(mic.floor * 2.5, 0.01);
+  G.bleed = bleed > Math.max(mic.floor * 2.5, 0.003);   // some microphones are quiet
   G.checking = 'done'; renderGuide(); $('gRun')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 
@@ -4179,6 +4425,30 @@ function keepGoing() {
   run = R.run; run.noLyricEnd = true; runPrevT = smoothK();
   dlgClose(); renderGuide();
   heard('Carrying on. The run ends when the video ends.');
+}
+// ----- learn the song: it plays once, the singer stays quiet -----
+const learnRange = () => { const W = song.analysis.words, dur = kp?.getDuration?.() || 0, a = W[0][1] < 20 ? 0 : W[0][1] - 12, b = W[W.length - 1][2] + 3; return [a, dur ? Math.min(b, dur - 0.4) : b]; };
+function learnSong() {
+  if (!G || !analysisOk()) return;
+  micOn().then(ok => {
+    if (!ok || !G) return;
+    const [a, b] = learnRange(); stopLoop(); loopId = null; run = null; sj = null;
+    learn = new REF.Learn(b + 2); learn.k = song.k; learn.a = a; learn.b = b; learn.song = song;
+    G.step = 'learn'; G.lErr = ''; setRate(1); toggleSource('k'); seekK(a); play(); renderGuide(); heard('Stay quiet. This device is learning the song.');
+  });
+}
+function learnFeed(pcm, sr) {
+  if (!learn || learn.song !== song || !playing() || rate !== 1) return;
+  learn.push(pcm, sr, smoothK() - micLag() - pcm.length / sr, 1);
+}
+async function learnDone() {
+  const L = learn; learn = null; pause(); if (!L || !G) return;
+  const w = song.analysis.words, dead = L.loud() < 0.00002, ok = !dead && L.heard(w[0][1] - 1, w[w.length - 1][2]) > 0.97;
+  if (!ok) G.bleed = true;   // keeps the message and the button on the screen
+  if (dead) G.lErr = 'The microphone heard almost nothing. Turn the song up, then try again.';
+  else if (!ok) G.lErr = 'Part of the song was missed. Try again, and let it play to the end.';
+  else { refNow = Object.assign(L.done(), { k: L.k, at: Date.now(), a: L.a + 0.3, b: L.b - 0.2 }); G.again = false; try { await refSave(refNow); } catch { G.lErr = 'Learned for now, but this device could not keep it for next time.'; } }
+  if (!G) return; G.step = 'setup'; G.checking = 'done'; renderGuide(); heard(ok ? 'Song learned. You can sing now.' : G.lErr);
 }
 function startRun(final) {
   G.step = 'run'; G.final = !!final; G.rough = []; G.playingRun = true; G.song = song; G.noLyricEnd = false; G.resume = null; G.pastAt = null; G.lastT = null;
@@ -4204,7 +4474,7 @@ async function endRun(auto) {
   G.resume = auto && dur0 && dur0 - t0 > 15 && run && run.song === song ? { run, t: t0 } : null;
   if (run && run.song === song) finishRun();   // score the run before pausing stops the scorer
   pause(); G.playingRun = false;
-  if (sj && sj.pending.size) { heard('Judging the last line…'); await sjSettle(6000); }
+  if (sj && sj.pending.size) { heard('Judging the last line…'); await sjSettle(45000); }
   if (!G) return;
   const ts = micSamples.map(x => x[0]);
   const flags = micReady() && ts.length ? judge(Math.min(...ts), Math.max(...ts) - 0.5) : [];
@@ -4288,7 +4558,7 @@ async function strictVerdict(s) {
   const A = song.analysis.words, S = sj;
   for (const L of sjLines()) if (!S.lineDone.has(L.li) && L.s < s.b && L.e > s.a) sjJudgeLine(L);
   G.verdict = { pass: false, text: 'Checking the words…', wait: true }; renderGuide();
-  await sjSettle(5000);
+  await sjSettle(20000);
   if (!G || S !== sj) return;
   const idx = A.map((w, i) => i).filter(i => A[i][1] >= s.a - 0.1 && A[i][1] < s.b);
   const fs = idx.map(i => [i, finalGrade(S.grades[i])]).filter(x => x[1]);
@@ -4355,6 +4625,15 @@ function finishGuide() {
   save(); G = null; if (!cfg().micScore) micOff(); renderGuide(); heard('Guided practice finished.');
 }
 
+// ----- the mic hears the song from the speaker -----
+const knowsSong = () => !!(refNow && song && refNow.k === song.k && !G?.again);
+function speakerHtml() {
+  if (!strictOn()) return '<p class="gWarn">The mic hears the music. Use headphones, or the check may miss things.</p>';
+  const err = G.lErr ? `<p class="gWarn">${esc(G.lErr)}</p>` : '';
+  if (knowsSong()) return err + '<p class="gOk">The mic hears the song, and this device knows its sound. You’re ready to start.</p><p class="hint">Keep the volume the same, and leave this device where it is.</p><div class="row"><button id="gLearn">Learn it again</button></div>';
+  const [a, b] = learnRange();
+  return err + `<p class="gSay">The mic hears the song too.</p><p>To judge only your voice, this device has to hear the song once without you. It takes ${fmt(b - a).replace(/\.\d+$/, '')}. You do this once per song.</p><div class="row"><button id="gLearn" class="big next">Learn this song</button><button id="gCheck">I put headphones on</button></div>`;
+}
 // ----- panel -----
 function renderGuide() {
   const box = $('guideBox');
@@ -4371,12 +4650,15 @@ function renderGuide() {
     b = `<div class="gLevel" role="radiogroup" aria-label="How closely to judge"><p class="gSay" style="margin:0 0 10px">How closely should I judge you?</p><div class="seg">${Object.entries(LEVELS).map(([k, L]) => `<button role="radio" aria-checked="${k === lv}" data-lvl="${k}" class="${k === lv ? 'on' : ''}">${L.name}</button>`).join('')}</div><p class="hint">${lv === 'strict' ? 'Every word within 0.05 s to be Clean. Needs a word check.' : lv === 'standard' ? 'Clean within 0.10 s. A little room. Needs a word check.' : 'Clean within 0.15 s. Songs without a word check are judged by line timing.'}</p></div>
       <p class="hint" id="gAnState">${esc(anStatusText(anStatus()))}.</p><div class="row" id="gAnRetry" style="${anStatus().s === 'failed' ? '' : 'display:none'}"><button id="gAnGo">Try the word check again</button></div>
       <ol class="gSteps"><li>Sing the whole song once at full speed.</li><li>The app builds trouble spots from it.</li><li>Each spot: slow, then faster, until it's right.</li><li>One final run.</li></ol>
-      <label class="gCheck"><input type="checkbox" id="gMic" ${G.useMic ? 'checked' : ''} ${hasLines ? '' : 'disabled'}> Mic checks my timing (headphones on)</label>
+      <label class="gCheck"><input type="checkbox" id="gMic" ${G.useMic ? 'checked' : ''} ${hasLines ? '' : 'disabled'}> Mic checks my timing</label>
       ${hasLines ? '' : '<p class="hint">Mic check needs lyric timing. <a href="#syncSection" id="gSync">Match the original’s timing</a> to use it.</p>'}
       ${G.useMic && hasLines ? (G.checking === 'quiet' ? '<p class="gSay">Stay quiet…</p>' : G.checking === 'music' ? '<p class="gSay">Music playing. Stay quiet…</p>' :
-        G.checking === 'done' ? (G.bleed ? '<p class="gWarn">The mic hears the music. Use headphones, or the check may miss things.</p>' : '<p class="gOk">Mic check OK. You’re ready to start.</p>') :
+        G.checking === 'done' ? (G.bleed ? speakerHtml() : '<p class="gOk">Mic check OK. You’re ready to start.</p>') :
         '<div class="row"><button id="gCheck" class="next">Check mic (5 s)</button></div>') : ''}
-      <div class="row"><button class="big ${G.useMic && hasLines && G.checking !== 'done' ? '' : 'next'} ${G.checking === 'done' ? 'ready' : ''}" id="gRun" ${G.useMic && hasLines && G.checking !== 'done' ? 'disabled' : ''}>Start run 1</button>${G.useMic && hasLines && G.checking !== 'done' ? '<span class="hint">Check the mic first, or untick the mic box.</span>' : ''}</div>`;
+      <div class="row"><button class="big ${(G.useMic && hasLines && G.checking !== 'done') || (G.checking === 'done' && G.bleed && strictOn() && !knowsSong()) ? '' : 'next'} ${G.checking === 'done' ? 'ready' : ''}" id="gRun" ${G.useMic && hasLines && G.checking !== 'done' ? 'disabled' : ''}>Start run 1</button>${G.useMic && hasLines && G.checking !== 'done' ? '<span class="hint">Check the mic first, or untick the mic box.</span>' : ''}</div>`;
+  } else if (G.step === 'learn') {
+    h = 'Learning the song';
+    b = `<p class="gSay">Stay quiet while the song plays.</p><p>Leave this device where it is, at the volume you’ll sing with.</p><p id="gLeft" style="font-size:1.6em;font-weight:700"></p><div class="row"><button id="gLearnStop">Stop learning</button></div>`;
   } else if (G.step === 'run') {
     h = G.final ? 'Final run' : 'Run 1: sing along';
     b = `<p class="gSay">${IOS ? 'Tap Rough part when a part goes wrong.' : voiceOn ? 'Press <kbd>G</kbd> or say "rough" when a part goes wrong.' : 'Press <kbd>G</kbd> when a part goes wrong.'}</p>
@@ -4420,6 +4702,8 @@ $('guideBox').onclick = e => {
   const id = e.target.closest('button,a')?.id;
   const lvb = e.target.closest('[data-lvl]'); if (lvb) { setLevel(lvb.dataset.lvl); renderGuide(); renderHistory(); return; }
   if (id === 'gCheck') micCheck();
+  else if (id === 'gLearn') learnSong();
+  else if (id === 'gLearnStop') { learn = null; pause(); G.step = 'setup'; renderGuide(); }
   else if (id === 'gRun') { if (G.useMic && timedLines().length) micOn().then(ok => { if (!ok) G.useMic = false; startRun(false); }); else startRun(false); }
   else if (id === 'gSync') { e.preventDefault(); $('timingBadge').onclick(); showTab('fix'); $('syncSection').scrollIntoView({ behavior: 'smooth' }); }
   else if (id === 'gRough') roughMark();
@@ -4537,7 +4821,7 @@ document.addEventListener('click', e => {
 // ----- settings drawer and find box -----
 // Version numbers lead up to a public 1.0.0 (old 21.1 = 0.14.0). Only fixes and wording: raise the last number (0.15.1).
 // A new feature, or a change to practice, scoring or the look: raise the middle number (0.16.0). Set the date each time. Both apps show it at the top of Settings.
-const APP_VERSION = { number: '0.18.1', date: 'December 25, 2026' };
+const APP_VERSION = { number: '0.19.0', date: 'December 25, 2026' };
 $('appVersion').innerHTML = '<strong>Version ' + APP_VERSION.number + '</strong><br>' + APP_VERSION.date;
 // Updating from inside the app: read the published page, compare version numbers, then load the new page.
 let updNew = '', updBusy = false;
@@ -4665,6 +4949,7 @@ setInterval(() => {
   const t = smoothK(), p = playing();
   if (run && run.song === song && kp?.getPlayerState?.() === 0 && (!kp.getDuration?.() || t >= kp.getDuration() - 5)) { finishRun(); runPrevT = t; return; }
   if (!p) { runPrevT = t; return; }
+  if (learn) { run = null; runPrevT = t; return; }
   if (loopId != null || G?.step === 'drill') { run = null; runPrevT = t; return; }
   const U = run?.U || runUnits(); const L = U.list;
   if (!L.length) { runPrevT = t; return; }
@@ -4803,6 +5088,7 @@ async function noteRun() {
 }
 $('runBox').onclick = e => {
   const id = e.target.closest('button')?.id; if (!runResult) return;
+  if (id === 'runLearn') { runResult = null; renderRunCard(); if (!G) startGuide(); if (G) { G.step = 'setup'; G.checking = 'done'; G.bleed = true; G.again = true; renderGuide(); $('guideBox').scrollIntoView({ block: 'nearest' }); } return; }
   if (runResult.nj || runResult.pending) { if (id === 'runClose') { runResult = null; renderRunCard(); } return; }
   const { rec, s } = runResult;
   if (id === 'runDrop') { markGone(s.key, 'run', rec.id); s.runs = s.runs.filter(x => x !== rec); save(); runResult = null; renderRunCard(); renderHistory(); renderAdv(); toast('Not kept. It is out of your history.'); }
