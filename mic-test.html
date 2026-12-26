@@ -10,10 +10,10 @@ h1{font-size:40px;line-height:1.15;margin:0}p{margin:0}
 button{font:700 30px/1.2 system-ui,sans-serif;padding:26px 36px;border:0;border-radius:20px;background:#ff5cc0;color:#1b0716;width:100%}button:disabled{background:#3a3350;color:#a79fc4}
 #say{font-size:34px;font-weight:700;line-height:1.3;min-height:2.6em}
 #bar{height:28px;border-radius:14px;background:#2b2540;overflow:hidden}#bar i{display:block;height:100%;width:0;background:#7be0a4}
-ol{list-style:none;margin:0;padding:0;display:grid;gap:14px}li{background:#221c33;border-radius:18px;padding:14px 22px}li b{display:block;font-size:28px}li.ok b{color:#7be0a4}li.no b{color:#ff9d7a}small{font-size:20px;color:#c3bbdd;overflow-wrap:anywhere}
+ol{list-style:none;margin:0;padding:0;display:grid;gap:14px}li{background:#221c33;border-radius:18px;padding:14px 22px}li b{display:block;font-size:28px}li.ok b{color:#7be0a4}li.no b{color:#ff9d7a}.ask{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-top:12px;font-size:24px}.ask button{width:auto;font-size:26px;padding:16px 34px}small{font-size:20px;color:#c3bbdd;overflow-wrap:anywhere}
 </style></head><body><main>
 <h1>Microphone test</h1>
-<p>Turn the volume up. No headphones. This page keeps and sends nothing.</p>
+<p>Set the volume you sing with. This page keeps and sends nothing.</p>
 <div id="v"><div id="yt"></div></div>
 <div id="say" role="status">Loading the song…</div>
 <div id="bar"><i></i></div>
@@ -24,16 +24,15 @@ ol{list-style:none;margin:0;padding:0;display:grid;gap:14px}li{background:#221c3
 <script>
 const $ = i => document.getElementById(i), wait = t => new Promise(r => setTimeout(r, t)), AC = window.AudioContext || window.webkitAudioContext;
 const RAW = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
+const EC = { echoCancellation: true, noiseSuppression: false, autoGainControl: false };
 const WAYS = [
-  { n: 'Mic alone, no song yet', open: RAW, song: false },
-  { n: 'Same mic, song plays', song: true },
-  { n: 'Mic opened again', open: RAW, song: false },
-  { n: 'Told the iPad: play and record', open: RAW, song: true, session: true },
-  { n: 'Echo removal on', open: { echoCancellation: true, noiseSuppression: false, autoGainControl: false }, song: true },
-  { n: 'Video taken off the page', open: RAW, song: false, drop: true },
+  { n: 'As the app listens now', open: RAW },
+  { n: 'Louder mic only', open: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } },
+  { n: 'Echo removal on', open: EC },
+  { n: 'Echo removal, iPad’s own mic', open: EC, own: true },
 ];
 let p, at = 0, M = null, total = 0;
-function onYouTubeIframeAPIReady() { p = new YT.Player('yt', { videoId: 'ni3bpTydLd8', playerVars: { playsinline: 1, controls: 0 }, events: { onReady: () => { $('go').disabled = false; say('Tap Start. Then count out loud.'); }, onError: e => say('The song didn’t load (' + e.data + ').') } }); }
+function onYouTubeIframeAPIReady() { p = new YT.Player('yt', { videoId: 'ni3bpTydLd8', playerVars: { playsinline: 1, controls: 0 }, events: { onReady: () => { $('go').disabled = false; say('Tap Start. The words here tell you what to do.'); }, onError: e => say('The song didn’t load (' + e.data + ').') } }); }
 const say = t => { $('say').textContent = t; };
 const rms = a => { let s = 0; for (const v of a) s += v * v; return Math.sqrt(s / a.length); };
 const level = () => { if (!M) return 0; M.an.getFloatTimeDomainData(M.b); return rms(M.b); };
@@ -48,27 +47,32 @@ async function hear(ms) {
 }
 function closeMic() { if (!M) return; M.s.getTracks().forEach(t => t.stop()); clearInterval(M.w); M.c.close().catch(() => {}); M = null; }
 async function openMic(W, c) {
-  const s = await navigator.mediaDevices.getUserMedia({ audio: W.open }), an = c.createAnalyser(); an.fftSize = 2048; c.createMediaStreamSource(s).connect(an);
+  let q = { ...W.open }; if (W.own) { const L = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput'), o = L.find(d => /ipad|iphone|built/i.test(d.label)); if (o) q.deviceId = { exact: o.deviceId }; }
+  const s = await navigator.mediaDevices.getUserMedia({ audio: q }), an = c.createAnalyser(); an.fftSize = 2048; c.createMediaStreamSource(s).connect(an);
   const g = c.createGain(); g.gain.value = 0; an.connect(g); g.connect(c.destination);
   M = { s, c, an, b: new Float32Array(2048), w: setInterval(() => { if (c.state !== 'running' && c.state !== 'closed') c.resume().catch(() => {}); }, 300) };
 }
 async function way(W) {
-  const r = { n: W.n }; if (W.drop) { try { p.destroy(); } catch {} $('v').remove(); }
-  if (W.song) { p.seekTo(8, true); p.playVideo(); }
-  if (W.open) { closeMic(); try { if (navigator.audioSession) navigator.audioSession.type = W.session ? 'play-and-record' : 'auto'; } catch {} const c = new AC(); c.resume().catch(() => {}); say('If Safari asks, tap Allow…'); await openMic(W, c); }
-  if (W.song) { say('Stay quiet. The song plays…'); for (let k = 0; k < 30 && p.getPlayerState() !== 1; k++) await wait(200); r.played = p.getPlayerState() === 1; await wait(600); r.b = await hear(3500); p.pauseVideo(); await wait(900); }
-  say('Count out loud until I say stop…'); await wait(500); r.a = await hear(4000); r.mic = M.s.getAudioTracks()[0].label || 'no name'; return r;
+  const r = { n: W.n }; p.seekTo(8, true); p.playVideo(); closeMic(); const c = new AC(); c.resume().catch(() => {});
+  say('Stay quiet. Listen to the song’s volume…'); for (let k = 0; k < 30 && p.getPlayerState() !== 1; k++) await wait(200); r.played = p.getPlayerState() === 1; await wait(2500);
+  await openMic(W, c); await wait(1200); r.b = await hear(3000);
+  say('Keep the song going. Count out loud…'); await wait(500); r.a = await hear(4500);
+  say('Stop.'); r.mic = M.s.getAudioTracks()[0].label || 'no name'; const D = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput').map(d => d.label); r.more = r.mic + (D.length > 1 ? ' (of ' + D.length + ')' : '') + (c.outputLatency ? ', sound delay ' + c.outputLatency.toFixed(2) + ' s' : ''); p.pauseVideo(); closeMic(); return r;
 }
-const num = x => x == null ? '?' : x < 0.00001 ? 'nothing' : x.toFixed(4), one = (t, o) => o ? `${t}: engine ${num(o.eng)}, recorder ${o.rx || num(o.rec)}, ${o.st}${o.mu ? ', muted' : ''}` : '';
+const num = x => x == null ? '?' : x < 0.00001 ? 'nothing' : x.toFixed(4);
 function show(r) {
-  const ok = r.a && r.a.eng > 0.0008, li = document.createElement('li'), b = document.createElement('b'), s = document.createElement('small'); li.className = ok ? 'ok' : 'no';
-  b.textContent = ++total + '. ' + r.n + ': ' + (r.err ? 'stopped' : r.played === false ? 'the song didn’t play' : ok ? 'hears you' : 'silent'); s.textContent = r.err || [one('Song', r.b), one('You', r.a)].filter(Boolean).join(' · '); li.append(b, s); $('out').append(li);
+  const x = r.a && r.b ? r.a.eng / Math.max(r.b.eng, 0.00001) : 0, ok = r.a && r.a.eng > 0.004 && x > 2.5, li = document.createElement('li'), b = document.createElement('b'), s = document.createElement('small'); li.className = ok ? 'ok' : 'no';
+  b.textContent = ++total + '. ' + r.n + ': ' + (r.err ? 'stopped' : r.played === false ? 'the song didn’t play' : ok ? 'hears you well' : x > 1.4 ? 'hears you a little' : 'does not hear you'); s.textContent = r.err || `Song ${num(r.b.eng)}, you ${num(r.a.eng)} (${num(r.b.rec)}, ${num(r.a.rec)}). ${r.more}`; li.append(b, s);
+  if (!r.err) { const d = document.createElement('div'); d.className = 'ask'; const q = document.createElement('span'); q.textContent = 'Did the song’s volume or sound change when the mic came on?'; d.append(q); for (const t of ['No', 'Yes']) { const k = document.createElement('button'); k.textContent = t; k.onclick = () => { d.textContent = 'Song changed: ' + t; next(); }; d.append(k); } li.append(d); }
+  $('out').append(li); return !r.err;
+}
+function next() {
+  if (at < WAYS.length) { $('go').textContent = 'Start test ' + (at + 1) + ' of ' + WAYS.length; say('Tap for the next test.'); $('go').disabled = false; $('say').scrollIntoView({ block: 'center' }); }
+  else { $('go').remove(); say('All done. Take a photo of the results below.'); $('out').scrollIntoView({ behavior: 'smooth' }); }
 }
 $('go').onclick = async () => {
   $('go').disabled = true; let r; const W = WAYS[at];
   try { r = await way(W); } catch (e) { r = { n: W.n, err: String(e && (e.name + ': ' + e.message) || e) }; try { p.pauseVideo(); } catch {} }
-  show(r); at++;
-  if (at < WAYS.length) { $('go').textContent = 'Start test ' + (at + 1) + ' of ' + WAYS.length; say('Stop. Tap for the next test.'); $('go').disabled = false; }
-  else { closeMic(); $('go').remove(); say('All done. Take a photo of the results below.'); $('out').scrollIntoView({ behavior: 'smooth' }); }
+  at++; if (show(r)) { say('Did the song change? Answer below.'); $('out').lastChild.scrollIntoView({ block: 'center' }); } else { closeMic(); next(); }
 };
 </script></body></html>
