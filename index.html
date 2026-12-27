@@ -2959,9 +2959,73 @@ function moveVoice(S, m) {
   }
 }
 // Called for every mic block while playing: maps samples to karaoke time.
+// ---------- steady background noise (a fan, air conditioning, hum) taken out of what the microphone hears ----------
+// Works only on the microphone's sound, never on the song. 16 kHz, 32 ms windows every 8 ms. The noise is what stays in each band
+// through the quietest moments of the last 10 s; a gain per band then keeps the voice and lowers the rest by up to 26 dB.
+const NR = (() => {
+  const N = 512, H = 128, B = N / 2 + 1, win = Float32Array.from({ length: N }, (_, i) => Math.sqrt(0.5 - 0.5 * Math.cos(2 * Math.PI * i / N)));
+  const cs = Float32Array.from({ length: N / 2 }, (_, i) => Math.cos(2 * Math.PI * i / N)), sn = Float32Array.from({ length: N / 2 }, (_, i) => Math.sin(2 * Math.PI * i / N));
+  const rv = Uint16Array.from({ length: N }, (_, i) => { let r = 0; for (let b = 0; b < 9; b++) r |= (i >> b & 1) << (8 - b); return r; });
+  function fft(re, im, inv) {
+    for (let i = 0; i < N; i++) { const j = rv[i]; if (j > i) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; } }
+    for (let s = 2; s <= N; s <<= 1) { const h = s >> 1, st = N / s; for (let i = 0; i < N; i += s) for (let k = 0; k < h; k++) { const c = cs[k * st], d = inv ? sn[k * st] : -sn[k * st], a = i + k, b = a + h, x = re[b] * c - im[b] * d, y = re[b] * d + im[b] * c; re[b] = re[a] - x; im[b] = im[a] - y; re[a] += x; im[a] += y; } }
+  }
+  const FLOOR = 0.05, SUB = 8, SUBN = 156, BIAS = 2.5;   // 8 stretches of 1.25 s; the lowest smoothed power sits this far under the mean of steady noise
+  class Filter {
+    constructor() { this.inp = new Float32Array(N); this.fill = N - H; this.ola = new Float32Array(N); this.P = new Float32Array(B); this.first = true; this.mins = []; this.cur = new Float32Array(B).fill(1e9); this.cn = 0; this.noise = new Float32Array(B); this.prev = new Float32Array(B); this.re = new Float32Array(N); this.im = new Float32Array(N); this.G = new Float32Array(B); }
+    // Same length in and out over time; what comes out is N - H samples (24 ms) old.
+    run(x) {
+      const out = new Float32Array(Math.floor((this.fill - (N - H) + x.length) / H) * H); let o = 0, i = 0;
+      while (i < x.length) { const n = Math.min(N - this.fill, x.length - i); this.inp.set(x.subarray(i, i + n), this.fill); this.fill += n; i += n; if (this.fill === N) { this.step(); out.set(this.ola.subarray(0, H), o); o += H; this.ola.copyWithin(0, H); this.ola.fill(0, N - H); this.inp.copyWithin(0, H); this.fill = N - H; } }
+      return out;
+    }
+    step() {
+      const { re, im, P, G, noise } = this; for (let i = 0; i < N; i++) { re[i] = this.inp[i] * win[i]; im[i] = 0; } fft(re, im);
+      for (let k = 0; k < B; k++) { const p = re[k] * re[k] + im[k] * im[k]; P[k] = this.first ? p : 0.85 * P[k] + 0.15 * p; if (P[k] < this.cur[k]) this.cur[k] = P[k]; }
+      if (this.first) { this.first = false; this.cur.set(P); }
+      if (++this.cn >= SUBN) { this.mins.push(this.cur.slice()); if (this.mins.length > SUB) this.mins.shift(); this.cur.set(P); this.cn = 0; }
+      for (let k = 0; k < B; k++) {
+        let m = this.cur[k]; for (const a of this.mins) if (a[k] < m) m = a[k]; noise[k] = m * BIAS + 1e-12;
+        const post = (re[k] * re[k] + im[k] * im[k]) / noise[k], pri = 0.96 * this.prev[k] + 0.04 * Math.max(post - 1, 0), g = Math.max(FLOOR, pri / (1 + pri)); this.prev[k] = g * g * post;
+        G[k] = k < 3 ? FLOOR : g;   // under 90 Hz there is no voice
+      }
+      for (let k = 0; k < B; k++) { re[k] *= G[k]; im[k] *= G[k]; if (k && k < N / 2) { re[N - k] = re[k]; im[N - k] = -im[k]; } }
+      fft(re, im, true); for (let i = 0; i < N; i++) this.ola[i] += re[i] * win[i] / N / 2;
+    }
+  }
+  return { Filter, LATE: (N - H) / 16000 };
+})();
+// The run's sound as the microphone gave it, 16 bit at 16 kHz (about 2 MB a minute), with the song time of every block before
+// any delay is taken out. It stays in this page until the next run starts; only the share button hands it over.
+const TAKE_MAX = 16000 * 60 * 9;
+function takeFeed(S, pcm, sr, k) {
+  const T = S.take || (S.take = { n: 0, parts: [], marks: [] }); if (T.n > TAKE_MAX) return;
+  const x = sr === 16000 ? pcm : resample16(pcm, sr), y = new Int16Array(x.length); for (let i = 0; i < x.length; i++) y[i] = Math.max(-32768, Math.min(32767, Math.round(x[i] * 32767)));
+  T.marks.push([T.n, Math.round(k * 1000) / 1000]); T.parts.push(y); T.n += y.length;
+}
+// One .wav file: the sound, plus a "kcjd" part with the times and grades (no lyrics).
+function takeFile(S, s, rec) {
+  const T = S?.take; if (!T || !T.n) return null;
+  const info = { v: 1, app: APP_VERSION.number, k: s.k, o: s.o, rate: rec.rate, level: rec.level, mic: mic?.stream?.getAudioTracks?.()?.[0]?.label || '', micLag: micLag(), dev: S.dev, bias: S.bias, lag: rec.lag || 0, score: rec.score, spill: rec.spill || '', marks: T.marks,
+    words: s.analysis.words.map(w => [w[1], w[2], w[4] ?? null]), offset: s.analysis.offset, g: s.analysis.words.map((_, i) => { const g = S.grades[i]; return g ? [finalGrade(g), g.ld ?? null, g.d ?? null, g.p ?? null, g.w || ''] : null; }) };
+  const j = new TextEncoder().encode(JSON.stringify(info)), jl = j.length + (j.length & 1), dl = T.n * 2, b = new ArrayBuffer(44 + dl + 8 + jl), v = new DataView(b), str = (o, t) => { for (let i = 0; i < 4; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+  str(0, 'RIFF'); v.setUint32(4, b.byteLength - 8, true); str(8, 'WAVE'); str(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 16000, true); v.setUint32(28, 32000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, 'data'); v.setUint32(40, dl, true);
+  let o = 44; for (const p of T.parts) { new Int16Array(b, o, p.length).set(p); o += p.length * 2; } str(o, 'kcjd'); v.setUint32(o + 4, jl, true); new Uint8Array(b, o + 8, j.length).set(j);
+  return new File([b], 'Karaoke Coach run.wav', { type: 'audio/wav' });
+}
+async function takeShare() {
+  const f = runResult?.take; if (!f) return;
+  try { if (navigator.canShare?.({ files: [f] })) { await navigator.share({ files: [f] }); return; } } catch (e) { if (e.name === 'AbortError') return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); toast('Saved to your downloads.');
+}
 function sjFeed(pcm, sr) {
   if (!sj || !playing()) return;
-  const kEnd = smoothK() - voiceLag() * rate, dur = pcm.length / sr * rate, k0 = kEnd - dur;
+  const kNow = smoothK(); let kEnd = kNow - voiceLag() * rate, dur = pcm.length / sr * rate, k0 = kEnd - dur;
+  if (run && run.song === sj.song) takeFeed(sj, pcm, sr, kNow - dur);
+  if (!sj.clean) {   // a learned song takes the noise out itself
+    const f = sj.nr || (sj.nr = new NR.Filter()), left = f.fill - 384; pcm = f.run(sr === 16000 ? pcm : resample16(pcm, sr)); if (!pcm.length) return;
+    sr = 16000; k0 -= (left / sr + NR.LATE) * rate; kEnd = k0 + pcm.length / sr * rate;
+  }
   sj.blocks.push({ pcm, k0, k1: kEnd, sr });
   if (sj.clean) { sj.clean.push(pcm, sr, k0, rate); if (++sj.fed % 6 === 0) sjFlush(); while (sj.blocks.length && sj.blocks[0].k1 < kEnd - 60 * rate) sj.blocks.shift(); return; }
   const fl = Math.round(sr * 0.01);
@@ -3050,7 +3114,7 @@ function lineNear(L) {
 // A word's time grade. Late or early needs a second witness: the loudness rise, or the word beside it, says the same. Otherwise it isn't judged ('?').
 function placeWord(S, A, L, i) {
   const g = S.grades[i], LV = LEVELS[S.level] || LEVELS.strict; if (!g) return; delete g.d;
-  if (g.miss && !(g.p > 0.5 && Math.abs(g.ld - S.bias) < 0.7)) { g.t = 'm'; return; }
+  if (g.miss && !g.told && !(g.p > 0.5 && Math.abs(g.ld - S.bias) < 0.7)) { g.t = 'm'; return; }
   const far = LV.close, near = d => { const a = Math.round(Math.abs(d) * 100) / 100; return a <= LV.clean ? 'c' : a <= far ? 'k' : d > 0 ? 'l' : 'e'; };
   let d = null; g.t = '?';
   if (g.ld != null) {
@@ -3059,7 +3123,7 @@ function placeWord(S, A, L, i) {
     if (!back) return; g.t = t;
   } else if (g.a != null && Math.abs(g.a - S.bias) <= far) { d = g.a - S.bias; g.t = near(d); }   // no letters on this device: loudness alone is never enough to say late
   else return;
-  g.d = Math.round(d * 100) / 100; if (g.cut && g.p > 0.2) g.t = 'x';
+  g.d = Math.round(d * 100) / 100;
 }
 // The letters came back: where each word of the line was sung.
 function placeLine(S, s, L, near, times) {
@@ -3098,8 +3162,9 @@ function sjTranscribe(L) {
     let i = n, j = m; const got = {}; let extra = 0;
     while (i > 0 || j > 0) { if (i > 0 && j > 0 && P[i][j] === 0) { got[lyr[i - 1]] = sung[j - 1]; i--; j--; } else if (i > 0 && (j === 0 || P[i][j] === 1)) { got[lyr[i - 1]] = null; i--; } else { extra++; j--; } }
     lyr.forEach(k => {
-      const g = S.grades[k]; if (!g || g.t === 'm') return;
+      const g = S.grades[k]; if (!g) return;
       const want = wNorm(A[k][0]), s2 = got[k], ft = fit?.[k - L.from];
+      if (g.t === 'm') { if ((s2 != null && wSim(want, s2) >= SIM) || (ft != null && ft > SJ_FITS)) { g.told = 1; placeWord(S, A, L, k); } if (g.t === 'm') return; }   // quiet, but the word was there
       if (text === TX_NOT_RUN) { g.nc = 1; return; }   // the word model didn't answer in time: timing only, words not checked
       if (/^(o+h*|a+h+|e+h*|u+h*|h?m+|w[ho]+a*h*|(la|na|da|do+|sha|hey)+)$/.test(want)) return;
       if (ft != null && ft > SJ_FITS) return;   // the lyric word fits what was sung, whatever else the word model wrote down
@@ -3226,7 +3291,8 @@ async function finishStrict(r) {
   try { const D = detMake(r, S, s, rec); detSave(D).catch(() => {}); } catch (e) { console.warn('details', e); }
   s.runs.push(rec); r.recId = rec.id; save();
   const official = rec.level === 'strict' && !rec.nfj;
-  runResult = { rec, s, praise: { lines: rec.nfj ? [] : official ? (newTop ? [newBestLine(rec, prevRun)] : []) : [levelBestLine(rec, prevRun ? prevRun.score : -1)], best: official && newTop }, noted: false };
+  let take = null; try { take = takeFile(S, s, rec); } catch (e) { console.warn('take', e); }
+  runResult = { rec, s, take, praise: { lines: rec.nfj ? [] : official ? (newTop ? [newBestLine(rec, prevRun)] : []) : [levelBestLine(rec, prevRun ? prevRun.score : -1)], best: official && newTop }, noted: false };
   sjStats.lastRun = rec;
   renderRunCard(); renderHistory(); renderAdv();
   if (reh) rehSongDone(rec);
@@ -3253,7 +3319,7 @@ function strictCard(rec, s, praise) {
     ${praise && praise.lines && praise.lines.length ? praise.lines.map(l => `<p class="gOk">${esc(l)}</p>`).join('') : ''}
     ${rec.spill ? `<p class="gWarn">${rec.spill === 'moved' ? 'This device or the volume has changed since it learned the song, so this score may be wrong. It won’t count as a best.' : 'The microphone heard the song from the speaker, so this score may be wrong. It won’t count as a best.'}</p><div class="row"><button id="runLearn" class="next">${rec.spill === 'moved' ? 'Learn the song again' : 'Fix this'}</button></div>` : ''}
     <div class="sjCounts"><span class="clean">${rec.good} Clean</span><span class="close">${rec.close} Close</span><span class="wrong">${rec.wrong} Wrong</span></div>
-    <div class="row"><button id="runDetails">See the details</button></div>
+    <div class="row"><button id="runDetails">See the details</button>${runResult?.take ? '<button id="runTake">Share this run’s sound</button>' : ''}</div>
     ${rec.few ? '<p class="gWarn">Too many words could not be timed, so this score doesn’t count as a best.</p>' : ''}
     ${rec.nt ? `<p class="hint">Not judged: ${rec.nt} word${rec.nt > 1 ? 's' : ''}. The app wasn’t sure when you started ${rec.nt > 1 ? 'them' : 'it'}, so ${rec.nt > 1 ? 'they don’t' : 'it doesn’t'} count for or against you.</p>` : ''}
     ${rec.lag ? `<p class="hint">The whole run sat ${Math.abs(rec.lag).toFixed(2)} s ${rec.lag > 0 ? 'behind' : 'ahead of'} the lyric times. That is usually the device or Bluetooth headphones, so it’s taken out.</p>` : ''}
@@ -5008,7 +5074,7 @@ document.addEventListener('click', e => {
 // ----- settings drawer and find box -----
 // Version numbers lead up to a public 1.0.0 (old 21.1 = 0.14.0). Only fixes and wording: raise the last number (0.15.1).
 // A new feature, or a change to practice, scoring or the look: raise the middle number (0.16.0). Set the date each time. Both apps show it at the top of Settings.
-const APP_VERSION = { number: '0.20.1', date: 'December 26, 2026' };
+const APP_VERSION = { number: '0.21.0', date: 'December 27, 2026' };
 $('appVersion').innerHTML = '<strong>Version ' + APP_VERSION.number + '</strong><br>' + APP_VERSION.date;
 // Updating from inside the app: read the published page, compare version numbers, then load the new page.
 let updNew = '', updBusy = false;
@@ -5294,6 +5360,7 @@ $('runBox').onclick = e => {
   if (id === 'runDrop') { markGone(s.key, 'run', rec.id); s.runs = s.runs.filter(x => x !== rec); save(); runResult = null; renderRunCard(); renderHistory(); renderAdv(); toast('Not kept. It is out of your history.'); }
   else if (id === 'runClose') { noteRun(); runResult = null; renderRunCard(); }
   else if (id === 'runDetails') openDetails(rec, s);
+  else if (id === 'runTake') takeShare();
   else if (id === 'runRef') { s.pitchRef = { runId: rec.id, at: rec.at, rate: rec.rate, bins: runResult.con }; save(); renderRunCard(); renderHistory(); toast('Pitch reference set. Later runs show how closely you match it.'); }
   else if (id === 'runWrongTime') { if (s.analysis) { s.analysis.redo = true; anPut(s.analysis); } showTab('fix'); $('anSec').scrollIntoView({ behavior: 'smooth', block: 'start' }); toast('Thanks. Run the word check again to redo the word times.'); }
   else if (id === 'runSpots') {
