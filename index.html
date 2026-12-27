@@ -4425,14 +4425,15 @@ function smoothK() {
 const micAlive = () => !!mic && mic.ctx.state === 'running' && mic.stream.getAudioTracks().some(t => t.readyState === 'live' && !t.muted);
 const micFacts = () => { const t = mic?.stream.getAudioTracks()[0]; return !t ? 'no microphone' : [t.label || 'unnamed microphone', t.readyState !== 'live' ? 'ended' : t.muted ? 'silenced by the device' : 'on', 'sound engine ' + mic.ctx.state].join(', '); };
 // iPad and iPhone: their own microphone hardly hears the singer without echo removal; headphones do better without it.
-// Which one is in use shows only once it is open, so the last one is tried first and swapped if it was the other.
+// Which one is in use shows only once it is open.
+const micLine = () => IOS && mic ? `<p class="hint">Microphone: ${esc(mic.stream.getAudioTracks()[0]?.label || 'no name')}. ${mic.kind === 'own' ? 'Echo removal is on, so the song may sound quieter. Headphones keep it at full volume.' : 'Echo removal is off, so the song keeps its full volume.'}</p>` : '';
 const micKind = () => IOS ? mic?.kind || localStorage.getItem('kc-mickind') || 'own' : undefined;
 async function micStream() {
   const open = (ec, agc) => navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: ec, noiseSuppression: false, autoGainControl: agc } });
   if (!IOS) return { stream: await open(false, false) };
   const by = k => k === 'own' ? open(true, false) : open(false, true), of = st => { const l = st.getAudioTracks()[0]?.label || ''; return !l || /ipad|iphone|built/i.test(l) ? 'own' : 'other'; };
-  const tried = localStorage.getItem('kc-mickind') || 'own'; let stream = await by(tried), kind = of(stream);
-  if (kind !== tried) { stream.getTracks().forEach(t => t.stop()); stream = await by(kind); }
+  let stream = await by('other'); const kind = of(stream);   // always the setting without echo removal first: echo removal may keep the song quiet even after it is closed
+  if (kind === 'own') { stream.getTracks().forEach(t => t.stop()); stream = await by(kind); }
   try { localStorage.setItem('kc-mickind', kind); } catch {}
   return { stream, kind };
 }
@@ -4817,7 +4818,7 @@ function speakerHtml() {
   const err = G.lErr ? `<p class="gWarn">${esc(G.lErr)}</p>` : '';
   if (knowsSong()) return err + '<p class="gOk">The mic hears the song, and this device knows its sound. You’re ready to start.</p><p class="hint">Keep the volume the same, and leave this device where it is.</p><div class="row"><button id="gLearn">Learn it again</button></div>';
   const [a, b] = learnRange();
-  if (micKind() === 'own' && !G.lErr && !G.again) return '<p class="gOk">Mic check OK. You’re ready to start.</p><p class="hint">This device takes the song out of the microphone by itself. If a run says the microphone heard the song, tap “Fix this” there.</p>';
+  if (micKind() === 'own' && !G.lErr && !G.again) return '<p class="gOk">Mic check OK. You’re ready to start.</p>' + micLine() + '<p class="hint">This device takes the song out of the microphone by itself. If a run says the microphone heard the song, tap “Fix this” there.</p>';
   return err + `<p class="gSay">The mic hears the song too.</p><p>To judge only your voice, this device has to hear the song once without you. It takes ${fmt(b - a).replace(/\.\d+$/, '')}. You do this once per song.</p><div class="row"><button id="gLearn" class="big next">Learn this song</button><button id="gCheck">I put headphones on</button></div>`;
 }
 // ----- panel -----
@@ -4839,7 +4840,7 @@ function renderGuide() {
       <label class="gCheck"><input type="checkbox" id="gMic" ${G.useMic ? 'checked' : ''} ${hasLines ? '' : 'disabled'}> Mic checks my timing</label>
       ${hasLines ? '' : '<p class="hint">Mic check needs lyric timing. <a href="#syncSection" id="gSync">Match the original’s timing</a> to use it.</p>'}
       ${G.useMic && hasLines ? (G.checking === 'quiet' ? '<p class="gSay">Stay quiet…</p>' : G.checking === 'music' ? '<p class="gSay">Music playing. Stay quiet…</p>' :
-        G.checking === 'done' ? (G.bleed ? speakerHtml() : strictOn() && knowsSong() ? speakerHtml() : '<p class="gOk">Mic check OK. You’re ready to start.</p>' + (strictOn() && !IOS ? '<p>No headphones on? Then let this device learn the song first.</p><div class="row"><button id="gLearn">Learn this song</button></div>' : '')) :
+        G.checking === 'done' ? (G.bleed ? speakerHtml() : strictOn() && knowsSong() ? speakerHtml() : '<p class="gOk">Mic check OK. You’re ready to start.</p>' + micLine() + (strictOn() && !IOS ? '<p>No headphones on? Then let this device learn the song first.</p><div class="row"><button id="gLearn">Learn this song</button></div>' : '')) :
         (G.lErr ? `<p class="gWarn">${esc(G.lErr)}</p>` : '') + '<div class="row"><button id="gCheck" class="next">Check mic (5 s)</button></div>') : ''}
       <div class="row"><button class="big ${(G.useMic && hasLines && G.checking !== 'done') || (G.checking === 'done' && G.bleed && strictOn() && !knowsSong()) ? '' : 'next'} ${G.checking === 'done' ? 'ready' : ''}" id="gRun" ${G.useMic && hasLines && G.checking !== 'done' ? 'disabled' : ''}>Start run 1</button>${G.useMic && hasLines && G.checking !== 'done' ? '<span class="hint">Check the mic first, or untick the mic box.</span>' : ''}</div>`;
   } else if (G.step === 'learn') {
@@ -5007,7 +5008,7 @@ document.addEventListener('click', e => {
 // ----- settings drawer and find box -----
 // Version numbers lead up to a public 1.0.0 (old 21.1 = 0.14.0). Only fixes and wording: raise the last number (0.15.1).
 // A new feature, or a change to practice, scoring or the look: raise the middle number (0.16.0). Set the date each time. Both apps show it at the top of Settings.
-const APP_VERSION = { number: '0.20.0', date: 'December 26, 2026' };
+const APP_VERSION = { number: '0.20.1', date: 'December 26, 2026' };
 $('appVersion').innerHTML = '<strong>Version ' + APP_VERSION.number + '</strong><br>' + APP_VERSION.date;
 // Updating from inside the app: read the published page, compare version numbers, then load the new page.
 let updNew = '', updBusy = false;
