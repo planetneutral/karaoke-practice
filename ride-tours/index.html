@@ -192,6 +192,7 @@ if ('mediaSession' in navigator) for (const [k, f] of [['play', () => held ? $('
 function draw() {
   if (mode !== 'riding') return;
   const id = eng.playing, c = id && ride.clips[id], n = eng.upNext(now());
+  $('hold').textContent = held ? 'Resume' : 'Pause';
   $('tab').textContent = held ? 'Paused' : id ? 'Playing' : 'Listening for';
   $('name').textContent = c ? c.title : n ? ride.clips[n].title : 'The end';
   if (!c && !n) $('tab').textContent = 'Done';
