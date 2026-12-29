@@ -30,6 +30,15 @@ button:focus-visible{outline:4px solid var(--plate);outline-offset:4px}
 .how b{display:block;font-weight:800;font-size:22px;line-height:1.25}
 .how span{color:var(--soft)}
 
+/* location refused: hard to miss, but the story buttons stay free */
+.warn{margin-top:26px;background:var(--plate);color:var(--ink);border-radius:18px;padding:22px 22px 24px}
+.warn h2{font-size:34px;line-height:1.05;letter-spacing:-.015em;margin:0}
+.warn p,.warn li{font-size:20px;font-weight:600;line-height:1.35}
+.warn p{margin-top:10px}
+.warn ol{padding-left:26px;margin-top:14px;display:grid;gap:10px}
+.warn button{display:block;width:100%;margin-top:20px;background:var(--ink);color:var(--plate);border-radius:12px;padding:17px 18px 13px;min-height:62px;font-size:24px;font-weight:800}
+.warn button:focus-visible{outline-color:var(--white)}
+
 h2{font-size:26px;font-weight:800;margin:52px 0 8px}
 .all{list-style:none;padding:0}
 .all button{display:flex;gap:16px;align-items:baseline;width:100%;text-align:left;padding:17px 0;min-height:60px;border-bottom:2px solid #1b7355;font-size:22px;font-weight:700;line-height:1.2}
@@ -52,6 +61,18 @@ h2{font-size:26px;font-weight:800;margin:52px 0 8px}
 <body>
 <h1 id="title">Ride audio tour</h1>
 <p class="status" id="status" role="status">Getting ready</p>
+
+<section class="warn" id="warn" role="alert" hidden>
+  <h2>Location is off</h2>
+  <p id="warnWhat">Stories won't start by themselves. Tap Next to play each one.</p>
+  <ol>
+    <li>Open Settings, then Privacy &amp; Security, then Location Services. Turn it on.</li>
+    <li>In that list, tap Safari Websites. Choose While Using the App.</li>
+    <li>Come back here and tap Try again. Say Allow if the phone asks.</li>
+  </ol>
+  <button id="retry">Try again</button>
+  <p id="warnStill" hidden>Still off. Reload this page, tap Start, and say Allow. The first story plays again, and the rest still start by place.</p>
+</section>
 
 <section class="sign" id="sign" hidden>
   <div class="tab" id="tab">Playing</div>
@@ -82,13 +103,23 @@ h2{font-size:26px;font-weight:800;margin:52px 0 8px}
 const $ = id => document.getElementById(id), CACHE = 'ride-v1', now = () => Date.now() / 1000;
 const rideId = (new URLSearchParams(location.search).get('ride') || 'laguardia').replace(/[^a-z0-9-]/g, '');
 const a = $('a'), blobs = {};
-let ride, eng, mode = 'idle', held = false, stopped = false, watch = null, lock = null, gps = 'none', lastFix = 0, lastPos = null, log = [], switching = 0, startedAt = 0;
+let ride, eng, mode = 'idle', held = false, stopped = false, watch = null, lock = null, gps = 'none', lastFix = 0, lastPos = null, log = [], switching = 0, startedAt = 0, asked = false;
 if ('audioSession' in navigator) { try { navigator.audioSession.type = 'playback'; } catch (e) {} }
 
 function note(what, more) {
   log.push(Object.assign({ at: new Date().toLocaleTimeString(), what }, more || {}));
-  try { localStorage.setItem('ride-report-' + rideId, JSON.stringify(log.slice(-400))); } catch (e) {}
+  try { localStorage.setItem('ride-report-' + rideId, JSON.stringify(earlier.concat([{ run: runAt, lines: log.slice(-400) }]))); } catch (e) {}
 }
+// Runs from before a refresh. They stay on this phone and leave it only through "Copy ride report".
+const runAt = new Date().toLocaleString();
+const earlier = (() => {
+  try {
+    const old = JSON.parse(localStorage.getItem('ride-report-' + rideId)) || [];
+    return (old.length && !old[0].lines ? [{ run: 'earlier', lines: old }] : old).slice(-5);   // older pages saved one plain list
+  } catch (e) { return []; }
+})();
+const reportText = () => earlier.concat([{ run: runAt, lines: log }]).filter(r => r.lines.length).map((r, i) =>
+  'Run ' + (i + 1) + ', page opened ' + r.run + '\n' + r.lines.map(l => Object.values(l).filter(x => x !== '').join(', ')).join('\n')).join('\n\n');
 const min = s => { s = Math.round(s); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 
 async function load() {
@@ -118,7 +149,7 @@ async function load() {
   };
   for (let i = 0; i < files.length; i += 4) await Promise.all(files.slice(i, i + 4).map(one));
   $('start').disabled = false; $('start').firstChild.textContent = 'Start the ride'; $('saving').textContent = 'Location comes on when you tap';
-  $('status').textContent = 'Ready. Every story is saved on this phone.'; mode = 'ready';
+  $('status').textContent = 'Ready. Every story is saved on this phone.'; mode = 'ready'; if (earlier.length) $('report').hidden = false;
   if (ride.when) { $('when').textContent = ride.when; $('when').hidden = false; }   // when to tap Start, always in view above the button
 }
 
@@ -163,10 +194,10 @@ function locate() {
   if (!('geolocation' in navigator)) { gps = 'off'; return draw(); }
   if (watch !== null) navigator.geolocation.clearWatch(watch);
   watch = navigator.geolocation.watchPosition(p => {
-    if (gps !== 'on') note('location on'); gps = 'on'; lastFix = now(); const c = p.coords;
+    if (gps !== 'on') note('location on'); gps = 'on'; asked = false; lastFix = now(); const c = p.coords;
     lastPos = { lat: c.latitude, lon: c.longitude, acc: c.accuracy, speed: c.speed, heading: c.heading, t: now() };
     act(eng.fix(lastPos));
-  }, e => { if (e.code === 1) { gps = 'off'; note('location refused'); draw(); } else if (gps !== 'on') gps = 'waiting'; }, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
+  }, e => { if (e.code === 1) { gps = 'off'; note('location refused'); if (asked) $('warnStill').hidden = false; asked = false; $('retry').disabled = false; $('retry').textContent = 'Try again'; draw(); scrollTo(0, 0); } else if (gps !== 'on') gps = 'waiting'; }, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
 }
 async function wake() { try { if ('wakeLock' in navigator && document.visibilityState === 'visible') lock = await navigator.wakeLock.request('screen'); } catch (e) {} }
 document.addEventListener('visibilitychange', () => {
@@ -185,10 +216,11 @@ function beat() {
 function act2(r) { if (r.length) act(r); }
 
 $('start').onclick = () => begin();
+$('retry').onclick = () => { asked = true; $('retry').disabled = true; $('retry').textContent = 'Checking'; $('warnStill').hidden = true; note('location: try again'); locate(); };
 $('resume').onclick = () => { stopped = false; if (gps !== 'off') locate(); wake(); revive(); };
 $('next').onclick = () => { const id = eng.upNext(now()); if (id) pick(id); };
 $('hold').onclick = () => { held = !held; eng.paused = held; note(held ? 'you paused' : 'you resumed'); if (held) a.pause(); else { a.play().catch(() => { stopped = true; }); wake(); } draw(); };
-$('report').onclick = async () => { const t = log.map(l => Object.values(l).filter(x => x !== '').join(', ')).join('\n'); try { await navigator.clipboard.writeText(t); $('report').textContent = 'Copied'; } catch (e) { prompt('Ride report', t); } };
+$('report').onclick = async () => { const t = reportText(); try { await navigator.clipboard.writeText(t); $('report').textContent = 'Copied'; } catch (e) { prompt('Ride report', t); } };
 if ('mediaSession' in navigator) for (const [k, f] of [['play', () => held ? $('hold').click() : revive()], ['pause', () => { if (!held) $('hold').click(); }], ['nexttrack', () => $('next').click()]]) try { navigator.mediaSession.setActionHandler(k, f); } catch (e) {}
 
 function draw() {
@@ -205,6 +237,8 @@ function draw() {
   const quiet = now() - Math.max(lastFix, startedAt) > 12;
   $('status').textContent = gps === 'off' ? (ride.first ? 'Location is off. A passenger can tap Next.' : 'Location is off, so tap Next for each story.') : gps !== 'on' ? 'Looking for your location.' : quiet ? 'No location right now. It comes back by itself.' : 'Location is on. Stories start by themselves.';
   if (gps === 'off' && !c && n) $('sub').textContent = ride.first ? 'A passenger can tap Next' : 'Tap Next to hear it';
+  $('warn').hidden = gps !== 'off'; if (gps !== 'off') { $('retry').disabled = false; $('retry').textContent = 'Try again'; $('warnStill').hidden = true; }
+  if (ride.first) $('warnWhat').textContent = "Stories won't start by themselves. A passenger can tap Next. Driving? Leave this until you park.";
   $('again').hidden = !(stopped && !held); $('during').hidden = stopped && !held;
   for (const li of $('all').querySelectorAll('li[id]')) { const k = li.id.slice(3); li.className = k === id ? 'on' : eng.done.has(k) ? 'was' : ''; }
 }
