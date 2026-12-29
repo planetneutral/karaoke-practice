@@ -489,8 +489,11 @@ body.pl #pl{display:flex;flex-direction:column;min-height:100vh;min-height:100dv
 #pl button.quiet{background:none;white-space:nowrap;min-height:48px;padding:8px;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:5px}
 #pl button.go{background:var(--ink);color:#fff;font-size:calc(28px*var(--fs));min-height:76px;padding-inline:44px;white-space:nowrap}
 #pl button:focus-visible{outline:4px solid var(--ink);outline-offset:3px}#pl button.go:focus-visible{outline-color:var(--mark)}
-#pl .head{display:flex;align-items:center;justify-content:space-between;gap:4px 20px}
+#pl .next{background:none;padding:0;color:var(--ink);font-size:calc(26px*var(--fs));margin-bottom:14px}#pl.s-won .foot .acts{gap:0 24px}
+#pl .head{display:flex;align-items:center;justify-content:space-between;gap:4px 28px}
 #pl .sub{font-size:calc(20px*var(--fs));line-height:1.25;margin-top:6px;color:var(--soft)}#pl .sub b{color:var(--ink)}
+/* the sheet: title and links in one row, the words under both */
+#pl.s-sheet .head{flex-wrap:wrap;align-content:flex-start}#pl.s-sheet h1{flex:none}#pl.s-sheet .acts{flex:1 1 0;min-width:0;gap:0 10px}#pl.s-sheet .sub{flex:0 0 100%;margin-top:0;max-width:none}
 #pl .acts{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:0 14px}
 #pl .foot .go,#pl .foot button{flex:none}
 #pl .foot{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center}
@@ -508,7 +511,7 @@ body.pl #pl.s-sheet,body.pl #pl.s-mark{display:grid;grid-template:"a h" auto "a 
 #pl .l .shaky .wob,#pl .l .held .chk{visibility:visible}#pl .l .chk{display:none}#pl .l .held .chk{display:block;stroke-width:3.5}#pl .l .held .wob{display:none}
 #pl .key{display:grid;gap:2px;font-size:calc(20px*var(--fs));line-height:1.2}#pl .key span{display:flex;align-items:center;gap:8px}#pl .key svg{width:28px;height:18px}
 #pl .plSay{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-#pl.s-mark button.go{padding-inline:34px}
+#pl.s-mark button.go,#pl.s-sheet button.go{padding-inline:32px}
 /* the tune line: the words rise and fall with the melody, the ribbon fills as the line is sung */
 #pl .tstage{flex:1;min-height:200px;display:grid;align-content:center;padding:10px 0}
 #pl .tune{position:relative;width:100%;pointer-events:none}
@@ -523,13 +526,18 @@ body.pl #pl.s-sheet,body.pl #pl.s-mark{display:grid;grid-template:"a h" auto "a 
 #pl.s-sing #plSlot{width:min(100%,calc((100dvh - 230px)*16/9));margin:auto}#pl.s-sing h1{font-size:calc(42px*var(--fs))}#pl.s-sing .foot{justify-content:center;padding-top:14px}
 #pl .ask{flex:1;display:grid;align-content:center;gap:40px}#pl .ask h1{max-width:15ch}
 #pl .ask div{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}#pl .ask div button{min-height:120px;padding-inline:12px;white-space:nowrap;font-size:calc(28px*var(--fs))}
+/* two columns on an iPad: room for the links beside the title. Sing stays in view on any height */
+@media(min-width:901px){#pl.s-sheet .foot,#pl.s-mark .foot{position:sticky;bottom:0;background:var(--bg);padding-bottom:6px;z-index:3}}
+@media(min-width:901px) and (max-width:1300px){#pl.s-sheet h1{font-size:calc(56px*var(--fs))}}
+/* a short wide screen, such as the iPad in Safari with its bars: rows shrink so the whole song fits. Not on the marking screen, where rows are tapped: it scrolls */
+@media(min-width:901px) and (max-height:815px){#pl .l div{min-height:clamp(34px,calc((100dvh - 135px)/16.3),42px);padding-block:0}#pl.s-sheet h2{padding:4px 0 0 50px}#pl.s-sheet .head{min-height:0}#pl.s-sheet .foot,#pl.s-mark .foot{padding-top:4px}#pl.s-sheet .go,#pl.s-mark .go{min-height:64px}}
 @media(max-width:900px){#pl.s-fix .head{flex-direction:column-reverse;align-items:flex-start}#pl.s-fix .acts{align-self:flex-end;flex-wrap:nowrap}body.pl #pl.s-sheet,body.pl #pl.s-mark{display:flex}#pl.s-sheet .foot,#pl.s-mark .foot{position:sticky;bottom:0;background:var(--bg);padding:12px 0;z-index:3}#pl ul.l{font-size:calc(27px*var(--fs))}#pl .l button,#pl .l div{min-height:calc(46px*var(--fs))}#pl h2,#pl .a>h2:first-child{padding-top:18px}}
-@media(max-width:600px){#pl .tstage{min-height:150px;padding:4px 0}#pl.s-sheet .acts{flex:none;flex-direction:column;align-items:flex-end}#pl ul.l{font-size:calc(21px*var(--fs))}#pl .l svg{width:26px}#pl h2{padding-left:44px}
+@media(max-width:600px){#pl.s-sheet h1{font-size:calc(38px*var(--fs))}#pl .tstage{min-height:150px;padding:4px 0}#pl ul.l{font-size:calc(21px*var(--fs))}#pl .l svg{width:26px}#pl h2{padding-left:44px}
 #pl.s-sheet .foot,#pl.s-mark .foot{flex-wrap:wrap;gap:8px}#pl.s-sheet .foot .key{order:-1;display:flex;flex-wrap:wrap;gap:0 16px}#pl.s-sheet .foot p,#pl.s-mark .foot p{order:-1;font-size:calc(20px*var(--fs))}
 #pl.s-mark .head{display:block}#pl.s-mark .head p{margin-top:8px}
 #pl button.go{width:100%;min-height:68px}#pl .low{grid-template-columns:1fr;gap:14px}#pl .low .say{font-size:calc(21px*var(--fs));min-height:2.6em;margin-bottom:2px}#pl .low .near{font-size:calc(20px*var(--fs));margin-bottom:10px}
 #pl .low #plSlot{height:200px;width:100%;max-width:356px;margin:auto}#pl .low .foot{flex-wrap:nowrap}#pl .low button{padding-inline:28px}#pl .low .foot button.go{width:auto;flex:1}#pl .steps{gap:2px 18px;font-size:calc(20px*var(--fs))}
-#pl.s-won .foot .quiet{margin-left:-8px}#pl .ask div{grid-template-columns:1fr}#pl .ask div button{min-height:80px}}
+#pl.s-won .foot button:not(.quiet){width:100%}#pl.s-won .acts{margin-left:-8px}#pl .ask div{grid-template-columns:1fr}#pl .ask div button{min-height:80px}}
 /* the way back in, from the rest of the app */
 #plHome{display:none;margin:0 0 22px}#plHome button{width:100%;min-height:84px;font-size:calc(26px*var(--fs));font-weight:800;background:var(--sel);color:var(--selInk)}
 </style>
@@ -1684,15 +1692,17 @@ function useRole(role, pop, id) {
   if (role === 'o') op.mute();
   if (wasActive !== active()) onState();
 }
+let cued = null, cueNo = 0;   // the song whose videos are loaded
 async function cueSong() {
   if (!kReady || !oReady || !song) return;
-  const rec = song;
+  const rec = song, no = ++cueNo; cued = null;
   mode = 'k'; layout();
   const [kb, ob] = await Promise.all([embedOk(rec.k), embedOk(rec.o)]);
   if (rec !== song) return;
   useRole('k', kb === 'no' && !AT.tab, rec.k);
   useRole('o', ob === 'no' && !AT.tab, rec.o || '');   // no pop-ups during a silent run
   setRate(song.rate || 1);
+  if (no === cueNo) cued = rec.key;
 }
 
 // ----- pop-up placement: keep each pop-up exactly over its video box -----
@@ -5142,7 +5152,7 @@ document.addEventListener('click', e => {
 // ----- settings drawer and find box -----
 // Version numbers lead up to a public 1.0.0 (old 21.1 = 0.14.0). Only fixes and wording: raise the last number (0.15.1).
 // A new feature, or a change to practice, scoring or the look: raise the middle number (0.16.0). Set the date each time. Both apps show it at the top of Settings.
-const APP_VERSION = { number: '0.22.0', date: 'December 27, 2026' };
+const APP_VERSION = { number: '0.23.0', date: 'December 28, 2026' };
 $('appVersion').innerHTML = '<strong>Version ' + APP_VERSION.number + '</strong><br>' + APP_VERSION.date;
 // Updating from inside the app: read the published page, compare version numbers, then load the new page.
 let updNew = '', updBusy = false;
@@ -5895,7 +5905,7 @@ function plBuild() {
 }
 // A practice day starts at 4 AM, so a late evening is one day. A sitting from an earlier day is over, unless it was used within the last hour.
 const plDay = () => { const d = new Date(Date.now() - 4 * 36e5); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
-function plSit() { const S = plState(); if (S.sit && S.sit.day !== plDay() && Date.now() - (S.sit.at || 0) > 36e5) { delete S.sit; try { localStorage.removeItem(PL_RUN); } catch {} } return S.sit; }
+function plSit() { const S = plState(); if (S.sit && S.sit.day !== plDay() && Date.now() - (S.sit.at || 0) > 36e5) { plHold(); delete S.sit; try { localStorage.removeItem(PL_RUN); } catch {} } return S.sit; }
 const plWarm = () => { const S = plState(); S.lastDay = plSit()?.day || plDay(); S.warmAt = Date.now(); };   // sung or drilled: the next run is no longer a first try
 const plFirstTry = () => { const S = plState(); return !!S.wholes && S.lastDay !== plDay() && Date.now() - (S.warmAt || 0) > 3 * 36e5; };   // a new day, and at least three hours cold
 
@@ -5912,7 +5922,7 @@ async function plOpen() {
   if (!PL.on) return true;
   if (!plIs(song) || !analysisOk(song)) { plView('none'); return true; }
   if (!song.offset && song.analysis.offset) song.offset = song.analysis.offset;   // the word check knows how the two videos line up
-  plLoad(); plBuild(); plSit(); plView('sheet');
+  plLoad(); plBuild(); plHold(); plSit(); plView('sheet');
   return true;
 }
 function plClose() {
@@ -5922,7 +5932,7 @@ function plClose() {
   goHome(); plHomeCard(); restoreMicScore();
 }
 function plTheme(c) { const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = c; }
-function plHalt() { PL.at = null; PL.end = null; clearTimeout(PL.hop); PL.hopping = false; try { pause(); } catch {} }
+function plHalt() { PL.k = (PL.k || 0) + 1; PL.at = null; PL.end = null; clearTimeout(PL.hop); PL.hopping = false; try { pause(); } catch {} }
 function plHomeCard() {
   const r = !PL.on && plRec(), box = $('plHome'); box.style.display = r ? 'block' : 'none'; if (!r) return;
   box.innerHTML = '<button data-pl="open">Practice “Honesty”</button>';
@@ -5942,13 +5952,19 @@ function plSheet(tap, on) {
   const P = known ? PL_PARTS : [['', half], ['', PL.D.length - half]], cut = known ? 3 : 1;
   return `<div class="a">${P.slice(0, cut).map(part).join('')}</div><div class="b">${P.slice(cut).map(part).join('')}</div>`;
 }
+const plNum = n => ['', 'one', 'two', 'three'][Math.min(n, PL_MAX)];
+const plMore = n => n === 1 ? 'Fix the next line' : `Fix the next ${plNum(n)}`;
 function plNext() {   // the one next step: [action, button, words beside it, quiet actions]
-  const S = plState(), sit = plSit();
-  if (sit?.step === 'sing' && sit.seen?.length) return ['sing', 'Keep singing', 'Starts a bit before you stopped.', [['mark', 'Mark lines now'], ['over', 'Start over']]];
+  const S = plState(), sit = plSit(), n = plShaky().length, fixes = n ? [['fixonly', 'Just fix lines']] : [];
+  if (sit?.step === 'sing' && sit.seen?.length) return ['sing', 'Keep singing', '', [['mark', 'Mark lines'], ...fixes, ['over', 'Start over']]];
   if (sit?.step === 'mark') return ['mark', 'Mark lines', 'You sang it. Which lines felt shaky?', []];
-  if (sit?.step === 'fix') return ['fix', `Fix line ${sit.qi + 1} of ${sit.q.length}`, 'Then the whole song again.', [['sing2', 'Skip to singing']]];
-  if (sit?.step === 'sing' && sit.round === 2) return ['sing', 'Sing it again', 'Hear those lines land inside the song.', []];
-  if (sit?.step === 'ask') return ['ask', 'One question', 'You sang it through.', []];
+  if (sit?.step === 'fix') return ['fix', `Fix line ${sit.qi + 1} of ${sit.q.length}`, 'Then back into the song.', [['sing2', 'Skip to singing']]];
+  if (sit?.step === 'sing' && sit.round === 2) {   // lines were just fixed: the next ones, or back into the song
+    const back = sit.from != null, top = ['sing', 'From the top'];
+    if (n) return ['fixonly', plMore(n), '', [...(back ? [['back', 'Back into the song']] : []), top]];
+    return back ? ['back', 'Back into the song', 'Starts just before the lines you fixed.', [top]] : ['sing', 'Sing it again', 'Hear those lines land inside the song.', []];
+  }
+  if (sit?.step === 'ask') return ['ask', 'One question', 'You sang it through.', fixes];
   const quiet = plFixable().length ? [['fixonly', S.ans?.v === 'warm' ? 'Warm up first' : 'Just fix lines']] : [];
   if (plFirstTry()) return ['sing', 'Sing', 'First try today, no warm-up.', quiet];
   return ['sing', 'Sing', S.wholes ? '' : 'Sing it once, then mark what felt shaky.', quiet];
@@ -5963,7 +5979,7 @@ function plView(v) {
   if (v === 'none') h = `<div class="head"><h1>Honesty</h1>${whole}</div><p>This device doesn’t have the word check for “Honesty” yet, so the lines can’t be practiced one by one.</p>`;
   if (v === 'sheet') {
     const [go, label, next, quiet] = plNext(), text = PL.msg || next, key = PL.D.some(d => /shaky|held/.test(plLine(d.id).s));
-    h = `<div class="head"><div><h1>${esc(song.title)}</h1><p class="sub">${plStatus(key && text)}</p></div><div class="acts">${quiet.map(q => `<button class="quiet" data-pl="${q[0]}">${q[1]}</button>`).join('')}${whole}</div></div>${plSheet()}<div class="foot"><button class="go" data-pl="${go}">${label}</button>${key || !text ? plKeyBox() : `<p>${esc(text)}</p>`}</div>`;
+    h = `<div class="head"><h1>${esc(song.title)}</h1><div class="acts">${quiet.map(q => `<button class="quiet" data-pl="${q[0]}">${q[1]}</button>`).join('')}${whole}</div><p class="sub">${plStatus(key && text)}</p></div>${plSheet()}<div class="foot"><button class="go" data-pl="${go}">${label}</button>${key || !text ? plKeyBox() : `<p>${esc(text)}</p>`}</div>`;
   }
   if (v === 'sing') h = `<div class="head"><h1>${esc(song.title)}</h1><button class="quiet" data-pl="stop">Stop</button></div><div id="plSlot"></div><div class="foot"><button data-pl="rough">That line was shaky</button><p id="plTell" role="status"></p></div>`;
   if (v === 'mark') h = `<div class="head"><h1 class="ask1">Which lines felt shaky?</h1><p>Tap to mark. Tap again to clear.</p></div>${plSheet(true, PL.on2)}<div class="foot"><button class="go" data-pl="marked"></button><p></p></div>`;
@@ -5973,7 +5989,11 @@ function plView(v) {
       <div class="tstage"><div class="tune"></div></div>
       <div class="low"><div id="plSlot"></div><div><p class="say" id="plTell" role="status">${esc(PL.tell || '')}</p><p class="near">${plQ(PL.near || '')}</p><div class="foot"><button class="go" data-pl="got">Got it</button><button data-pl="again">Again</button></div></div></div>`;
   }
-  if (v === 'won') h = `<div class="tstage"><div class="tune"></div></div><div class="foot"><button class="go" data-pl="sing">Sing it again</button><p>${PL.won === 1 ? 'One line' : PL.won === 2 ? 'Two lines' : 'Three lines'} fixed. Now the whole song.</p><button class="quiet" data-pl="stop">Stop</button></div>`;
+  if (v === 'won') {
+    const n = plShaky().length, b = '<button data-pl="back"';
+    h = `<div class="tstage"><div class="tune"></div></div><p class="next">${n ? plN(n) + ' still marked.' : 'Now hear them inside the song.'}</p>
+      <div class="foot">${n ? `<button class="go" data-pl="fixonly">${plMore(n)}</button>${b}>Back into the song</button>` : `${b} class="go">Back into the song</button>`}<span class="acts"><button class="quiet" data-pl="sing">From the top</button><button class="quiet" data-pl="stop">Stop</button></span></div>`;
+  }
   if (v === 'ask') h = `<div class="ask"><h1>Someone requests this tonight. Do you sing it?</h1><div><button data-ans="no">Not yet</button><button data-ans="warm">After a warm-up</button><button data-ans="yes">Yes</button></div></div>`;
   el.innerHTML = h; if (v === 'mark') plMarkFoot(); if (v !== 'mark') scrollTo(0, 0); plPlace(); PL.tune = null; if (v === 'fix' || v === 'won') plDrawTune();
 }
@@ -6023,7 +6043,8 @@ const plTell = t => { const e = $('plTell'); if (e && e.textContent !== t) e.tex
 // ----- playing -----
 async function plPlay(src, from, tell) {
   PL.tell = tell; PL.at = null; PL.k = (PL.k || 0) + 1; const k = PL.k; plTell(tell);
-  if (!(kReady && oReady && kp && op)) { plTell('Loading the video…'); await waitFor(() => kReady && oReady && kp && op, 30000); if (k !== PL.k || !PL.on) return; plTell(tell); }
+  const ready = () => kReady && oReady && kp && op && cued === song?.key;   // a start before the videos are loaded would be lost
+  if (!ready()) { plTell('Loading the video…'); await waitFor(ready, 30000); if (k !== PL.k || !PL.on) return; plTell(tell); }
   micOff(); rate = 1;
   if (mode !== src) toggleSource(src);
   [kp, op].forEach(p => p.setPlaybackRate?.(1));
@@ -6057,44 +6078,66 @@ function plKeep(t) { const s = plSit(); try { localStorage.setItem(PL_RUN, JSON.
 // ----- sing it through -----
 function plSing(over) {
   const S = plState(); let sit = plSit();
-  if (over || !sit || sit.step !== 'sing') sit = S.sit = { day: sit?.day || plDay(), step: 'sing', round: sit?.round === 2 && !(sit.step === 'ask' || sit.step === 'done') ? 2 : 1, first: plFirstTry(), seen: [], rough: [] };
-  if (!sit.seen) Object.assign(sit, { seen: [], rough: [] });
-  let from = 0;
-  if (sit.seen.length) { try { const r = JSON.parse(localStorage.getItem(PL_RUN)); if (r?.key === song.key && r.day === sit.day) from = r.t; } catch {} if (from) { const l = [...PL.P].reverse().find(x => x.s <= from + 0.2); from = Math.max(0, (l ? l.s : from) - 3); } }
+  if (over || !sit || sit.step !== 'sing') sit = S.sit = { day: sit?.day || plDay(), step: 'sing', round: sit?.round === 2 && !(sit.step === 'ask' || sit.step === 'done') ? 2 : 1, first: plFirstTry(), ...plFresh() };
+  if (!sit.seen) Object.assign(sit, plFresh());
+  let from = sit.mid ? Math.max(0, PL.P[sit.from].s - 5) : 0;   // back into the song: a few seconds before the first fixed line
+  if (sit.seen.length) { try { const r = JSON.parse(localStorage.getItem(PL_RUN)); if (r?.key === song.key && r.day === sit.day) from = r.t; } catch {} if (from && !(sit.mid && sit.seen.length < 2)) { const l = [...PL.P].reverse().find(x => x.s <= from + 0.2); from = Math.max(0, (l ? l.s : from) - 3); } }
   PL.msg = ''; PL.end = null; plSave(); plView('sing'); plPlay('k', from, 'Only if it’s easy. You can mark lines after.');
 }
 function plRough() {
   const sit = plSit(); if (!sit) return;
   const t = kTime() - 1.2, l = [...PL.P].reverse().find(x => x.s <= t); if (!l) { plTell('No line has been sung yet.'); return; }
-  if (!sit.rough.includes(l.i)) sit.rough.push(l.i);
-  PL.tell = 'Marked: ' + l.text; plTell(PL.tell); plKeep(kTime());
+  if (!sit.rough.includes(l.i)) sit.rough.push(l.i); (sit.ids = sit.ids || {})[l.i] = l.id;
+  PL.tell = 'Marked: ' + l.text; plTell(PL.tell); plKeep(kTime()); plSave();
 }
+const plFresh = () => ({ seen: [], rough: [], ids: {}, was: {}, badge: null, marks: null });   // a new run: nothing sung, tapped or marked yet
+// A run was left, or its day is over: what was tapped or marked is saved as shaky now, so no way on from here loses it.
+// Works before the lines are built (sit.ids holds their ids), and twice in a row does nothing new.
+// sit.was and sit.badge remember how things stood, so a tap by mistake can be taken back.
+function plHold() {
+  const S = plState(), sit = S.sit; if (!sit || !['sing', 'mark'].includes(sit.step)) return;
+  const L = S.lines, was = sit.was = sit.was || {}, at = {};
+  (sit.rough || []).forEach(i => { const id = sit.ids?.[i] || PL.P[i]?.id; if (id) at[id] = i; });
+  const ids = sit.marks || Object.keys(at);
+  if (sit.marks) Object.keys(L).forEach(id => { if (L[id].s === 'shaky' && !ids.includes(id)) plBack(sit, id) || plSet(id, 'fixed'); });   // cleared by hand
+  ids.forEach(id => { if (id in was) return; was[id] = L[id] ? { ...L[id] } : null; plSet(id, 'shaky', { n: (L[id]?.n || 0) + 1, ...(id in at ? { p: at[id] } : {}) }); });
+  if (ids.length) { sit.badge = sit.badge || { ready: S.ready, locked: S.locked }; delete S.ready; delete S.locked; } else plBadge(sit);
+}
+// The line as it was before the tap. False when there is nothing to go back to, or it was shaky before.
+function plBack(sit, id) {
+  const L = plState().lines, was = sit.was || {}; if (!(id in was)) return false;
+  if (was[id]) L[id] = was[id]; else delete L[id];
+  delete was[id]; return L[id]?.s !== 'shaky';
+}
+function plBadge(sit) { const S = plState(), b = sit.badge; if (!b) return; if (b.ready) S.ready = b.ready; if (b.locked) S.locked = b.locked; sit.badge = null; }
 function plSung() { plHalt(); const sit = plSit(); sit.step = 'mark'; plWarm(); try { localStorage.removeItem(PL_RUN); } catch {} plSave(); plMark(); }
 
 // ----- mark the shaky lines -----
 function plMark() {
   const sit = plSit(); plHalt(); sit.step = 'mark'; PL.msg = '';
-  PL.on2 = new Set([...plShaky().map(d => d.id), ...(sit.rough || []).map(i => PL.P[i].id)]);   // earlier marks stay until they are cleared
+  PL.on2 = new Set(sit.marks || [...plShaky().map(d => d.id), ...(sit.rough || []).map(i => PL.P[i].id)]);   // earlier marks stay until they are cleared
   plView('mark'); scrollTo(0, 0);
 }
 function plMarkFoot() {
-  const n = PL.on2.size, sit = plSit(), f = $('pl').querySelector('.foot'), k = Math.min(n, PL_MAX), word = ['', 'one', 'two', 'three'][k];
+  const n = PL.on2.size, sit = plSit(), f = $('pl').querySelector('.foot'), k = Math.min(n, PL_MAX), word = plNum(k);
   f.querySelector('.go').textContent = !n ? 'None were shaky' : sit.round === 2 ? 'Done' : k === 1 ? 'Fix that line' : `Fix ${word} lines`;
-  f.querySelector('p').textContent = !n ? '' : sit.round === 2 ? plN(n) + ' marked. They wait for next time.' : plN(n) + ' marked.' + (n > PL_MAX ? ' Three now, the rest next time.' : '');
+  f.querySelector('p').textContent = !n ? '' : sit.round === 2 ? plN(n) + ' marked. They wait for next time.' : plN(n) + ' marked.' + (n > PL_MAX ? ' Three now, then the rest.' : '');
 }
 function plMarked() {
   const S = plState(), sit = plSit(), seen = new Set(sit.seen), whole = sit.seen.length >= Math.ceil(PL.P.length * 0.9), first = sit.first && whole;
+  PL.D.forEach(d => { if (!PL.on2.has(d.id)) plBack(sit, d.id); });   // a tap by mistake: as if it never happened
+  if (!PL.on2.size) plBadge(sit);
   PL.D.forEach(d => {
     const o = plLine(d.id), rough = d.at.find(i => (sit.rough || []).includes(i));
-    if (PL.on2.has(d.id)) plSet(d.id, 'shaky', { n: (o.n || 0) + 1, ...(rough != null ? { p: rough } : {}) });
+    if (PL.on2.has(d.id)) plSet(d.id, 'shaky', { n: (o.n || 0) + (d.id in (sit.was || {}) ? 0 : 1), ...(rough != null ? { p: rough } : {}) });
     else if (d.at.every(i => seen.has(i))) plSet(d.id, o.s === 'held' || (first && ['sure', 'fixed'].includes(o.s)) ? 'held' : 'sure');   // every place it is sung went fine
     else if (o.s === 'shaky') plSet(d.id, 'fixed');   // the mark was cleared by hand
   });
-  const clean = whole && !PL.on2.size;
+  sit.marks = null; const clean = whole && !PL.on2.size;
   if (whole) S.wholes = (S.wholes || 0) + 1;
   S.last = { at: new Date().toISOString(), whole, clean, first };
   if (PL.on2.size) { delete S.ready; delete S.locked; }
-  if (!whole && !PL.on2.size) { delete S.sit; PL.msg = 'That wasn’t the whole song, so it doesn’t count as a run.'; plSave(); plView('sheet'); return; }
+  if (!whole && !PL.on2.size) { delete S.sit; PL.msg = sit.mid ? 'They held inside the song. Next, sing it from the top.' : 'That wasn’t the whole song, so it doesn’t count as a run.'; plSave(); plView('sheet'); return; }
   if (sit.round === 1 && PL.on2.size) { plQueue(sit); plSave(); plFix(); return; }
   sit.step = 'ask'; plSave(); plView('ask');
 }
@@ -6129,13 +6172,13 @@ function plGot() {
   sit.ok = 0; if (sit.rung < 3) { sit.rung++; plSave(); plTry('', true); return; }
   const d = PL.D.find(x => x.id === sit.q[sit.qi]);
   plSet(d.id, d.at.length > 1 ? 'fixed' : 'sure');   // a line that comes back is only sure once every place went fine in the whole song
-  sit.got = (sit.got || 0) + 1; plNextLine(true);
+  sit.got = (sit.got || 0) + 1; sit.from = Math.min(sit.from ?? 1e9, plNow().i); plNextLine(true);
 }
 function plNextLine(hop) {
   const sit = plSit(); sit.qi++; sit.rung = song.o ? 0 : 2; sit.ok = 0;
   if (sit.qi < sit.q.length) { plSave(); plTry('', hop); return; }
   PL.won = sit.got || 0;
-  plHalt(); Object.assign(sit, { step: 'sing', round: 2, first: false, seen: [], rough: [] }); plSave(); plView(PL.won ? 'won' : 'sheet');
+  plHalt(); Object.assign(sit, { step: 'sing', round: 2, first: false, mid: false, ...plFresh() }); plSave(); plView(PL.won ? 'won' : 'sheet');
 }
 
 // ----- the question -----
@@ -6152,15 +6195,16 @@ function plAnswer(v) {
 // ----- taps and keys -----
 function plDo(k) {
   const S = plState(), sit = plSit();
-  if (k === 'sing') plSing();
+  if (k === 'sing') { if (sit && !sit.seen?.length) sit.mid = false; plSing(); }
+  else if (k === 'back') { Object.assign(sit, { round: 1, mid: true, ...plFresh() }); plSing(); }
   else if (k === 'over') plSing(true);
-  else if (k === 'sing2') { Object.assign(sit, { step: 'sing', round: 2, first: false, seen: [], rough: [] }); plSing(); }
-  else if (k === 'stop') { if (PL.view === 'sing') { plKeep(kTime()); plSave(); } plHalt(); PL.msg = ''; plView('sheet'); }
+  else if (k === 'sing2') { Object.assign(sit, { step: 'sing', round: 2, first: false, mid: false, ...plFresh() }); plSing(); }
+  else if (k === 'stop') { if (PL.view === 'sing') { plKeep(kTime()); plHold(); plSave(); } plHalt(); PL.msg = ''; plView('sheet'); }
   else if (k === 'rough') plRough();
   else if (k === 'mark') plMark();
   else if (k === 'marked') plMarked();
   else if (k === 'fix') plFix();
-  else if (k === 'fixonly') { S.sit = { day: sit?.day || plDay(), round: 1 }; plQueue(S.sit); plFix(); }
+  else if (k === 'fixonly') { S.sit = { day: sit?.day || plDay(), round: 1, ...(sit?.step === 'sing' && sit.from != null ? { from: sit.from } : {}) }; plQueue(S.sit); plFix(); }
   else if (k === 'got') plGot();
   else if (k === 'again') { sit.ok = 0; plSave(); plTry(sit.rung === 3 ? 'No problem. From the line before.' : 'No problem. Here it comes again.'); }
   else if (k === 'skip') plNextLine();
@@ -6170,8 +6214,12 @@ $('pl').onclick = e => {
   const l = e.target.closest('[data-line]'), a = e.target.closest('[data-ans]'), b = e.target.closest('[data-pl]');
   if (b?.dataset.pl === 'close') { plClose(); return; }
   if (!song || !PL.D.length) return;
-  if (l) { const id = l.dataset.line, on = !PL.on2.has(id); on ? PL.on2.add(id) : PL.on2.delete(id); l.classList.toggle('shaky', on); l.setAttribute('aria-pressed', on); plMarkFoot(); }
-  else if (!plSit() && ['stop', 'rough', 'marked', 'mark', 'fix', 'got', 'again', 'skip', 'sing2', 'ask'].includes(b?.dataset.pl)) { plHalt(); plView('sheet'); }   // a new day began
+  if (l) {
+    const sit = plSit(), id = l.dataset.line, on = !PL.on2.has(id); if (!sit) { plHalt(); plView('sheet'); return; }   // a new day began
+    on ? PL.on2.add(id) : PL.on2.delete(id); l.classList.toggle('shaky', on); l.setAttribute('aria-pressed', on); plMarkFoot();
+    sit.marks = [...PL.on2]; plSave();   // each mark is saved at once
+  }
+  else if (!plSit() && ['stop', 'rough', 'marked', 'mark', 'fix', 'got', 'again', 'skip', 'sing2', 'back', 'ask'].includes(b?.dataset.pl)) { plHalt(); plView('sheet'); }   // a new day began
   else if (a) plAnswer(a.dataset.ans);
   else if (b) plDo(b.dataset.pl);
 };
